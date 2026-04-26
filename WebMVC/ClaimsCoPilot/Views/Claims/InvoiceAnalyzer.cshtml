@@ -1,0 +1,932 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutGemini.cshtml";
+    ViewData["Title"] = "Invoice Analyzer";
+}
+
+@section Styles {
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Lucide Icons (We will load the script at the end) -->
+
+    <style>
+        /* Scoped Variables for this View */
+        :root {
+            --verivoice-primary: #4f46e5; /* Indigo 600 */
+            --verivoice-light: #eef2ff;
+            --slate-50: #f8fafc;
+            --slate-100: #f1f5f9;
+            --slate-200: #e2e8f0;
+            --slate-500: #64748b;
+            --slate-700: #334155;
+            --slate-900: #0f172a;
+        }
+
+        /* Container adjustment for the Layout Workspace */
+        .invoice-workspace {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            background-color: var(--slate-50);
+            height: 100%;
+        }
+
+        /* Animations */
+        @@keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        /* Custom UI Components */
+        .btn-tab {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            border: none;
+            transition: all 0.2s;
+            background: transparent;
+            color: var(--slate-500);
+        }
+
+        .btn-tab.active {
+            background-color: var(--verivoice-primary);
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-tab:hover:not(.active) {
+            background-color: var(--slate-50);
+            color: var(--slate-900);
+        }
+
+        .upload-zone {
+            cursor: pointer;
+            border: 2px dashed var(--slate-200);
+            border-radius: 1rem;
+            padding: 2.5rem;
+            text-align: center;
+            transition: all 0.2s;
+            background: white;
+        }
+
+        .upload-zone:hover {
+            border-color: #a5b4fc;
+            background-color: var(--slate-50);
+        }
+
+        .upload-zone.drag-active {
+            border-color: var(--verivoice-primary);
+            background-color: var(--verivoice-light);
+            transform: scale(1.01);
+        }
+
+        .btn-indigo {
+            background-color: var(--verivoice-primary);
+            border: none;
+            padding: 14px;
+            border-radius: 0.75rem;
+            font-weight: 700;
+            color: white;
+            width: 100%;
+            transition: all 0.2s;
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.2);
+        }
+
+        .btn-indigo:hover {
+            background-color: #4338ca;
+            transform: scale(1.02);
+            color: white;
+        }
+
+        .card-custom {
+            background: white;
+            border: 1px solid var(--slate-200);
+            border-radius: 1rem;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            height: 100%;
+        }
+
+        .feature-box {
+            background: white;
+            border: 1px solid var(--slate-200);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            text-align: center;
+        }
+
+        .status-badge {
+            padding: 2px 10px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+        }
+
+        .status-badge.low { background-color: #ecfdf5; color: #047857; border: 1px solid #d1fae5; }
+        .status-badge.medium { background-color: #fffbeb; color: #b45309; border: 1px solid #fef3c7; }
+        .status-badge.high { background-color: #fef2f2; color: #b91c1c; border: 1px solid #fee2e2; }
+
+        .icon-box {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+
+        /* Table Styles */
+        .table-custom th {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--slate-500);
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            background-color: var(--slate-50);
+            border-bottom: 1px solid var(--slate-200);
+            padding: 1rem 1.5rem;
+        }
+        .table-custom td {
+            padding: 1rem 1.5rem;
+            vertical-align: middle;
+            border-bottom: 1px solid var(--slate-100);
+        }
+        .table-custom tr:hover td {
+            background-color: var(--slate-50);
+            cursor: pointer;
+        }
+        
+        /* Cursor Pointer Utility */
+        .cursor-pointer { cursor: pointer; }
+        .ls-1 { letter-spacing: 0.05em; }
+    </style>
+}
+
+<div class="invoice-workspace">
+    
+    <!-- Sub-Header / Controls -->
+    <div class="d-none d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold text-dark mb-0">VeriVoice Analyzer</h4>
+            <small class="text-muted">Detect digital alterations and inconsistencies</small>
+        </div>
+        <div>
+            <span class="d-none d-sm-inline-block px-3 py-1 bg-white text-primary border rounded-pill fw-bold shadow-sm me-2" style="font-size: 0.75rem;">
+                <i class="bi bi-stars me-1"></i> Gemini 1.5 Flash
+            </span>
+            <button class="btn btn-sm btn-outline-secondary bg-white" data-bs-toggle="modal" data-bs-target="#settingsModal">
+                <i class="bi bi-gear"></i> Settings
+            </button>
+        </div>
+    </div>
+
+    <!-- Tab Navigation (Hidden if Result is showing) -->
+    <div id="tab-navigation" class="d-flex justify-content-center mb-4">
+        <div class="bg-white p-1 rounded-3 border border-slate-200 d-inline-flex shadow-sm">
+            <button onclick="app.setTab('upload')" id="tab-upload" class="btn-tab active">
+                <i class="bi bi-plus-lg"></i> New Analysis
+            </button>
+            <button onclick="app.setTab('history')" id="tab-history" class="btn-tab">
+                <i class="bi bi-grid"></i> History
+                <span id="history-badge" class="badge bg-light text-secondary ms-1 rounded-pill d-none">0</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Back Button (Only for Result view) -->
+    <div id="back-nav" class="mb-4 d-none animate-fade-in">
+        <button onclick="app.resetState()" class="btn btn-link text-decoration-none text-secondary ps-0">
+            <i class="bi bi-arrow-left me-1"></i> Back to <span id="back-target-text">Upload</span>
+        </button>
+    </div>
+
+    <!-- View: Upload -->
+    <!-- View: Upload -->
+    <div id="view-upload" class="animate-fade-in">
+        <div class="text-center mb-5" id="hero-text">
+            <h1 class="display-6 fw-bold mb-3">Verify Invoice Authenticity</h1>
+            <p class="text-secondary lead fs-6">Upload an invoice to detect digital alterations using AI.</p>
+        </div>
+
+        <!-- Row 1: The Upload Zone (Centered & Narrow) -->
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                
+                <!-- File Drop Zone -->
+                <div id="drop-area" class="upload-zone mb-4">
+                    <div class="bg-white p-3 rounded-circle shadow-sm d-inline-flex mb-3">
+                        <i class="bi bi-cloud-upload fs-3 text-secondary" id="drop-icon"></i>
+                    </div>
+                    <h3 class="h5 fw-semibold mb-2">Click to upload or drag and drop</h3>
+                    <p class="text-muted small mb-4">PNG, JPG or JPEG (max. 5MB)</p>
+                    <button class="btn btn-light border" onclick="$('#fileInput').click()">Select Invoice Image</button>
+                    <input type="file" id="fileInput" class="d-none" accept="image/*">
+                </div>
+
+                <!-- Selected File Preview & Action -->
+                <div id="preview-area" class="d-none animate-fade-in">
+                    <div class="card-custom p-3 mb-4 text-center">
+                        <div class="bg-light rounded-3 overflow-hidden mb-3 position-relative border" style="height: 250px;">
+                            <img id="image-preview" src="" alt="Preview" class="w-100 h-100 object-fit-contain">
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center px-2">
+                            <span id="filename-display" class="small fw-medium text-truncate" style="max-width: 200px;">filename.jpg</span>
+                            <button onclick="app.clearFile()" class="btn btn-sm btn-danger bg-opacity-10 text-danger border-0">Remove</button>
+                        </div>
+                    </div>
+
+                    <div id="error-message" class="alert alert-danger d-none mb-3 small"></div>
+
+                    <button id="analyze-btn" onclick="app.runAnalysis()" class="btn-indigo d-flex align-items-center justify-content-center gap-2">
+                        <span>Run Analysis</span>
+                        <i class="bi bi-arrow-right"></i>
+                    </button>
+                    
+                    <button id="loading-btn" class="btn-indigo d-none align-items-center justify-content-center gap-2" disabled>
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        Analyzing...
+                    </button>
+                </div>
+
+            </div> <!-- Closing the Narrow Column Here -->
+        </div> <!-- Closing the Upload Row Here -->
+
+        <!-- Row 2: Features Grid (Full Width / Wide) -->
+        <!-- MOVED OUTSIDE the narrow column above -->
+        <div id="features-grid" class="row g-4 mt-4 justify-content-center">
+            <div class="col-md-4">
+                <div class="feature-box h-100">
+                    <div class="icon-box mx-auto bg-indigo-50" style="background-color: #eef2ff;">
+                        <i class="bi bi-lightning-charge text-primary"></i>
+                    </div>
+                    <h6 class="fw-bold small">Instant Analysis</h6>
+                    <p class="text-muted small mb-0">Results in seconds.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="feature-box h-100">
+                    <div class="icon-box mx-auto" style="background-color: #ecfdf5;">
+                        <i class="bi bi-shield-check text-success"></i>
+                    </div>
+                    <h6 class="fw-bold small">Fraud Detection</h6>
+                    <p class="text-muted small mb-0">Detects alterations.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="feature-box h-100">
+                    <div class="icon-box mx-auto" style="background-color: #f0f9ff;">
+                        <i class="bi bi-image text-info"></i>
+                    </div>
+                    <h6 class="fw-bold small">Visual Inspection</h6>
+                    <p class="text-muted small mb-0">Forensic scan.</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- View: History -->
+    <div id="view-history" class="d-none animate-fade-in">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="h5 fw-bold mb-0">Analysis History</h2>
+            <div class="btn-group shadow-sm" role="group">
+                <button type="button" class="btn btn-light border text-primary" onclick="app.setHistoryView('card')" id="btn-view-card"><i class="bi bi-grid"></i></button>
+                <button type="button" class="btn btn-light border text-secondary" onclick="app.setHistoryView('list')" id="btn-view-list"><i class="bi bi-list-ul"></i></button>
+            </div>
+        </div>
+
+        <div id="history-container">
+            <!-- Populated via JS -->
+        </div>
+    </div>
+
+    <!-- View: Analysis Result (Hidden by default, populated via JS) -->
+    <div id="view-result" class="d-none animate-fade-in">
+        <div id="result-content"></div>
+    </div>
+
+</div>
+
+<!-- Settings Modal for API Key -->
+<div class="modal fade" id="settingsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Settings</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label fw-bold">Google Gemini API Key</label>
+                <input type="password" id="apiKeyInput" class="form-control mb-2" placeholder="AIzaSy...">
+                <div class="form-text text-muted small">
+                    This key is stored only in your browser's local storage.
+                    If left blank, the app will use <b>mock data</b> for demonstration.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" onclick="app.saveApiKey()" data-bs-dismiss="modal">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const app = {
+            state: {
+                currentFile: null,
+                base64: null,
+                history: [],
+                activeTab: 'upload',
+                historyViewMode: 'card',
+                apiKey: localStorage.getItem('verivoice_api_key') || ''
+            },
+
+            init: function() {
+                // Load history from localStorage
+                const savedHistory = localStorage.getItem('verivoice_history');
+                if (savedHistory) {
+                    this.state.history = JSON.parse(savedHistory);
+                    // Convert date strings back to objects
+                    this.state.history.forEach(h => h.timestamp = new Date(h.timestamp));
+                    this.updateHistoryBadge();
+                }
+
+                if (this.state.apiKey) {
+                    $('#apiKeyInput').val(this.state.apiKey);
+                }
+
+                this.setupEventListeners();
+            },
+
+            saveApiKey: function() {
+                const key = $('#apiKeyInput').val().trim();
+                this.state.apiKey = key;
+                localStorage.setItem('verivoice_api_key', key);
+            },
+
+            setupEventListeners: function() {
+                const dropArea = $('#drop-area');
+                
+                // Drag & Drop
+                dropArea.on('dragover', (e) => {
+                    e.preventDefault();
+                    dropArea.addClass('drag-active');
+                    $('#drop-icon').removeClass('text-secondary').addClass('text-primary');
+                });
+
+                dropArea.on('dragleave', (e) => {
+                    e.preventDefault();
+                    dropArea.removeClass('drag-active');
+                    $('#drop-icon').removeClass('text-primary').addClass('text-secondary');
+                });
+
+                dropArea.on('drop', (e) => {
+                    e.preventDefault();
+                    dropArea.removeClass('drag-active');
+                    $('#drop-icon').removeClass('text-primary').addClass('text-secondary');
+                    
+                    const files = e.originalEvent.dataTransfer.files;
+                    if (files.length) this.handleFileSelect(files[0]);
+                });
+
+                // File Input
+                $('#fileInput').on('change', (e) => {
+                    if (e.target.files.length) this.handleFileSelect(e.target.files[0]);
+                });
+            },
+
+            setTab: function(tab) {
+                this.state.activeTab = tab;
+                $('.btn-tab').removeClass('active');
+                $(`#tab-${tab}`).addClass('active');
+
+                // Hide result view if active
+                $('#view-result').addClass('d-none');
+                $('#back-nav').addClass('d-none');
+                $('#tab-navigation').removeClass('d-none');
+
+                if (tab === 'upload') {
+                    $('#view-upload').removeClass('d-none');
+                    $('#view-history').addClass('d-none');
+                } else {
+                    $('#view-upload').addClass('d-none');
+                    $('#view-history').removeClass('d-none');
+                    this.renderHistory();
+                }
+            },
+
+            handleFileSelect: function (file) {
+                if (!file.type.startsWith('image/')) {
+                    alert('Please upload a valid image file.');
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    alert('File size must be under 5MB.');
+                    return;
+                }
+
+                this.state.currentFile = file;
+                const reader = new FileReader();
+
+                reader.onloadend = () => {
+                    this.state.base64 = reader.result.split(',')[1];
+                    $('#image-preview').attr('src', reader.result);
+                    $('#filename-display').text(file.name);
+
+                    // --- FIX START: Explicitly reset buttons to "Ready" state ---
+                    $('#analyze-btn').removeClass('d-none');
+                    $('#loading-btn').addClass('d-none').removeClass('d-flex');
+                    // --- FIX END ---
+
+                    // UI Update
+                    $('#drop-area').addClass('d-none');
+                    $('#features-grid').addClass('d-none');
+                    $('#hero-text').addClass('d-none');
+                    $('#preview-area').removeClass('d-none');
+                };
+                reader.readAsDataURL(file);
+            },
+
+            clearFile: function() {
+                this.state.currentFile = null;
+                this.state.base64 = null;
+                $('#fileInput').val(''); // Reset input
+                
+                $('#preview-area').addClass('d-none');
+                $('#drop-area').removeClass('d-none');
+                $('#features-grid').removeClass('d-none');
+                $('#hero-text').removeClass('d-none');
+                $('#error-message').addClass('d-none');
+            },
+
+            resetState: function() {
+                this.clearFile();
+                this.setTab('upload');
+            },
+
+            runAnalysis: async function() {
+                if (!this.state.currentFile) return;
+
+                $('#analyze-btn').addClass('d-none');
+                $('#loading-btn').removeClass('d-none').addClass('d-flex');
+                $('#error-message').addClass('d-none');
+
+                // Create draft history item
+                const historyId = Math.random().toString(36).substr(2, 9);
+                const historyItem = {
+                    id: historyId,
+                    fileName: this.state.currentFile.name,
+                    status: 'Processing',
+                    timestamp: new Date(),
+                    result: null
+                };
+                this.state.history.unshift(historyItem); // Add to beginning
+                this.saveHistory();
+
+                try {
+                    let result;
+                    if (this.state.apiKey) {
+                        // Real API Call
+                        result = await this.callGeminiAPI(this.state.base64, this.state.currentFile.type);
+                    } else {
+                        // Mock Simulation
+                        await new Promise(r => setTimeout(r, 2000)); // Fake delay
+                        result = this.getMockResult();
+                    }
+                    
+                    // Update History
+                    const index = this.state.history.findIndex(h => h.id === historyId);
+                    if (index !== -1) {
+                        this.state.history[index].status = result.isAuthentic ? 'Authentic' : 'Fraudulent';
+                        this.state.history[index].result = result;
+                        this.saveHistory();
+                    }
+
+                    this.showResult(result);
+
+                } catch (error) {
+                    console.error(error);
+                    $('#error-message').text(error.message || 'Analysis failed. Please try again.').removeClass('d-none');
+                    
+                    // Update History to Error
+                    const index = this.state.history.findIndex(h => h.id === historyId);
+                    if (index !== -1) {
+                        this.state.history[index].status = 'Error';
+                        this.saveHistory();
+                    }
+
+                    $('#analyze-btn').removeClass('d-none');
+                    $('#loading-btn').addClass('d-none').removeClass('d-flex');
+                }
+            },
+
+            runAnalysis: async function () {
+                if (!this.state.currentFile) return;
+
+                $('#analyze-btn').addClass('d-none');
+                $('#loading-btn').removeClass('d-none').addClass('d-flex');
+                $('#error-message').addClass('d-none');
+
+                // Create draft history item
+                const historyId = Math.random().toString(36).substr(2, 9);
+                const historyItem = {
+                    id: historyId,
+                    fileName: this.state.currentFile.name,
+                    status: 'Processing',
+                    timestamp: new Date(),
+                    result: null
+                };
+                this.state.history.unshift(historyItem);
+                this.saveHistory();
+
+                // Create FormData for file upload
+                const formData = new FormData();
+                formData.append('file', this.state.currentFile);
+
+                try {
+                    // Call ASP.NET Core Controller
+                    const response = await fetch(`/hisocx/claims/Analyze`, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(err.details || 'Server analysis failed');
+                    }
+
+                    const result = await response.json();
+
+                    // Update History
+                    const index = this.state.history.findIndex(h => h.id === historyId);
+                    if (index !== -1) {
+                        this.state.history[index].status = result.isAuthentic ? 'Authentic' : 'Fraudulent';
+                        this.state.history[index].result = result;
+                        this.saveHistory();
+                    }
+
+                    this.showResult(result);
+
+                } catch (error) {
+                    console.error(error);
+                    $('#error-message').text(error.message || 'Analysis failed. Please try again.').removeClass('d-none');
+
+                    // Update History to Error
+                    const index = this.state.history.findIndex(h => h.id === historyId);
+                    if (index !== -1) {
+                        this.state.history[index].status = 'Error';
+                        this.saveHistory();
+                    }
+
+                    $('#analyze-btn').removeClass('d-none');
+                    $('#loading-btn').addClass('d-none').removeClass('d-flex');
+                }
+            },
+
+            showResult: function(result) {
+                // UI Switch
+                $('#tab-navigation').addClass('d-none');
+                $('#view-upload').addClass('d-none');
+                $('#view-history').addClass('d-none');
+                
+                $('#back-nav').removeClass('d-none');
+                $('#view-result').removeClass('d-none');
+                $('#back-target-text').text(this.state.activeTab === 'upload' ? 'Upload' : 'History');
+
+                // Render Content
+                const isAuthentic = result.isAuthentic;
+                const riskColor = result.riskLevel === 'LOW' ? 'success' : result.riskLevel === 'MEDIUM' ? 'warning' : 'danger';
+                const icon = isAuthentic ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger';
+                const verdict = isAuthentic ? 'Likely Authentic' : 'Potentially Fraudulent';
+
+                let redFlagsHtml = '';
+                if (result.redFlags && result.redFlags.length > 0) {
+                    redFlagsHtml = result.redFlags.map(flag => `
+                        <div class="alert alert-warning d-flex align-items-center gap-2 py-2 mb-2 border-0 bg-opacity-10 text-body font-small">
+                            <i class="bi bi-exclamation-triangle-fill text-warning"></i> ${flag}
+                        </div>
+                    `).join('');
+                } else {
+                    redFlagsHtml = `<div class="text-center text-muted py-3"><i class="bi bi-check-circle fs-1 text-success opacity-25 d-block mb-2"></i>No significant red flags.</div>`;
+                }
+
+                let reasoningHtml = result.detailedReasoning.map((r, i) => `
+                    <div class="d-flex gap-3 mb-3">
+                        <div class="bg-light text-primary rounded-circle fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width:24px; height:24px; font-size:12px;">${i+1}</div>
+                        <p class="text-secondary small mb-0">${r}</p>
+                    </div>
+                `).join('');
+
+                const html = `
+                <div class="row g-4">
+                    <!-- Verdict -->
+                    <div class="col-12">
+                        <div class="card-custom p-4 border-0 shadow-sm border-start border-5 border-${isAuthentic ? 'success' : 'danger'}">
+                            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4">
+                                <div>
+                                    <h6 class="text-uppercase text-muted fw-bold small ls-1 mb-2">Analysis Verdict</h6>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <i class="bi ${icon}" style="font-size: 2rem;"></i>
+                                        <h2 class="fw-bold mb-0">${verdict}</h2>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-3">
+                                    <div class="bg-light rounded-3 p-3 text-center min-w-100">
+                                        <div class="small fw-bold text-muted mb-1">Confidence</div>
+                                        <div class="h4 fw-bold mb-0">${result.confidenceScore}%</div>
+                                    </div>
+                                    <div class="rounded-3 p-1 text-center min-w-100 bg-${riskColor} bg-opacity-10 text-${riskColor} border border-${riskColor}">
+                                        <div class="small fw-bold opacity-75 mb-1">Risk Level</div>
+                                        <div class="h4 fw-bold mb-0">${result.riskLevel}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <hr class="my-4 opacity-10">
+                            <p class="fs-5 text-secondary mb-0">${result.summary}</p>
+                        </div>
+                    </div>
+
+                    <!-- Vendor -->
+                    ${result.vendorVerification ? `
+                    <div class="col-12">
+                        <div class="card-custom p-4">
+                            <div class="d-flex align-items-center gap-2 mb-3">
+                                <i class="bi bi-globe text-primary"></i>
+                                <h5 class="fw-bold mb-0">Vendor Verification</h5>
+                                <span class="badge ${result.vendorVerification.isVerified ? 'bg-primary-subtle text-primary' : 'bg-warning-subtle text-warning-emphasis'} border ms-2">
+                                    ${result.vendorVerification.isVerified ? 'Verified Entity' : 'Unverified / Mismatch'}
+                                </span>
+                            </div>
+                            <div class="bg-light p-3 rounded-3 border mb-3">
+                                <div class="small text-muted fw-bold text-uppercase mb-1">Notes</div>
+                                <div class="text-dark small">${result.vendorVerification.notes}</div>
+                            </div>
+                            <div class="row small">
+                                <div class="col-md-6 mb-2">
+                                    <span class="text-muted d-block small">Address on Invoice</span>
+                                    <span class="fw-medium">${result.extractedMerchantAddress || 'N/A'}</span>
+                                </div>
+                                ${result.vendorVerification.groundingUrls && result.vendorVerification.groundingUrls.length ? `
+                                <div class="col-md-6">
+                                    <span class="text-muted d-block small mb-1">Sources</span>
+                                    <a href="${result.vendorVerification.groundingUrls[0]}" target="_blank" class="d-inline-flex align-items-center gap-1 text-decoration-none">
+                                        <i class="bi bi-box-arrow-up-right" style="font-size:10px;"></i> Source Link
+                                    </a>
+                                </div>` : ''}
+                            </div>
+                        </div>
+                    </div>` : ''}
+
+                    <!-- Metadata -->
+                    <div class="col-md-6">
+                        <div class="card-custom p-4">
+                            <div class="d-flex align-items-center gap-2 mb-4">
+                                <i class="bi bi-file-text text-primary"></i>
+                                <h5 class="fw-bold mb-0">Extracted Metadata</h5>
+                            </div>
+                            <div class="vstack gap-3">
+                                <div class="d-flex justify-content-between border-bottom pb-2">
+                                    <span class="text-muted">Merchant</span>
+                                    <span class="fw-medium text-end">${result.extractedMerchant || 'Not detected'}</span>
+                                </div>
+                                <div class="d-flex justify-content-between border-bottom pb-2">
+                                    <span class="text-muted">Date</span>
+                                    <span class="fw-medium text-end">${result.extractedDate || 'Not detected'}</span>
+                                </div>
+                                <div class="d-flex justify-content-between border-bottom pb-2">
+                                    <span class="text-muted">Total Amount</span>
+                                    <span class="fw-bold text-end">${result.extractedTotal || 'Not detected'}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Red Flags -->
+                    <div class="col-md-6">
+                        <div class="card-custom p-4">
+                            <div class="d-flex align-items-center gap-2 mb-4">
+                                <i class="bi bi-shield-exclamation text-warning"></i>
+                                <h5 class="fw-bold mb-0">Risk Indicators</h5>
+                            </div>
+                            ${redFlagsHtml}
+                        </div>
+                    </div>
+
+                    <!-- Details -->
+                    <div class="col-12">
+                        <div class="card-custom p-4">
+                            <div class="d-flex align-items-center gap-2 mb-4">
+                                <i class="bi bi-search text-info"></i>
+                                <h5 class="fw-bold mb-0">Detailed Reasoning</h5>
+                            </div>
+                            ${reasoningHtml}
+                        </div>
+                    </div>
+
+                    <div class="col-12 text-center py-3">
+                        <button onclick="app.resetState()" class="btn btn-outline-secondary px-4 py-2 rounded-pill">Analyze Another Document</button>
+                    </div>
+                </div>
+                `;
+                $('#result-content').html(html);
+            },
+
+            renderHistory: function() {
+                const container = $('#history-container');
+                container.empty();
+
+                if (this.state.history.length === 0) {
+                    container.html(`
+                        <div class="text-center py-5 border border-dashed rounded-4 bg-white">
+                            <div class="bg-light rounded-circle d-inline-flex p-3 mb-3 text-secondary">
+                                <i class="bi bi-grid fs-3"></i>
+                            </div>
+                            <h5>No History Yet</h5>
+                            <p class="text-muted mb-3">Uploaded invoices will appear here.</p>
+                            <button onclick="app.setTab('upload')" class="btn btn-link text-decoration-none">Start analysis</button>
+                        </div>
+                    `);
+                    return;
+                }
+
+                if (this.state.historyViewMode === 'card') {
+                    // Card View
+                    const row = $('<div class="row g-3"></div>');
+                    this.state.history.forEach(item => {
+                        const isProcessing = item.status === 'Processing';
+                        const isAuth = item.status === 'Authentic';
+                        const isFraud = item.status === 'Fraudulent';
+                        const statusColor = isAuth ? 'success' : isFraud ? 'danger' : isProcessing ? 'secondary' : 'warning';
+                        const statusIcon = isAuth ? 'bi-shield-check' : isFraud ? 'bi-x-circle' : 'bi-hourglass-split';
+                        
+                        // Risk Badge
+                        let riskBadge = '';
+                        if (item.result) {
+                            const rColor = item.result.riskLevel === 'LOW' ? 'low' : item.result.riskLevel === 'MEDIUM' ? 'medium' : 'high';
+                            riskBadge = `<span class="status-badge ${rColor}">${item.result.riskLevel} Risk</span>`;
+                        }
+
+                        const col = $(`
+                            <div class="col-md-6 col-lg-4">
+                                <div class="card-custom p-4 position-relative h-100 ${item.result ? 'cursor-pointer' : ''}" onclick="app.viewHistoryItem('${item.id}')" style="${item.result ? 'cursor:pointer;' : ''}">
+                                    <div class="d-flex justify-content-between align-items-start mb-3">
+                                        <div class="rounded-3 p-2 bg-${statusColor} bg-opacity-10 text-${statusColor}">
+                                            <i class="bi ${statusIcon} fs-5 ${isProcessing ? 'spinner-border spinner-border-sm' : ''}"></i>
+                                        </div>
+                                        ${riskBadge}
+                                    </div>
+                                    <h6 class="fw-bold text-truncate mb-1" title="${item.fileName}">${item.fileName}</h6>
+                                    <div class="small text-muted mb-3">
+                                        <i class="bi bi-calendar3 me-1"></i> ${new Date(item.timestamp).toLocaleString()}
+                                    </div>
+                                    
+                                    ${item.result ? `
+                                    <div class="border-top pt-3 mt-auto">
+                                        <div class="d-flex justify-content-between small mb-1">
+                                            <span class="text-muted">Merchant</span>
+                                            <span class="fw-medium text-truncate" style="max-width:100px">${item.result.extractedMerchant || '-'}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between small">
+                                            <span class="text-muted">Total</span>
+                                            <span class="fw-medium">${item.result.extractedTotal || '-'}</span>
+                                        </div>
+                                    </div>
+                                    ` : '<div class="border-top pt-3 mt-auto text-muted small fst-italic">Analysis in progress...</div>'}
+                                </div>
+                            </div>
+                        `);
+                        row.append(col);
+                    });
+                    container.append(row);
+                } else {
+                    // List View
+                    const table = $(`
+                        <div class="card-custom">
+                            <div class="table-responsive">
+                                <table class="table table-custom mb-0 w-100">
+                                    <thead>
+                                        <tr>
+                                            <th>Status</th>
+                                            <th>File</th>
+                                            <th>Date</th>
+                                            <th>Merchant</th>
+                                            <th>Total</th>
+                                            <th>Risk</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `);
+                    
+                    const tbody = table.find('tbody');
+                    this.state.history.forEach(item => {
+                         const isAuth = item.status === 'Authentic';
+                         const isFraud = item.status === 'Fraudulent';
+                         const statusColor = isAuth ? 'success' : isFraud ? 'danger' : 'secondary';
+                         const statusIcon = isAuth ? 'bi-shield-check' : isFraud ? 'bi-x-circle' : 'bi-hourglass';
+
+                         const row = $(`
+                            <tr onclick="app.viewHistoryItem('${item.id}')">
+                                <td><span class="text-${statusColor}"><i class="bi ${statusIcon}"></i></span></td>
+                                <td class="fw-medium">${item.fileName}</td>
+                                <td class="text-muted small">${new Date(item.timestamp).toLocaleDateString()}</td>
+                                <td>${item.result?.extractedMerchant || '-'}</td>
+                                <td>${item.result?.extractedTotal || '-'}</td>
+                                <td>${item.result ? `<span class="badge bg-light text-dark border">${item.result.riskLevel}</span>` : '-'}</td>
+                                <td class="text-end"><i class="bi bi-chevron-right text-muted"></i></td>
+                            </tr>
+                         `);
+                         tbody.append(row);
+                    });
+                    container.append(table);
+                }
+            },
+
+            viewHistoryItem: function(id) {
+                const item = this.state.history.find(i => i.id === id);
+                if (item && item.result) {
+                    this.showResult(item.result);
+                }
+            },
+
+            setHistoryView: function(mode) {
+                this.state.historyViewMode = mode;
+                
+                // Toggle active button styles
+                if(mode === 'card') {
+                    $('#btn-view-card').removeClass('text-secondary').addClass('text-primary');
+                    $('#btn-view-list').removeClass('text-primary').addClass('text-secondary');
+                } else {
+                    $('#btn-view-card').removeClass('text-primary').addClass('text-secondary');
+                    $('#btn-view-list').removeClass('text-secondary').addClass('text-primary');
+                }
+                
+                this.renderHistory();
+            },
+
+            updateHistoryBadge: function() {
+                const count = this.state.history.length;
+                if (count > 0) {
+                    $('#history-badge').text(count).removeClass('d-none');
+                }
+            },
+
+            saveHistory: function() {
+                localStorage.setItem('verivoice_history', JSON.stringify(this.state.history));
+                this.updateHistoryBadge();
+                // If currently in history view, re-render
+                if (this.state.activeTab === 'history') this.renderHistory();
+            },
+
+            getMockResult: function() {
+                // Determine random outcome for demo purposes
+                const isAuthentic = Math.random() > 0.5;
+                return {
+                    isAuthentic: isAuthentic,
+                    confidenceScore: Math.floor(Math.random() * (99 - 85) + 85),
+                    riskLevel: isAuthentic ? 'LOW' : 'HIGH',
+                    summary: isAuthentic 
+                        ? "The invoice appears consistent with standard vendor templates. No digital alterations detected." 
+                        : "Several anomalies detected. The font used for the total amount differs from the line items, suggesting modification.",
+                    detailedReasoning: [
+                        isAuthentic ? "Vendor details match known business registry records." : "Vendor address does not exist on Google Maps.",
+                        "Tax calculations are mathematically correct.",
+                        isAuthentic ? "No EXIF metadata anomalies found." : "Compression artifacts found around the 'Total' field only."
+                    ],
+                    redFlags: isAuthentic ? [] : ["Mismatched Fonts", "Invalid Address"],
+                    extractedMerchant: "TechSolutions Inc.",
+                    extractedMerchantAddress: "123 Innovation Dr, San Francisco, CA",
+                    extractedDate: "2023-10-24",
+                    extractedTotal: "$1,250.00",
+                    vendorVerification: {
+                        isVerified: isAuthentic,
+                        notes: isAuthentic ? "Business found at location." : "Location is a residential park.",
+                        groundingUrls: ["https://google.com/search?q=example"]
+                    }
+                };
+            }
+        };
+
+        $(document).ready(function() {
+            app.init();
+        });
+    </script>
+}
+

@@ -1,0 +1,275 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutGemini.cshtml";
+    ViewData["Title"] = "Home Page";
+}
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<!-- Bootstrap 5 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<!-- Lucide Icons (We will load the script at the end) -->
+
+<style>
+    /* Container adjustment for the Layout Workspace */
+    .home-workspace {
+        flex: 1;
+        overflow-y: auto;
+        height: 100%;
+    }
+    /* Hero Section */
+    .hero-section {
+        padding: 30px 20px 10px;
+        
+        position: relative;
+    }
+    .hero-title {
+        font-size: 3.5rem;
+        font-weight: 800;
+        line-height: 1.2;
+        margin-bottom: 20px;
+        background: -webkit-linear-gradient(45deg, var(--secondary-color), var(--primary-color));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .hero-subtitle {
+        font-size: 1.25rem;
+        color: var(--text-muted);
+        margin-bottom: 40px;
+        max-width: 600px;
+    }
+
+    /* Stats Section */
+    .stats-container {
+        background: var(--secondary-color);
+        color: white;
+        padding: 60px 0;
+        border-radius: 20px;
+        position: relative;
+        z-index: 2;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Use Cases Grid */
+    .section-header {
+        text-align: center;
+        margin-bottom: 60px;
+    }
+    .badge-soft {
+        background-color: #dbeafe;
+        color: var(--primary-color);
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        margin-bottom: 15px;
+        display: inline-block;
+    }
+        
+    .use-case-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 30px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        height: 100%;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+    }
+    .use-case-card:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        border-color: var(--primary-color);
+    }
+    .icon-box {
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+        font-size: 24px;
+    }
+    .card-title {
+        font-weight: 700;
+        font-size: 1.25rem;
+        margin-bottom: 10px;
+    }
+    .card-desc {
+        color: var(--text-muted);
+        font-size: 0.95rem;
+        line-height: 1.6;
+    }
+    .learn-more {
+        margin-top: 20px;
+        color: var(--primary-color);
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        opacity: 0;
+        transform: translateX(-10px);
+        transition: all 0.3s ease;
+    }
+    .use-case-card:hover .learn-more {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    /* Specific Icon Colors */
+    .bg-blue-soft { background-color: #dbeafe; color: #2563eb; }
+    .bg-green-soft { background-color: #dcfce7; color: #16a34a; }
+    .bg-purple-soft { background-color: #f3e8ff; color: #9333ea; }
+    .bg-orange-soft { background-color: #ffedd5; color: #ea580c; }
+    .bg-red-soft { background-color: #fee2e2; color: #dc2626; }
+    .bg-cyan-soft { background-color: #cffafe; color: #0891b2; }
+
+    /* Modal Styling */
+    .modal-content {
+        border-radius: 20px;
+        border: none;
+        overflow: hidden;
+    }
+    .modal-header {
+        background: var(--bg-light);
+        border-bottom: 1px solid #e2e8f0;
+        padding: 20px 30px;
+    }
+    .modal-body {
+        padding: 40px;
+    }
+    .feature-list li {
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+        
+    /* Footer */
+    footer {
+        background-color: var(--secondary-color);
+        color: #94a3b8;
+        padding: 60px 0 20px;
+        margin-top: 100px;
+    }
+    footer h5 { color: white; margin-bottom: 20px; }
+    footer a { color: #94a3b8; text-decoration: none; transition: 0.2s; }
+    footer a:hover { color: white; }
+
+    /* Responsive */
+    @@media (max-width: 768px) {
+        .hero-title { font-size: 2.5rem; }
+        .stats-container { margin-top: 20px; text-align: center; }
+        .stats-item { margin-bottom: 20px; }
+    }
+</style>
+
+<div class="home-workspace">
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-6">
+                    <span class="badge-soft"><i data-lucide="sparkles" class="me-1" style="width:14px"></i> AI-Powered Claims Engine</span>
+                    <h1 class="hero-title">Intelligent Automation for Modern Insurers</h1>
+                    <p class="hero-subtitle">
+                        Drastically reduce claims cycle time, detect fraud in real-time, and delight policyholders with an advanced AI copilot.
+                    </p>
+                </div>
+                <div class="col-lg-6 mt-5 mt-lg-0 text-center">
+                    <!-- Abstract UI Illustration Placeholder -->
+                    <img src="~/img/AiAgent-DocProcessor.png"
+                         alt="AI Interface" class="img-fluid rounded-4 shadow-lg" style="max-height: 300px; object-fit: cover;">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Use Cases Grid -->
+    <section id="features" class="py-0">
+        <div class="container">
+            <div class="section-header">
+                <span class="badge-soft">Use Cases</span>
+                <h2 class="fw-bold display-6">One Platform, Infinite Solutions</h2>
+                <p class="text-muted">Select a module below to see how ClaimsCoPilot transforms specific workflows.</p>
+            </div>
+
+            <div class="row g-4">
+                <!-- Use Case 1: FNOL -->
+                <div class="col-md-6 col-lg-4">
+                    <div class="use-case-card" data-id="fnol">
+                        <div class="icon-box bg-blue-soft">
+                            <i data-lucide="message-square-text"></i>
+                        </div>
+                        <h3 class="card-title">Smart FNOL Chatbots</h3>
+                        <p class="card-desc">Automate First Notice of Loss intake via omni-channel conversational AI that captures critical data instantly.</p>
+                        <div class="d-none learn-more">Explore Details <i data-lucide="arrow-right" style="width:16px"></i></div>
+                    </div>
+                </div>
+
+                <!-- Use Case 2: Document Processing -->
+                <div class="col-md-6 col-lg-4">
+                    <div class="use-case-card" data-id="ocr">
+                        <div class="icon-box bg-purple-soft">
+                            <i data-lucide="file-scan"></i>
+                        </div>
+                        <h3 class="card-title">Intelligent OCR</h3>
+                        <p class="card-desc">Extract data from police reports, medical bills, and invoices with human-level accuracy in seconds.</p>
+                        <div class="d-none learn-more">Explore Details <i data-lucide="arrow-right" style="width:16px"></i></div>
+                    </div>
+                </div>
+
+                <!-- Use Case 3: Fraud Detection -->
+                <div class="col-md-6 col-lg-4">
+                    <div class="use-case-card" data-id="fraud">
+                        <div class="icon-box bg-red-soft">
+                            <i data-lucide="siren"></i>
+                        </div>
+                        <h3 class="card-title">Predictive Fraud Scoring</h3>
+                        <p class="card-desc">Analyze network relationships and historical patterns to flag suspicious claims before payout.</p>
+                        <div class="d-none learn-more">Explore Details <i data-lucide="arrow-right" style="width:16px"></i></div>
+                    </div>
+                </div>
+
+                <!-- Use Case 4: Visual Damage -->
+                <div class="col-md-6 col-lg-4">
+                    <div class="use-case-card" data-id="vision">
+                        <div class="icon-box bg-orange-soft">
+                            <i data-lucide="camera"></i>
+                        </div>
+                        <h3 class="card-title">Visual Damage Estimator</h3>
+                        <p class="card-desc">Computer vision algorithms analyze photos of damaged assets (cars, homes) to generate instant repair estimates.</p>
+                        <div class="d-none learn-more">Explore Details <i data-lucide="arrow-right" style="width:16px"></i></div>
+                    </div>
+                </div>
+
+                <!-- Use Case 5: Medical Review -->
+                <div class="col-md-6 col-lg-4">
+                    <div class="use-case-card" data-id="medical">
+                        <div class="icon-box bg-green-soft">
+                            <i data-lucide="stethoscope"></i>
+                        </div>
+                        <h3 class="card-title">Medical Bill Audit</h3>
+                        <p class="card-desc">AI reviews complex medical coding (CPT/ICD) against treatment guidelines to prevent overpayment.</p>
+                        <div class="d-none learn-more">Explore Details <i data-lucide="arrow-right" style="width:16px"></i></div>
+                    </div>
+                </div>
+
+                <!-- Use Case 6: Litigation Prediction -->
+                <div class="col-md-6 col-lg-4">
+                    <div class="use-case-card" data-id="legal">
+                        <div class="icon-box bg-cyan-soft">
+                            <i data-lucide="gavel"></i>
+                        </div>
+                        <h3 class="card-title">Litigation Prediction</h3>
+                        <p class="card-desc">Identify high-risk claims likely to result in litigation early to assign senior adjusters immediately.</p>
+                        <div class="d-none learn-more">Explore Details <i data-lucide="arrow-right" style="width:16px"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>

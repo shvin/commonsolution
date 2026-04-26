@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>CS.Services.Workflow</RootNamespace>
+    <AssemblyName>CS.Services.Workflow</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Base\CS.Base.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\AzureTableStorage\CS.Infrastructure.AzureTableStorage.csproj" />
+    <ProjectReference Include="..\DocumentAnalysis\DocumentAnalysis.csproj" />
+    <ProjectReference Include="..\DocumentExtraction\DocumentExtraction.csproj" />
+    <ProjectReference Include="..\DocumentIndexing\DocumentIndexing.csproj" />
+    <ProjectReference Include="..\DocumentPreProcessing\DocumentPreProcessing.csproj" />
+  </ItemGroup>
+
+</Project>

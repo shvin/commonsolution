@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+	  <!--
+      AddRazorSupportForMvc exposes Views/Shared/* to consuming MVC apps
+      so _WebShellLayout and _WebShellSidebar are discoverable without
+      any extra view-location configuration.
+    -->
+	  <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+	  <AssemblyName>CS.WebMVC.Shared.AppSidebar</AssemblyName>
+	  <RootNamespace>CS.WebMVC.Shared.AppSidebar</RootNamespace>
+  </PropertyGroup>
+
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+</Project>

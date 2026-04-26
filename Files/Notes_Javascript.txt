@@ -1,0 +1,10 @@
+**** Generate random number
+ref: https://stackoverflow.com/questions/767999/random-number-generator-only-generating-one-random-number
+
+**** Update hidden field
+https://learn.microsoft.com/en-us/answers/questions/1506334/how-store-value-of-health-status-to-hidden-field-u
+
+
+
+
+

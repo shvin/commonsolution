@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.19.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\Common\CS.Infrastructure.Common.csproj" />
+    <ProjectReference Include="..\..\Services\DocumentAI\CS.Services.DocumentAI.csproj" />
+    <ProjectReference Include="..\CoPilotAdmin\CoPilotAdmin.csproj" />
+    <ProjectReference Include="..\Shared\Services\CS.WebMVC.Shared.Services.csproj" />
+    <ProjectReference Include="..\Shared\UI\CS.WebMVC.Shared.UI.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.19.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.1" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\OpenAI\CS.Infra.OpenAI.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\Pinecone\CS.Infra.Pinecone.csproj" />
+    <ProjectReference Include="..\ClassificationAI\ClassificationAI.csproj" />
+    <ProjectReference Include="..\..\Services\DocumentAI\CS.Services.DocumentAI.csproj" />
+    <ProjectReference Include="..\..\Services\LegalGenie\CS.Services.LegalGenie.csproj" />
+    <ProjectReference Include="..\..\Services\Pinecone\CS.Services.Pinecone.csproj" />
+    <ProjectReference Include="..\..\Services\SaaS\CS.Services.SaaS.csproj" />
+    <ProjectReference Include="..\AzureTableStorage\AzureTableStorage.csproj" />
+    <ProjectReference Include="..\DocumentAnalysis\DocumentAnalysis.csproj" />
+    <ProjectReference Include="..\DocumentExtraction\DocumentExtraction.csproj" />
+    <ProjectReference Include="..\DocumentIndexing\DocumentIndexing.csproj" />
+    <ProjectReference Include="..\DocumentPreProcessing\DocumentPreProcessing.csproj" />
+  </ItemGroup>
+  
+</Project>

@@ -1,0 +1,1442 @@
+﻿@using LegalCoPilot.Controllers;
+@using System.Text.Json
+@using DiffPlex.DiffBuilder.Model
+@using LegalCoPilot.Models
+@* @model List<ClauseJson>; *@
+@model List<DocumentTreeNodeVm>;
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Drafting";
+    Layout = "~/Views/Shared/_LayoutApplication.cshtml";
+    var draftPublicId = ViewBag.DraftPublicId;
+    ViewBag.ChatEnabled = true;
+    ViewData["CaseId"] = "draftingassistant";
+    ViewData["PageContext"] = "DraftingAssistant";
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Highlight.js for code styling -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<!-- Page Layout -->
+<style>
+    .main-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .main-column-header {
+        height: 60px;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        background-color: #fff;
+        border-bottom: 1px solid #dadce0;
+        box-sizing: border-box;
+        flex-shrink: 0;
+    }
+
+    .main-column-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px 20px 0px 20px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+    }
+
+    .right-column {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+</style>
+
+<style>
+    .msg-row {
+        display: flex;
+        margin-bottom: 20px;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .msg-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        margin-right: 15px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    /* 1. Shared Label Styles (applies to both User and AI) */
+    .msg-label {
+        display: flex;
+        align-items: center; /* Vertically center text and icons */
+        gap: 10px; /* Space between Assistant, Time, and Status */
+
+        font-size: 0.75rem;
+        color: #888;
+        margin-bottom: 4px;
+        font-weight: 500;
+    }
+
+    /* Specific style for the timestamp */
+    .msg-time {
+        font-weight: 400;
+        color: #aaa; /* Lighter grey for the time */
+        font-size: 0.75rem;
+    }
+
+    /* 2. AI Specific Layout (Left Aligned) */
+    .msg-row.msg-ai {
+        display: flex;
+        flex-direction: column; /* Stacks label on top */
+        align-items: flex-start;
+        margin-bottom: 15px;
+    }
+
+    /* 3. User Specific Layout (Right Aligned - from previous step) */
+    .msg-row.msg-user {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        margin-bottom: 15px;
+    }
+
+    /* Container for the status line */
+    .ai-status-indicator {
+        /* Reset block styles if you had them */
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        /* Style */
+        color: #e67e22; /* Orange/Gold for active status looks nice */
+        font-family: monospace;
+        font-weight: normal;
+        /* Animation */
+        transition: opacity 0.5s ease;
+    }
+
+    .author-name {
+        display: flex;
+        align-items: center; /* Vertically center text and icons */
+        gap: 10px; /* Space between Assistant, Time, and Status */
+
+        font-size: 0.75rem;
+        color: #888;
+        margin-bottom: 4px;
+        font-weight: 500;
+    }
+
+    /* Optional: Animation for the entering text */
+    .ai-status-indicator span {
+        animation: fadeIn 0.3s ease-in-out;
+    }
+
+    @@keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(-2px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* The Fade Out class added by JS */
+    .ai-status-indicator.fade-out {
+        opacity: 0.5; /* Dim it while answering, or use 0 to hide completely */
+    }
+
+    .msg-user .msg-avatar {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+
+    .msg-ai .msg-avatar {
+        background: linear-gradient(135deg, #4285f4, #9b72cb);
+        color: #fff;
+    }
+
+    .msg-content {
+        flex: 1;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #3c4043;
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+
+    .prompt-footer {
+        padding: 18px;
+        background: #fff;
+        width: 100%;
+        box-sizing: border-box;
+        border-top: 1px solid transparent;
+    }
+
+    .prompt-input-wrapper {
+        background-color: #f1f3f4;
+        border-radius: 24px;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        transition: background 0.2s;
+        width: 100%;
+    }
+
+        .prompt-input-wrapper:focus-within {
+            background-color: #f1f3f4;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+
+    .prompt-input {
+        border: none;
+        background-color: #f1f3f4;
+        width: 100%;
+        outline: none;
+        font-size: 1rem;
+    }
+
+        .prompt-input,
+        .prompt-input:focus {
+            background-color: #f1f3f4 !important;
+            outline: none !important;
+            box-shadow: none !important;
+        }
+
+    .send-btn {
+        cursor: pointer;
+        color: #dadce0;
+        transition: color 0.2s;
+    }
+
+        .send-btn.active {
+            color: #1967d2;
+        }
+
+    .chat-message {
+        white-space: pre-wrap;
+    }
+
+    /* ADD THIS: Remove default browser margin from the last paragraph
+           generated by marked.js to prevent double spacing at the bottom */
+    .msg-content p:last-child {
+        margin-bottom: 0;
+    }
+
+    /* OPTIONAL: Ensure consistent spacing for paragraphs inside the bubble */
+    .msg-content p {
+        margin-top: 0;
+        margin-bottom: 1rem;
+    }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: Chat Column takes available space (approx 60%) */
+        .chat-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* FIX: Settings Column gets fixed height (approx 40%) */
+        .settings-column {
+            width: 100%;
+            height: 40vh; /* FIXED HEIGHT prevents expansion */
+            flex: none; /* Don't grow/shrink */
+            border-left: none;
+            border-top: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Ensure inner content scrolls within the 40vh */
+        .settings-tab-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+    }
+</style>
+
+<style>
+    .welcome-message {
+        background: #f9fafb;
+        padding: .75rem 1rem;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+    }
+</style>
+
+<!-- Prompt -->
+<style>
+    .prompt-input {
+        resize: none; /* Prevents manual resizing */
+        height: auto; /* Allows it to grow if you use JS to auto-expand */
+        padding-top: 5px; /* Adjusts text alignment */
+    }
+
+    textarea:focus {
+        outline: none !important;
+        box-shadow: none !important;
+        border-color: transparent !important;
+        border: none !important;
+    }
+</style>
+
+<!-- Diffplex -->
+<style>
+    
+    .redline-delete {
+        background: #ffe6e6;
+        color: red;
+        text-decoration: line-through;
+    }
+
+    .redline-insert {
+        background: #e6ffe6;
+        color: green;
+        text-decoration: underline;
+    }
+</style>
+
+<style>
+    .diff-container { display: flex; width: 100%; font-family: Consolas, monospace; font-size: 14px; border: 1px solid #ddd; }
+    .diff-pane { width: 50%; padding: 10px; overflow-x: auto; }
+    .diff-pane:first-child { border-right: 1px solid #ddd; }
+    .diff-line { white-space: pre-wrap; margin: 0; min-height: 20px; }
+    
+    /* Line level backgrounds */
+    .diff-inserted { background-color: #e6ffec; }
+    .diff-deleted { background-color: #ffebe9; }
+    .diff-modified { background-color: #fff8c5; }
+    
+    /* Word level backgrounds (SubPieces) */
+    .word-inserted { background-color: #abf2bc; font-weight: bold; }
+    .word-deleted { background-color: #ff8182; font-weight: bold; text-decoration: line-through; }
+</style>
+
+<style>
+    /* Subtle hover effect so users know a block is clickable */
+    .clause-block {
+        padding: 8px;
+        border-radius: 4px;
+        transition: background-color 0.2s;
+    }
+
+        .clause-block:hover {
+            background-color: #f1f3f5; /* Light gray on hover */
+        }
+        /* Highlight the selected block */
+        .clause-block.selected {
+            background-color: #e9ecef;
+            border-left: 4px solid #007bff;
+        }
+
+    .cursor-pointer {
+        cursor: pointer;
+    }
+</style>
+
+<div class="main-column">
+
+    <!-- MANDATORY HEADER -->
+    <div class="main-column-header">
+        
+        <div class="d-flex align-items-center">
+            <a class="nav-link p-0 mr-3 text-muted"
+               data-widget="pushmenu" href="#">
+                <i class="fas fa-bars"></i>
+            </a>
+
+            <span id="clauseHeading" class="mr-2 font-weight-bold" style=" max-width: 250px; display: inline-block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;">Clause Workspace</span>
+        </div>
+
+    </div>
+
+    <!-- MAIN BODY -->
+    <div class="main-column-wrapper">
+        
+        <!-- Scrollable Chat -->
+        <div class="chat-area-wrapper d-none" id="chatMessages">
+
+            <!-- Welcome Screen & Suggestions -->
+            <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-1">
+
+                <div id="welcomeMessage" class="welcome-message text-center mb-4">
+                    <h5 class="mb-2">👋 Hello!, I am your Document Assistant</h5>
+                    <p class="text-muted mb-0">
+                        Upload your document(s), ask your questions below and I will answer them.
+                    </p>
+                </div>
+
+                <!--
+                   FIX:
+                   1. Removed 'd-flex' (Block display is better for FilePond).
+                   2. Added 'w-100' so it tries to fill the screen.
+                   3. Added 'max-width' so it doesn't look too stretched on wide monitors.
+                -->
+                <div class="w-100" style="max-width: 600px; padding: 0 15px;">
+                    <input type="file" id="attachmentUpload" />
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Main content -->
+        <section class="content">
+            <div class="container-fluid" id="main-workspace" style="margin-left: -20px;">
+
+                <!-- Added a Bootstrap Row to hold both views -->
+                <div class="row align-items-stretch">
+
+                    <!-- VIEW 1 WRAPPER: Takes full width on mobile (col-12) and half width on large screens (col-lg-6) -->
+                    <div class="col-12 col-lg-6 mb-0" id="view1-wrapper">
+
+                        <!-- VIEW 1: Document Preview -->
+                        <!-- Added 'h-100' so the card stretches to match the height of View 2 -->
+                        <div class="card1 shadow-sm1 h-100 mb-0">
+                            <div class="card-header bg-white">
+                                <h3 class="card-title"><i class="fas fa-file-contract text-primary"></i> Document Preview</h3>
+                            </div>
+                            <!-- "Paper" style padding and background -->
+                            <div class="card-body1" style="background-color: #fcfcfc; max-height: 700px; overflow-y: auto;">
+                                <div id="documentViewContainer" class="p-0 bg-white shadow-sm border1">
+                                    <!-- JavaScript will inject the document here -->
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- VIEW 2 WRAPPER: Takes full width on mobile and half width on large screens -->
+                    <div class="col-12 col-lg-6 mb-4" id="view2-wrapper">
+
+                        <!-- VIEW 2.1: Initial Empty State -->
+                        <div id="view-initial" style="display: flex; flex: 1; justify-content: center; align-items: center; text-align: center; color: #6c757d;">
+                            <span>
+                                <i class="fas fa-info-circle"></i> Please select a document section to begin reviewing or editing.
+                            </span>
+                        </div>
+
+                        <!-- VIEW 2.2: As-Is View -->
+                        <div id="view-asis" class="d-none h-100" style="flex: 1; display: flex; flex-direction: column; width: 100%;">
+
+                            <div class="card1" style="flex: 1; display: flex; flex-direction: column;">
+
+                                <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                                    <h3 class="card-title m-0">As-Is Clause</h3>
+                                    <div class="card-tools">
+                                        <button class="btn btn-warning btn-sm text-dark mr-2" title="Minor edits" onclick="redraftClause('Revise')">
+                                            <i class="fas fa-edit"></i> Revise
+                                        </button>
+                                        <button class="btn btn-info btn-sm" title="Change tone/structure" onclick="redraftClause('Rewrite')">
+                                            <i class="fas fa-magic"></i> Rewrite
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- flex: 1 and overflow-y: auto allows the body to scroll internally if text is long -->
+                                <div class="card-body clause-text text-dark" id="asis-text" style="flex: 1; overflow-y: auto; max-height: 700px;">
+                                    <!-- Text injected via JS -->
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <!-- VIEW 2.3: Side-by-Side View (Stacks on Mobile) -->
+                        <!-- Added align-items-stretch so both cards equal each other in height on Desktop -->
+                        <div id="view-split" class="row d-none align-items-stretch">
+
+                            <!-- Left / Top: Original Clause -->
+                            <!-- Changed to col-12 for mobile, col-lg-6 for desktop, with mb-4 for vertical gap when stacked -->
+                            <div class="col-12 mb-4">
+                                <!-- Added mb-0 since the margin is now handled by the column wrapper -->
+                                <div class="card1">
+                                    <div class="card-header bg-white text-dark">
+                                        <h3 class="card-title">Original</h3>
+                                    </div>
+                                    <div class="card-body clause-text text-muted" id="split-original-text">
+                                        <!-- Content injected via JS -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right / Bottom: Proposed Clause (Loading & Result state) -->
+                            <div class="col-12 mb-4">
+                                <div class="card1">
+                                    <div class="card-header bg-white text-dark">
+                                        <h3 class="card-title" id="split-right-title">Updating...</h3>
+                                        <div class="card-tools">
+                                            <button class="btn btn-success mr-2" onclick="acceptChange()">
+                                                <i class="fas fa-check"></i> Accept
+                                            </button>
+                                            <button class="btn btn-danger" onclick="rejectChange()">
+                                                <i class="fas fa-times"></i> Reject
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="card-body">
+                                        <!-- Loading Spinner State -->
+                                        <div id="split-spinner" class="spinner-overlay">
+                                            <div class="spinner-border text-success" role="status" style="width: 3rem; height: 3rem;">
+                                                <span class="sr-only">Loading...</span>
+                                            </div>
+                                            <h5 class="ml-3 mt-2 text-success d-none">AI is processing...</h5>
+                                        </div>
+
+                                        <!-- Proposed Result State -->
+                                        <div id="split-proposed-content" class="d-none">
+                                            <div class="clause-text mb-2" id="split-proposed-text">
+                                                <!-- Content injected via JS -->
+                                            </div>
+                                            @* <div class="pt-3 border-top">
+                                                <button class="btn btn-success mr-2" onclick="acceptChange()">
+                                                    <i class="fas fa-check"></i> Accept Changes
+                                                </button>
+                                                <button class="btn btn-danger" onclick="rejectChange()">
+                                                    <i class="fas fa-times"></i> Reject
+                                                </button>
+                                            </div> *@
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div> <!-- End Row -->
+
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Footer Input -->
+    <div class="prompt-footer d-none">
+
+        <!-- STATUS / ALERT BAR (FULL WIDTH, ABOVE INPUT) -->
+        <div id="chatStatusBar" class="chat-status-bar" style="display:none;">
+            <span id="chatStatusText"></span>
+        </div>
+
+        <!-- INPUT ROW -->
+        <div class="prompt-input-wrapper d-flex align-items-end">
+
+            <textarea class="prompt-input form-control"
+                      id="userQuestion"
+                      placeholder="Type your query here..."
+                      rows="1"
+                      maxlength="3500"
+                      style="resize:none; overflow-y:auto; max-height:180px;"></textarea>
+
+            <!-- SEND BUTTON -->
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2"
+                    type="button"
+                    id="sendButton"
+                    style="height: 38px; width: 38px; border: none;">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+
+            <!-- STOP BUTTON -->
+            <button id="stopButton"
+                    type="button"
+                    class="btn-stop-generation ml-2"
+                    style="display: none; height: 32px; width: 32px; position: relative; padding: 0;">
+                <span class="loading-ring"></span>
+                <span class="stop-square"></span>
+            </button>
+        </div>
+    </div>
+
+</div>
+
+
+
+<!-- Hidden CaseId -->
+<input type="hidden" id="casePublicId" value="@draftPublicId" />
+
+<!-- Document upload functions -->
+<script>
+
+    var draftPublicId = '@ViewBag.DraftPublicId';
+
+    let clauseJsonFileName = null;
+
+    let documentClauses = null;
+
+    let currentNodeId = null;
+    let currentNodeText = null;
+
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+
+    async function showClauseDetail(nodeId) {
+
+        //const response = await fetch(`/Drafting/@draftPublicId/ReviewClauses/${nodeId}`);
+
+        //const clause = await response.json(); //console.log(clause);
+
+        const clause = findNodeById(documentClauses, nodeId);
+
+        currentNodeId = nodeId;
+        currentNodeHeading = clause.DisplayText;
+        currentNodeText = clause.FullText;
+
+        //console.log("currentNodeId : " + currentNodeId);
+        //console.log("currentNodeText : \n" + currentNodeText);
+
+        currentClauseId = nodeId;
+
+        // Populate Data
+        //document.getElementById('page-title').innerText = currentNodeHeading;
+        document.getElementById('asis-text').innerText = currentNodeText;
+
+        // Show View
+        hideAllViews();
+        viewAsis.classList.remove('d-none');
+
+        //document.getElementById("clauseHeading").innerText = clause.heading;
+        //document.getElementById("clauseText").value = clause.bodyText;
+
+    }
+
+    function renderDiff(diffModel) {
+
+        let originalHtml = "";
+        let revisedHtml = "";
+
+        // ORIGINAL
+        diffModel.oldText.lines.forEach(line => {
+
+            line.subPieces.forEach(piece => {
+
+                if (piece.type === 1) { // Deleted
+                    originalHtml += `<span class="redline-delete">${piece.text}</span>`;
+                }
+                else {
+                    originalHtml += piece.text ?? "";
+                }
+
+            });
+
+            originalHtml += "<br/>";
+        });
+
+
+        // REVISED
+        diffModel.newText.lines.forEach(line => {
+
+            line.subPieces.forEach(piece => {
+
+                if (piece.type === 2) { // Inserted
+                    revisedHtml += `<span class="redline-insert">${piece.text}</span>`;
+                }
+                else {
+                    revisedHtml += piece.text ?? "";
+                }
+
+            });
+
+            revisedHtml += "<br/>";
+        });
+
+
+        document.getElementById("original-diff").innerHTML = originalHtml;
+        document.getElementById("revised-diff").innerHTML = revisedHtml;
+    }
+
+    function renderDiff1(diffModel, oldId, newId) {
+        
+        document.getElementById('split-right-title').innerText = `Updated`;
+
+        const oldContainer = document.getElementById(oldId);
+        const newContainer = document.getElementById(newId);
+
+        oldContainer.innerHTML = "";
+        newContainer.innerHTML = "";
+
+        // OLD TEXT
+        diffModel.oldText.lines.forEach(line => {
+
+            line.subPieces.forEach(piece => {
+
+                if (piece.type === 1) { // Deleted
+                    oldContainer.innerHTML += `<span class="redline-delete">${piece.text}</span>`;
+                }
+                else {
+                    oldContainer.innerHTML += piece.text || "";
+                }
+
+            });
+
+            oldContainer.innerHTML += "<br/>";
+        });
+
+        // NEW TEXT
+        diffModel.newText.lines.forEach(line => {
+
+            line.subPieces.forEach(piece => {
+
+                if (piece.type === 2) { // Inserted
+                    newContainer.innerHTML += `<span class="redline-insert">${piece.text}</span>`;
+                }
+                else {
+                    newContainer.innerHTML += piece.text || "";
+                }
+
+            });
+
+            newContainer.innerHTML += "<br/>";
+        });
+    }
+
+    // JS function to build the HTML for a set of lines
+    function renderDiffLines(lines) {
+        let html = '';
+
+        for (const line of lines) {
+            html += `<div class="diff-line diff-${line.type}">`;
+
+            // If it's a modified line and has word-level diffs (subPieces)
+            if (line.type === 'modified' && line.subPieces && line.subPieces.length > 0) {
+                for (const subPiece of line.subPieces) {
+                    html += `<span class="word-${subPiece.type}">${escapeHtml(subPiece.text)}</span>`;
+                }
+            } else {
+                // Otherwise, just render the whole line text
+                html += `<span>${escapeHtml(line.text)}</span>`;
+            }
+
+            html += `</div>`;
+        }
+
+        return html;
+    }
+
+    // Helper function to prevent XSS (escapes HTML tags inside the diff text)
+    function escapeHtml(unsafeText) {
+        if (!unsafeText) return '';
+        return unsafeText
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    async function showSideBySide(actionType, actionLabel) {
+
+        const response = await fetch(`/Drafting/${draftPublicId}/ReviewClauses/${currentNodeId}/RedraftClause`);
+
+        const clause = await response.json(); console.log(clause);
+
+        //const newText = clause.redraftedClause;
+        const diffModel = clause.diffModel;
+
+        // Show the container
+        //document.getElementById('diffResultContainer').style.display = 'block';
+
+        // Render lines using JS
+        //document.getElementById('oldLinesPane').innerHTML = renderDiffLines(clause.oldLines);
+        //document.getElementById('newLinesPane').innerHTML = renderDiffLines(clause.newLines);
+
+        //renderDiff(diffModel);
+
+        document.getElementById('split-original-text').innerText = "";
+
+        // Populate new text and update title
+        //document.getElementById('split-proposed-text').innerText = newText;
+        //document.getElementById('split-right-title').innerText = `Proposed ${actionLabel} Clause`;
+
+        // Hide spinner, show content
+        document.getElementById('split-spinner').classList.add('d-none');
+        document.getElementById('split-proposed-content').classList.remove('d-none');
+
+        renderDiff1(diffModel, "split-original-text", "split-proposed-text");
+    }
+
+    async function redraftClause(actionType) {
+        
+        //window.location.href = `/Drafting/draftPublicId/ReviewClauses/${currentNodeId}/RedraftClause`;
+
+        currentAction = actionType;
+        const actionLabel = 'Revised';
+
+        document.getElementById('split-original-text').innerText = currentNodeText;
+        document.getElementById('split-right-title').innerText = 'AI is processing...'; //`Generating ${actionLabel} Clause...`;
+
+        // Show Split view, Enable Spinner, Hide content
+        hideAllViews();
+        viewSplit.classList.remove('d-none');
+        document.getElementById('split-spinner').classList.remove('d-none');
+        document.getElementById('split-proposed-content').classList.add('d-none');
+
+        // Simulate 1.5s network delay
+        setTimeout(() => {
+            showSideBySide(actionType, actionLabel);
+        }, 1500);
+
+    }
+
+    // OLD code
+    function renderClauseSidebar(clauses) {
+
+        const nav = document.getElementById("clauseNavMenu");
+
+        nav.innerHTML = "";
+
+        clauses.forEach(c => {
+
+            const li = document.createElement("li");
+            li.className = "nav-item";
+
+            const a = document.createElement("a");
+            a.className = "nav-link";
+            a.href = "#";
+
+            a.innerHTML = `
+                <i class="far fa-circle nav-icon"></i>
+                <p>${c.heading}</p>
+            `;
+
+            a.onclick = () => showClauseDetail(c.nodeId);
+
+            li.appendChild(a);
+            nav.appendChild(li);
+        });
+
+    }
+
+    function renderTree(nodes, parentElement) {
+        nodes.forEach(node => {
+            const hasChildren = node.Children && node.Children.length > 0;
+
+            const li = document.createElement("li");
+            li.className = "nav-item";
+
+            const a = document.createElement("a");
+            a.className = "nav-link";
+            a.href = "#";
+
+            let iconClass = "far fa-circle";
+            if (node.Type === "Heading") iconClass = "fas fa-folder";
+            if (node.Type === "List") iconClass = "fas fa-list-ul";
+
+            const arrowHtml = hasChildren ? `<i class="right fas fa-angle-left"></i>` : '';
+
+            a.innerHTML = `
+                <i class="${iconClass} nav-icon"></i>
+                <p title="${node.FullText}">
+                    ${node.DisplayText}
+                    ${arrowHtml}
+                </p>
+            `;
+
+            if (!hasChildren) {
+                // LEAF NODE (No Children): Open the editor pane
+                a.onclick = (e) => {
+                    e.preventDefault();
+                    showClauseDetail(node.NodeId);
+                };
+            } else {
+                // PARENT NODE (Has Children): Prevent the '#' URL jump
+                // We do NOT manually toggle classes here. AdminLTE natively handles the expand/collapse!
+                a.onclick = (e) => {
+                    e.preventDefault();
+                };
+            }
+
+            li.appendChild(a);
+
+            if (hasChildren) {
+                const ul = document.createElement("ul");
+                ul.className = "nav nav-treeview";
+                // Note: Removed the inline `style="display: none;"`
+                // AdminLTE handles the hidden state automatically via CSS when `.menu-open` is absent!
+
+                renderTree(node.Children, ul);
+                li.appendChild(ul);
+            }
+
+            parentElement.appendChild(li);
+        });
+    }
+
+    function findNodeById(nodes, targetNodeId) {
+        
+        for (let i = 0; i < nodes.length; i++) {
+            const node = nodes[i];
+
+            // Did we find it at this level?
+            if (node.NodeId === targetNodeId) {
+                return node;
+            }
+
+            // If not, does it have children we can search?
+            if (node.Children && node.Children.length > 0) {
+                const foundInChildren = findNodeById(node.Children, targetNodeId);
+                if (foundInChildren) {
+                    return foundInChildren; // Found it deep in the tree!
+                }
+            }
+        }
+        return null; // Not found in this branch
+    }
+
+    function selectClauseNode(nodeId) {
+        // 1. Remove highlight from all blocks
+        document.querySelectorAll('.clause-block').forEach(el => {
+            el.classList.remove('selected');
+        });
+
+        // 2. Add highlight to the chosen block
+        const selectedBlock = document.getElementById("block_" + nodeId);
+        if (selectedBlock) {
+            selectedBlock.classList.add('selected');
+        }
+
+        // 3. Trigger your existing logic to open the editor/detail view!
+        // (You can still use the findNodeById helper we discussed earlier to get the text)
+        //console.log("User selected Node ID:", nodeId);
+
+        // Example: showClauseDetail(nodeId);
+        showClauseDetail(nodeId);
+    }
+
+    function renderDocumentView(nodes, containerElement, depth) {
+        nodes.forEach(node => {
+
+            // 1. Create the Block Wrapper
+            const blockDiv = document.createElement("div");
+            blockDiv.className = "d-flex align-items-start clause-block mb-1";
+            blockDiv.id = "block_" + node.NodeId;
+
+            // Indent based on depth (using inline style for precision, or Bootstrap ml- classes)
+            if (depth > 0) {
+                blockDiv.style.marginLeft = (depth * 2) + "rem";
+            }
+
+            // 2. Create the Radio Button
+            const radioDiv = document.createElement("div");
+            radioDiv.className = "mr-3 mt-1"; // Margin right, slight margin top to align with text
+
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = "documentClauseSelector"; // Group them so only one can be selected
+            radio.id = "radio_" + node.NodeId;
+            radio.value = node.NodeId;
+
+            // When radio is clicked, highlight the block and trigger your edit logic
+            radio.onchange = () => selectClauseNode(node.NodeId);
+
+            radioDiv.appendChild(radio);
+
+            // 3. Create the Text Content
+            const textDiv = document.createElement("div");
+            textDiv.className = "flex-grow-1";
+
+            // Combine Prefix (e.g. "1.1.") and FullText
+            const prefixHtml = node.Prefix ? `<strong>${node.Prefix}</strong> ` : "";
+
+            // Make the whole text a <label> so clicking the text selects the radio button!
+            if (node.Type === "Heading") {
+                textDiv.innerHTML = `<h5 class="mb-0 font-weight-bold text-dark"><label for="radio_${node.NodeId}" class="mb-0 cursor-pointer w-100">${prefixHtml}${node.FullText}</label></h5>`;
+            } else {
+                textDiv.innerHTML = `<p class="mb-0 text-justify"><label for="radio_${node.NodeId}" class="mb-0 cursor-pointer font-weight-normal w-100">${prefixHtml}${node.FullText}</label></p>`;
+            }
+
+            // Append Radio and Text to the block
+            blockDiv.appendChild(radioDiv);
+            blockDiv.appendChild(textDiv);
+
+            // Append block to the main document container
+            containerElement.appendChild(blockDiv);
+
+            // 4. THE RECURSIVE MAGIC: Render children directly underneath, but with deeper indentation
+            if (node.Children && node.Children.length > 0) {
+                renderDocumentView(node.Children, containerElement, depth + 1);
+            }
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+        //const clauses = Html.Raw(JsonSerializer.Serialize(Model));
+        //renderClauseSidebar(clauses);
+
+        // MVC injects the nested JSON here
+        const treeData = @Html.Raw(JsonSerializer.Serialize(Model));
+
+        documentClauses = treeData;
+
+        const navMenu = document.getElementById("clauseNavMenu");
+        navMenu.innerHTML = "";
+
+        // Start the recursive rendering
+        renderTree(treeData, navMenu);
+
+        const docContainer = document.getElementById("documentViewContainer");
+        docContainer.innerHTML = ""; // Clear loader
+
+        // Start rendering the document at depth 0
+        renderDocumentView(treeData, docContainer, 0);
+
+    });
+
+</script>
+
+<!-- Helper functions -->
+<script>
+    // helper: timestamp
+    function getFormattedTimestamp() {
+        const now = new Date();
+        return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // helper: text formatter
+    function formatText(text) {
+        text = escapeHtml(text);
+        text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+        text = text.replace(/\n/g, "<br>");
+        text = text.replace(/- (.*?)(?=<br>|$)/g, "<ul><li>$1</li></ul>");
+        text = text.replace(/<\/ul><ul>/g, "");
+        text = text.replace(/\[(\d+)\]/g, (_, index) =>
+            `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+        );
+        return text;
+    }
+
+    // helper: escape HTML
+    function escapeHtml(text) {
+        return $('<div/>').text(text).html();
+    }
+</script>
+
+<!-- Chat questions functions -->
+<script>
+    var connection = null;
+    var aiResponseBuffer = "";
+    var currentAiMessage = null;
+
+    function stripHtml(html) {
+        return $("<div>").html(html).text().trim();
+    }
+</script>
+
+<!-- Prompt area -->
+<script>
+    const MAX_SIGNALR_CHARS = 3500;
+
+    const textarea = document.getElementById("userQuestion");
+    const sendBtn = document.getElementById("sendButton");
+
+    function prepareDraftingPrompt() {
+
+        const userInstruction = document.getElementById("userQuestion").value;
+        const clauseText = currentNodeText;
+
+        const payload = {
+            question: userInstruction,
+            clauseText: clauseText
+        };
+
+        document.getElementById("userQuestion").value = JSON.stringify(payload);
+    }
+
+    document.getElementById("sendButton").addEventListener("click", function () {
+        prepareDraftingPrompt();
+    });
+
+    function showStatus(message, level = "info", autoHideMs = 3000) {
+        const bar = document.getElementById("chatStatusBar");
+        const text = document.getElementById("chatStatusText");
+        if (!bar || !text) return;
+
+        // Reset classes
+        bar.classList.remove("text-warning", "text-error");
+
+        // Apply level
+        if (level === "warning") bar.classList.add("text-warning");
+        if (level === "error") bar.classList.add("text-error");
+
+        text.textContent = message;
+        bar.style.display = "block";
+
+        // Auto-hide (optional)
+        if (autoHideMs > 0) {
+            clearTimeout(bar._hideTimer);
+            bar._hideTimer = setTimeout(() => {
+                bar.style.display = "none";
+            }, autoHideMs);
+        }
+        disableSubmit("Input too long for chat");
+    }
+
+    function hideStatus() {
+        const bar = document.getElementById("chatStatusBar");
+        if (bar) bar.style.display = "none";
+    }
+
+    function disableSubmit(reason) {
+        const btn = document.getElementById("sendButton");
+        if (!btn) return;
+
+        btn.disabled = true;
+        btn.classList.add("disabled");
+
+        if (reason) {
+            btn.title = reason; // tooltip (nice UX)
+        }
+    }
+
+    function enableSubmit() {
+        const btn = document.getElementById("sendButton");
+        if (!btn) return;
+
+        btn.disabled = false;
+        btn.classList.remove("disabled");
+        btn.removeAttribute("title");
+    }
+
+    textarea.addEventListener("paste", (e) => {
+        const pasted = (e.clipboardData || window.clipboardData).getData("text");
+        const existing = textarea.value;
+        const newLength = existing.length + pasted.length;
+
+        if (newLength > MAX_SIGNALR_CHARS) {
+            e.preventDefault();
+
+            showStatus(
+                "Large text detected. Please upload this as a document instead.",
+                "warning"
+            );
+        }
+    });
+
+    // Auto-grow (unchanged)
+    textarea.addEventListener("input", () => {
+        textarea.style.height = "auto";
+        textarea.style.height = textarea.scrollHeight + "px";
+        if (textarea.value.length <= MAX_SIGNALR_CHARS) {
+            enableSubmit();
+        }
+    });
+
+    // Robust Enter / Shift+Enter handling
+    textarea.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            // Prevent default always so the browser or form doesn't submit
+            e.preventDefault();
+
+            if (e.shiftKey) {
+                // Insert newline at caret, preserve selection/cursor
+                const start = textarea.selectionStart;
+                const end = textarea.selectionEnd;
+                const value = textarea.value;
+                const newValue = value.slice(0, start) + "\n" + value.slice(end);
+
+                textarea.value = newValue;
+                // put caret after the inserted newline
+                textarea.selectionStart = textarea.selectionEnd = start + 1;
+
+                // trigger input event to resize textarea
+                textarea.dispatchEvent(new Event("input", { bubbles: true }));
+            } else {
+                // Enter without Shift -> send
+                sendBtn.click();
+            }
+        }
+    });
+
+    function resetTextarea() {
+        textarea.value = "";
+        textarea.style.height = "auto";  // Reset to default
+        textarea.rows = 1;               // Ensures smallest height
+    }
+</script>
+
+<!-- Canned Questions -->
+<script>
+    // ==========================================
+    // 1. DATA DEFINITIONS
+    // ==========================================
+    const tGlobalLegalQuestions = [
+        { emoji: "🔍", title: "Case Law Research", question: "Find recent landmark Supreme Court judgments regarding Right to Privacy." },
+        { emoji: "✍️", title: "Legal Drafting", question: "Draft a standard Non-Disclosure Agreement (NDA) for a software employee." },
+        { emoji: "📖", title: "Statutory Interpretation", question: "Summarize the key differences between Culpable Homicide and Murder." },
+        { emoji: "🛤️", title: "Procedural Guide", question: "What is the step-by-step procedure to file a Consumer Complaint?" },
+        { emoji: "📋", title: "Compliance Check", question: "List the mandatory compliances for a private limited company under the Companies Act." },
+        { emoji: "🛡️", title: "Risk Analysis", question: "What are the common legal risks associated with smart contracts?" }
+    ];
+
+    const tCaseQuestions = [
+        { emoji: "📊", title: "Case Volume", question: "How many cases have been filed across all courts in the dataset?" },
+        { emoji: "🏛️", title: "Court Distribution", question: "Which courts have the highest number of cases?" },
+        { emoji: "📅", title: "Filing Trends", question: "How many cases were filed each year from 2020 onwards?" },
+        { emoji: "⚖️", title: "Relief Patterns", question: "What are the most common types of reliefs sought across cases?" },
+        { emoji: "⏳", title: "Limitation Issues", question: "In how many cases were limitation period concerns raised?" },
+        { emoji: "💡", title: "Legal Issues", question: "What recurring legal issues are being contested across cases?" }
+    ];
+
+    // ==========================================
+    // 2. HELPER FUNCTIONS
+    // ==========================================
+
+    // Update Token Count in Header
+    window.updateTokenCount = function (count) {
+        if (count === null || count === undefined || count === 0) {
+            $('#tokenDisplay').hide();
+            return;
+        }
+        var formattedCount = count.toLocaleString();
+        $('#tokenCountValue').text(formattedCount);
+        $('#tokenDisplay').show();
+    };
+
+    // Render Suggestion Cards
+    function renderSuggestions() {
+        const caseId = document.body.getAttribute("data-caseid");
+        const container = $("#suggestionsPlaceholder");
+
+        if (container.length === 0) return;
+
+        // Choose data source
+        const questions = (!caseId || caseId === "") ? tGlobalLegalQuestions : tCaseQuestions;
+
+        container.empty();
+
+        questions.forEach(item => {
+            // Escape quotes for the onclick handler
+            const safeQuestion = item.question.replace(/'/g, "\\'");
+
+            const card = `
+                        <div class="suggestion-card" onclick="useSuggestion('${safeQuestion}')">
+                            <div class="suggestion-header">
+                                <span class="suggestion-emoji">${item.emoji}</span>
+                                <span class="suggestion-title">${item.title}</span>
+                            </div>
+                            <p class="suggestion-text">${item.question}</p>
+                        </div>
+                    `;
+            container.append(card);
+        });
+    }
+
+    function resetPromptTextarea() {
+        const textarea = document.getElementById("userQuestion");
+        textarea.value = "";
+        textarea.style.height = "38px"; // match button height
+        textarea.style.overflowY = "hidden";
+    }
+
+    // Handle Card Click
+    window.useSuggestion = function (questionText) {
+
+        //$("#userQuestion").val(questionText);
+
+        // Auto-resize textarea
+        const textarea = document.getElementById("userQuestion");
+
+        textarea.value = questionText;
+        resizePromptTextarea(textarea);
+
+        // Trigger Send
+        if (typeof sendMessage === 'function') {
+            sendMessage();
+        } else {
+            $("#sendButton").click();
+        }
+
+        setTimeout(resetPromptTextarea, 0);
+
+        $("#chatWelcomeContainer").fadeOut(200);
+    };
+
+    function resizePromptTextarea(textarea) {
+        const maxHeight = 180; // must match CSS
+
+        textarea.style.height = "auto";
+
+        const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+        textarea.style.height = newHeight + "px";
+
+        // Enable scrolling once max is reached
+        textarea.style.overflowY =
+            textarea.scrollHeight > maxHeight ? "auto" : "hidden";
+    }
+
+    const userQuestion = document.getElementById("userQuestion");
+
+    userQuestion.addEventListener("input", () => {
+        resizePromptTextarea(userQuestion);
+    });
+
+    // ==========================================
+    // 3. INITIALIZATION & EVENTS
+    // ==========================================
+    $(document).ready(function () {
+
+        aiChat.init({
+            placeholderText: "Preparing legal answer…"
+        });
+
+        // Init Tooltips & Suggestions
+        $('[data-toggle="tooltip"]').tooltip();
+        renderSuggestions();
+    });
+</script>
+
+<!-- Custom Hide/Show Logic -->
+<script>
+  // Mock Backend Data
+  const clauses = {
+    1: {
+      title: "Confidentiality",
+      original: "The Receiving Party shall keep confidential all information provided by the Disclosing Party and shall not disclose it to anyone.",
+      revised: "The Receiving Party agrees to maintain the strict confidentiality of all Proprietary Information disclosed by the Disclosing Party, utilizing the same degree of care it uses for its own confidential information, but no less than reasonable care.",
+      rewritten: "Neither party may share the other's private information with any outside persons or companies without prior written consent, except as required by applicable law."
+    },
+    2: {
+      title: "Termination for Cause",
+      original: "Either party can end this agreement if the other party breaches it.",
+      revised: "Either Party may terminate this Agreement immediately upon written notice if the other Party materially breaches any provision of this Agreement and fails to cure such breach within thirty (30) days.",
+      rewritten: "If a party violates the terms of this contract, the non-breaching party holds the right to cancel the contract by providing a 30-day notice to fix the issue."
+    },
+    3: {
+      title: "Governing Law",
+      original: "This agreement is governed by the laws of the State.",
+      revised: "This Agreement, and all matters arising out of or relating to it, shall be governed by and construed in accordance with the laws of the State of Delaware, without regard to its conflict of laws principles.",
+      rewritten: "Delaware state laws will apply to any disputes or interpretations of this contract."
+    }
+  };
+
+  let currentClauseId = null;
+  let currentAction = null;
+
+  // View containers
+  const viewInitial = document.getElementById('view-initial');
+  const viewAsis    = document.getElementById('view-asis');
+  const viewSplit   = document.getElementById('view-split');
+  const viewEdit    = document.getElementById('view-edit');
+
+  // Helper function to hide all views
+  function hideAllViews() {
+    viewInitial.classList.add('d-none');
+    viewAsis.classList.add('d-none');
+    //viewSplit.classList.add('d-none');
+    //viewEdit.classList.add('d-none');
+  }
+
+  // 1. Load Clause (As-is View)
+  window.loadClause = function(id) {
+    currentClauseId = id;
+    const clauseData = clauses[id];
+    
+    // Manage Sidebar active states
+    document.querySelectorAll('.nav-clause').forEach(el => el.classList.remove('active'));
+    document.getElementById(`nav-clause-${id}`).classList.add('active');
+
+    // Populate Data
+    document.getElementById('page-title').innerText = clauseData.title;
+    document.getElementById('asis-text').innerText = clauseData.original;
+
+    // Show View
+    hideAllViews();
+    viewAsis.classList.remove('d-none');
+  };
+
+  // 2. Simulate Backend Call for Revision/Rewrite (Loading State)
+  window.simulateBackend = function(actionType) {
+    currentAction = actionType;
+    const clauseData = clauses[currentClauseId];
+    const actionLabel = actionType === 'revised' ? 'Revised' : 'Rewritten';
+
+    const questionAssignment = actionType === 'revised' ? 'Revise' : 'Rewrite';
+
+    // Populate Left side with Original Text
+    document.getElementById('split-original-text').innerText = clauseData.original;
+    document.getElementById('split-right-title').innerText = `Generating ${actionLabel} Clause...`;
+
+    // Show Split view, Enable Spinner, Hide content
+    hideAllViews();
+    viewSplit.classList.remove('d-none');
+    document.getElementById('split-spinner').classList.remove('d-none');
+    document.getElementById('split-proposed-content').classList.add('d-none');
+
+    // Simulate 1.5s network delay
+    setTimeout(() => {
+      showSideBySide(actionType, actionLabel);
+    }, 1500);
+  };
+
+  // 4. Accept Change -> Open Editable Textarea
+  window.acceptChange = function() {
+    const clauseData = clauses[currentClauseId];
+    const acceptedText = clauseData[currentAction];
+    
+    // Populate textarea
+    document.getElementById('editable-clause').value = acceptedText;
+
+    // Show View
+    hideAllViews();
+    viewEdit.classList.remove('d-none');
+  };
+
+  // 5. Reject Change -> Vanish and revert to As-Is State
+  window.rejectChange = function() {
+    loadClause(currentClauseId); // Simply re-triggers the As-Is load
+  };
+
+  // 6. Save Final Custom Clause
+  window.saveFinal = function() {
+    const finalContent = document.getElementById('editable-clause').value;
+    
+    // Update local mock database
+    clauses[currentClauseId].original = finalContent;
+    
+    alert("Clause saved successfully!");
+    loadClause(currentClauseId); // Back to As-is view with new text
+  };
+</script>

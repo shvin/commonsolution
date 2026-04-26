@@ -1,0 +1,147 @@
+﻿@using Newtonsoft.Json;
+@model ClaimViewModel;
+@{
+    var casesJson = JsonConvert.SerializeObject(Model.claimsList);
+    // Razor generates a strongly typed property named Model (capital M)
+    // based on the @model directive at the top.
+}
+
+<div class="card direct-chat direct-chat-primary flex-fill">
+    <div class="card-header bg-white">
+        <i class="fa-solid fa-circle-info ml-2 mr-1"></i> My Claims
+    </div>
+    <div class="card-body">
+        <div class="direct-chat-messages" id="example-table-theme" style="overflow-x: hidden !important;">
+        </div>
+    </div>
+    <!-- /.card-body -->
+</div>
+
+<script>
+    // Claim Type → Emoji + Badge
+    const claimTypeEmojiMap = {
+        "Property Damage": { emoji: "🏠", label: "Property Damage", cls: "property" },
+        "Slip and Fall": { emoji: "🤕", label: "Slip and Fall", cls: "injury" },
+        "Auto": { emoji: "🚗", label: "Auto", cls: "auto" },
+        "Liability": { emoji: "⚖️", label: "Liability", cls: "liability" },
+        "Fire": { emoji: "🔥", label: "Fire", cls: "fire" },
+        "Flood": { emoji: "🌊", label: "Flood", cls: "flood" },
+        "Medical": { emoji: "🏥", label: "Medical", cls: "medical" },
+    };
+
+    // Coverage Category → Emoji + Badge
+    const coverageCategoryEmojiMap = {
+        "Business Personal Property": { emoji: "🏢", label: "Business Property", cls: "business" },
+        "General Liability": { emoji: "⚖️", label: "General Liability", cls: "liability" },
+        "Dwelling": { emoji: "🏠", label: "Dwelling", cls: "property" },
+        "Commercial Auto": { emoji: "🚚", label: "Commercial Auto", cls: "auto" },
+        "Personal Auto": { emoji: "🚗", label: "Personal Auto", cls: "auto" },
+        "Workers Compensation": { emoji: "👷‍♂️", label: "Workers Comp", cls: "injury" },
+        "Umbrella": { emoji: "☂️", label: "Umbrella", cls: "liability" },
+        "Cyber Liability": { emoji: "💻", label: "Cyber Liability", cls: "cyber" },
+        "Equipment Breakdown": { emoji: "⚙️", label: "Equipment", cls: "business" },
+        "Flood": { emoji: "🌊", label: "Flood", cls: "flood" },
+        "Fire": { emoji: "🔥", label: "Fire", cls: "fire" },
+        "Medical Payments": { emoji: "🏥", label: "Medical", cls: "medical" }
+    };
+
+    function createDocumentsLink(cell, formatterParams) { //plain text value
+        const casePublicId = cell.getData().PublicId;
+
+        return `
+                <a href="/LegalAssistant/${casePublicId}/Documents"
+                   class="btn-documents"
+                   title="View Documents">
+                   <i class="fas fa-file-alt"></i>  Documents
+                </a>
+            `;
+    };
+
+    function formatDate(cell, formatterParams) {
+        if (!cell.getValue()) return "";
+
+        const rawValue = cell.getValue();
+
+        // Parse and format without milliseconds and 'T'
+        const formatted = rawValue
+            .replace('T', ' ')                  // Replace 'T' with a space
+            .replace(/\.\d+Z$/, '')            // Remove milliseconds and 'Z'
+
+        return formatted;
+    }
+
+    const caseData = @Html.Raw(casesJson);
+
+    const table = new Tabulator("#example-table-theme", {
+        pagination: "local",
+        paginationSize: 5,
+        data: caseData,
+        layout:"fitDataFill",
+        columns: [
+            {
+                title: "Company / Insured",
+                field: "Company", // base field, but we’ll override with formatter
+                formatter: function (cell) {
+                    const row = cell.getRow().getData();
+                    return `
+                      <div style="line-height:1.4;">
+                            <div style="font-weight: 600 !important;"><strong1>${row.Company || ""}</strong1></div>
+                        <div class="text-muted1" style="font-size:0.875em; margin-top:1px; color:#64748b !important;">
+                          ${row.InsuredName || ""}
+                        </div>
+                      </div>
+                    `;
+                }
+            },
+            {
+                title: "Claim/ Coverage",
+                field: "ClaimType",
+                formatter: function (cell) {
+                    const row = cell.getRow().getData();
+                    const claim = claimTypeEmojiMap[row.ClaimType];
+                    const coverage = coverageCategoryEmojiMap[row.CoverageCategory];
+
+                    return `
+          <div style="line-height:1.4;">
+            <div style="font-weight:600 !important; margin-bottom:2px;">
+              ${claim
+                            ? `<span class="claim-badge ${claim.cls}">${claim.emoji} ${claim.label}</span>`
+                            : (row.ClaimType || "")
+                        }
+            </div>
+            <div style="font-size:0.875em; margin-top:1px; color:#64748b !important;">
+              ${coverage
+                            ? `<span class="claim-badge ${coverage.cls}">${coverage.emoji} ${coverage.label}</span>`
+                            : (row.CoverageCategory || "")
+                        }
+            </div>
+          </div>
+        `;
+                }
+            },
+            {
+                title: "Case Number",
+                field: "PublicId",
+                titleFormatter: function () {
+                    return `<div class="grid-cell">
+                                        🗂️ Claim #
+                                </div>`;
+                },
+                formatter: function createCaseSummaryLink(cell, formatterParams) {
+                    const status = cell.getData().Status;
+                    let linkHtml = "";
+                    switch (status.toLowerCase()) {
+                        case "extracted":
+                        case "created":
+                            linkHtml = `<a class='case-link' title='View Case Details' href='/@Model.Tenant/Claims/` + cell.getData().PublicId + `?type=@Model.ClaimType'><i class='fas fa-external-link-alt'></i>&nbsp; ` + cell.getValue() + "</a >";
+                            break;
+                        case "open":
+                            // NO Link
+                            break;
+                    }
+                    return linkHtml;
+                }
+            }
+        ]
+    });
+</script>

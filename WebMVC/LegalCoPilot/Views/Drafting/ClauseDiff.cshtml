@@ -1,0 +1,228 @@
+﻿@using LegalCoPilot.Models;
+@using System.Text.Json
+@model List<ClauseDiffViewModel>
+@using DiffPlex.DiffBuilder.Model
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Drafting";
+    Layout = "~/Views/Shared/_LayoutApplication.cshtml";
+    var draftPublicId = ViewBag.DraftPublicId;
+    ViewBag.ChatEnabled = true;
+    ViewData["CaseId"] = "draftingassistant";
+    ViewData["PageContext"] = "DraftingAssistant";
+}
+
+<!-- Page Layout -->
+<style>
+    .main-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .main-column-header {
+        height: 60px;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        background-color: #fff;
+        border-bottom: 1px solid #dadce0;
+        box-sizing: border-box;
+        flex-shrink: 0;
+    }
+
+    .main-column-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px 20px 0px 20px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+    }
+
+    .right-column {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+</style>
+
+<style>
+    .legal-doc {
+        font-family: Georgia, serif;
+        line-height: 1.8;
+        font-size: 15px;
+    }
+
+    .redline-insert {
+        background-color: #e6fffa;
+        color: #065f46;
+        text-decoration: underline;
+        padding: 2px 3px;
+        border-radius: 3px;
+    }
+
+    .redline-delete {
+        background-color: #fee2e2;
+        color: #991b1b;
+        text-decoration: line-through;
+        padding: 2px 3px;
+        border-radius: 3px;
+    }
+</style>
+
+<script>
+    const clauses = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model));
+    console.log(clauses);
+</script>
+
+<div class="main-column">
+
+    <!-- MANDATORY HEADER -->
+    <div class="main-column-header">
+
+        <div class="d-flex align-items-center">
+            <a class="nav-link p-0 mr-3 text-muted"
+               data-widget="pushmenu" href="#">
+                <i class="fas fa-bars"></i>
+            </a>
+
+            <span id="clauseHeading" class="mr-2 font-weight-bold" style=" max-width: 250px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Clause Workspace</span>
+
+        </div>
+
+    </div>
+
+    <!-- MAIN BODY -->
+    <div class="main-column-wrapper">
+
+        @foreach (var clause in Model)
+        {
+            <div class="card shadow-sm mb-4">
+
+                <div class="card-body">
+
+                    <!-- INLINE DIFF -->
+                    <div class="row legal-doc mb-3">
+                        <div class="col-md-6 border-right">
+                            <h6>Original</h6>
+
+                            @foreach (var line in clause.DiffModel.OldText.Lines)
+                            {
+                                if (line.SubPieces != null && line.SubPieces.Count > 0)
+                                {
+                                    foreach (var piece in line.SubPieces)
+                                    {
+                                        if (piece.Type == ChangeType.Deleted)
+                                        {
+                                            <span class="redline-delete">@piece.Text</span>
+                                        }
+                                        else
+                                        {
+                                            @piece.Text
+                                        }
+                                    }
+                                }
+                                else
+                                {
+                                    @line.Text
+                                }
+
+                                <br />
+                            }
+
+                        </div>
+
+                        <div class="col-md-6">
+                            <h6>Revised</h6>
+
+                            @foreach (var line in clause.DiffModel.NewText.Lines)
+                            {
+                                if (line.SubPieces != null && line.SubPieces.Count > 0)
+                                {
+                                    foreach (var piece in line.SubPieces)
+                                    {
+                                        if (piece.Type == ChangeType.Inserted)
+                                        {
+                                            <span class="redline-insert">@piece.Text</span>
+                                        }
+                                        else
+                                        {
+                                            @piece.Text
+                                        }
+                                    }
+                                }
+                                else
+                                {
+                                    @line.Text
+                                }
+
+                                <br />
+                            }
+
+                        </div>
+                    </div>
+
+                    <div class="text-right">
+                        <button class="btn btn-success btn-sm">Accept</button>
+                        <button class="btn btn-outline-danger btn-sm">Reject</button>
+                    </div>
+
+                </div>
+            </div>
+        }
+
+    </div>
+
+    <!-- Footer Input -->
+    <div class="prompt-footer d-none">
+
+        <!-- STATUS / ALERT BAR (FULL WIDTH, ABOVE INPUT) -->
+        <div id="chatStatusBar" class="chat-status-bar" style="display:none;">
+            <span id="chatStatusText"></span>
+        </div>
+
+        <!-- INPUT ROW -->
+        <div class="prompt-input-wrapper d-flex align-items-end">
+
+            <textarea class="prompt-input form-control"
+                      id="userQuestion"
+                      placeholder="Type your query here..."
+                      rows="1"
+                      maxlength="3500"
+                      style="resize:none; overflow-y:auto; max-height:180px;"></textarea>
+
+            <!-- SEND BUTTON -->
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2"
+                    type="button"
+                    id="sendButton"
+                    style="height: 38px; width: 38px; border: none;">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+
+            <!-- STOP BUTTON -->
+            <button id="stopButton"
+                    type="button"
+                    class="btn-stop-generation ml-2"
+                    style="display: none; height: 32px; width: 32px; position: relative; padding: 0;">
+                <span class="loading-ring"></span>
+                <span class="stop-square"></span>
+            </button>
+        </div>
+    </div>
+
+</div>
+

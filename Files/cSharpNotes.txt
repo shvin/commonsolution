@@ -1,0 +1,29 @@
+
+**** Exception handling
+Excellent gist/ example. Implmented with CSException etc.
+https://stackoverflow.com/questions/68102901/how-can-you-catch-a-requestfailedexception-if-making-multiple-downloadtoasync-ca
+
+**** Refresh javascript
+https://stackoverflow.com/questions/29517467/force-browser-to-refresh-javascript-code-while-developing-an-mvc-view
+
+**** HttpContext (ToDo implement)
+https://blog.planetdiego.com/2016/10/aspnet-core-where-did-my-httpcontext-go.html
+
+**** API Controllers (https://learn.microsoft.com/en-us/aspnet/core/web-api/?view=aspnetcore-6.0)
+Web API controllers should typically derive from ControllerBase rather from Controller. 
+Controller derives from ControllerBase and adds support for views, so it's for handling web pages, 
+not web API requests. 
+If the same controller must support views and web APIs, derive from Controller.
+
+**** HttpQuery string
+
+https://code-maze.com/aspnetcore-required-query-string-parameters/
+InventoryController
+public async Task<IActionResult> TriggerPricing(
+            string InventoryPublicId, string ItemPublicId
+            , [FromQuery] string d, string mk, string md)
+
+
+
+
+

@@ -1,0 +1,32 @@
+﻿✅ Why You Might Want ICSHttpClient
+Defining an interface like ICSHttpClient is useful if you want:
+
+🔹 1. Dependency Injection & Loose Coupling
+You can inject ICSHttpClient instead of the concrete CSHttpClient, e.g.:
+
+csharp
+Copy
+Edit
+public class OpenAIEmbeddingClient
+{
+    private readonly ICSHttpClient _http;
+
+    public OpenAIEmbeddingClient(ICSHttpClient http)
+    {
+        _http = http;
+    }
+}
+🔹 2. Unit Testing / Mocking
+csharp
+Copy
+Edit
+var mockHttp = new Mock<ICSHttpClient>();
+mockHttp.Setup(x => x.PostJsonAsync(...)).ReturnsAsync(...);
+🔹 3. Multiple Implementations (Optional)
+Maybe in future you’ll want:
+
+LoggingHttpClient
+
+RetryHttpClient
+
+FakeHttpClient

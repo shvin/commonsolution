@@ -1,0 +1,118 @@
+﻿@{
+    Layout = null;
+    var consent = Context.Request.Cookies["CookieConsent"];
+    var title = ViewData["Title"]?.ToString() ?? "SaaS App";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - ClaimsGENIE</title>
+
+    <!-- Bootstrap 4 -->
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
+
+    <!-- Custom Theme -->
+    <link rel="stylesheet" href="~/css/public.css" />
+
+    <meta name="description" content="AI-powered claims automation platform." />
+</head>
+
+<body>
+
+    <!-- ================= NAVBAR ================= -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm fixed-top">
+        <div class="container">
+            <a class="navbar-brand font-weight-bold text-primary" href="/">
+                ClaimsGENIE
+            </a>
+
+            <div class="ml-auto">
+                <a href="/account/login" class="btn btn-outline-primary mr-2">
+                    Log in
+                </a>
+                <a href="/account/signup" class="btn btn-primary">
+                    Sign up for free
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Push content below navbar -->
+    <div style="margin-top:80px;">
+        @RenderBody()
+    </div>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="bg-light mt-5 pt-5 pb-4 border-top">
+        <div class="container">
+            <div class="row">
+
+                <div class="col-md-6">
+                    <h5 class="text-primary font-weight-bold">ClaimsGENIE</h5>
+                    <p class="text-muted">
+                        AI-powered property contents intelligence platform.
+                    </p>
+                </div>
+
+                <div class="col-md-6 text-md-right">
+                    <a href="/legal/terms" class="text-muted mr-3">Terms</a>
+                    <a href="/legal/privacy" class="text-muted mr-3">Privacy Policy</a>
+                    <a href="/legal/cookies" class="text-muted">Cookie Preferences</a>
+                </div>
+            </div>
+
+            <div class="text-center text-muted mt-4 small">
+                © @DateTime.Now.Year ClaimsGENIE. All rights reserved.
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================= COOKIE BANNER ================= -->
+    @if (string.IsNullOrEmpty(consent))
+    {
+        <div id="cookie-banner" class="cookie-banner">
+            <div class="container d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>We use cookies</strong>
+                    <div class="small">
+                        We use cookies to improve functionality, analyze usage, and support marketing efforts.
+                    </div>
+                </div>
+
+                <div>
+                    <button class="btn btn-light btn-sm mr-2" onclick="rejectCookies()">Reject non-essential</button>
+                    <button class="btn btn-dark btn-sm" onclick="acceptCookies()">Accept all</button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Scripts -->
+    <script src="~/lib/jquery/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        function acceptCookies() {
+            document.cookie = "CookieConsent=all; path=/; max-age=" + 60 * 60 * 24 * 365;
+            location.reload();
+        }
+
+        function rejectCookies() {
+            document.cookie = "CookieConsent=essential; path=/; max-age=" + 60 * 60 * 24 * 365;
+            location.reload();
+        }
+    </script>
+
+    @if (consent == "all")
+    {
+        <!-- Load analytics only after consent -->
+        <script>
+            console.log("Analytics enabled");
+        </script>
+    }
+
+</body>
+</html>

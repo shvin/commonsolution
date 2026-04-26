@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exqobuy | Extract. Quote. Buy.</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        .hero-gradient {
+            background: radial-gradient(circle at 50% 50%, rgba(37, 99, 235, 0.04) 0%, rgba(255, 255, 255, 0) 100%);
+        }
+        .step-number {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        }
+        .brand-accent { color: #2563eb; }
+        .feature-card:hover { transform: translateY(-5px); transition: all 0.3s ease; }
+    </style>
+</head>
+<body class="text-slate-900 bg-white">
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 glass-nav">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-200">
+                    <i data-lucide="zap" class="text-white w-5 h-5 fill-current"></i>
+                </div>
+                <span class="text-2xl font-extrabold tracking-tighter text-slate-900">
+                    EXQO<span class="text-blue-600">BUY</span>
+                </span>
+            </div>
+            
+            <div class="hidden md:flex items-center gap-10 text-sm font-semibold text-slate-500">
+                <a href="#" class="hover:text-blue-600 transition-colors">Home</a>
+                <a href="#features" class="hover:text-blue-600 transition-colors">Features</a>
+                <a href="#how-it-works" class="hover:text-blue-600 transition-colors">How It Works</a>
+                <a href="#" class="hover:text-blue-600 transition-colors">Pricing</a>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button class="px-5 py-2.5 text-sm font-bold text-slate-700 hover:text-blue-600 transition-all">Login</button>
+                <button class="px-6 py-2.5 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-full shadow-lg shadow-blue-100 transition-all">Get Started</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="pt-44 pb-24 hero-gradient overflow-hidden">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 border border-blue-100 text-blue-600 text-xs font-bold uppercase tracking-widest mb-8">
+                The Future of Inventory Intelligence
+            </div>
+            <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight text-slate-900 mb-8 leading-[1.1]">
+                Extract. Quote. Buy. <br>
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-500">Automated in Minutes.</span>
+            </h1>
+            <p class="text-xl text-slate-600 mb-12 max-w-3xl mx-auto leading-relaxed font-medium">
+                The all-in-one AI platform for claims professionals. Automatically extract inventory data, generate accurate LKQ quotes, and streamline the replacement process.
+            </p>
+            
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-5 mb-20">
+                <button class="group w-full sm:w-auto px-8 py-5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl shadow-2xl transition-all flex items-center justify-center gap-3">
+                    <i data-lucide="file-up" class="w-5 h-5 text-blue-400 group-hover:scale-110 transition-transform"></i>
+                    Upload Inventory List
+                </button>
+                <button class="w-full sm:w-auto px-8 py-5 bg-white border-2 border-slate-100 hover:border-blue-200 text-slate-700 font-bold rounded-2xl transition-all flex items-center justify-center gap-3">
+                    <i data-lucide="play" class="w-5 h-5 text-blue-600"></i>
+                    Watch Demo
+                </button>
+            </div>
+
+            <!-- Dashboard Mockup -->
+            <div class="relative mx-auto max-w-6xl">
+                <div class="bg-slate-900 rounded-[2rem] p-3 shadow-2xl border border-slate-800">
+                    <div class="bg-white rounded-[1.5rem] overflow-hidden border border-slate-200 shadow-inner">
+                        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                            <div class="flex gap-2">
+                                <div class="w-3 h-3 rounded-full bg-slate-200"></div>
+                                <div class="w-3 h-3 rounded-full bg-slate-200"></div>
+                                <div class="w-3 h-3 rounded-full bg-slate-200"></div>
+                            </div>
+                            <div class="text-[11px] font-bold text-slate-400 tracking-widest uppercase">Exqobuy Intelligence Dashboard</div>
+                            <div class="w-10"></div>
+                        </div>
+                        <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=2000" alt="Exqobuy Interface" class="w-full h-auto object-cover opacity-90">
+                    </div>
+                </div>
+                
+                <!-- Floating Result Card -->
+                <div class="absolute -bottom-10 -left-10 hidden xl:block bg-white p-8 rounded-3xl shadow-2xl border border-slate-100 max-w-xs text-left animate-bounce-slow">
+                    <div class="flex items-center gap-4 mb-4">
+                        <div class="w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center">
+                            <i data-lucide="sparkles" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-400 font-bold uppercase tracking-tighter">AI Processing</p>
+                            <p class="text-lg font-extrabold text-slate-900 leading-none">Extraction Complete</p>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="h-2 bg-slate-100 rounded-full w-full"></div>
+                        <div class="h-2 bg-slate-100 rounded-full w-5/6"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="py-32 bg-white">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-20 gap-8">
+                <div class="max-w-xl text-left">
+                    <h2 class="text-4xl font-extrabold text-slate-900 mb-6">Designed for Enterprise Efficiency</h2>
+                    <p class="text-lg text-slate-500 font-medium leading-relaxed">Everything you need to move from a messy inventory list to a finalized purchase order in a fraction of the time.</p>
+                </div>
+                <div class="flex gap-4">
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                        <p class="text-3xl font-extrabold text-blue-600">85%</p>
+                        <p class="text-xs font-bold text-slate-400 uppercase">Faster Processing</p>
+                    </div>
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                        <p class="text-3xl font-extrabold text-blue-600">99%</p>
+                        <p class="text-xs font-bold text-slate-400 uppercase">Match Accuracy</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-10">
+                <div class="feature-card group p-10 rounded-[2.5rem] bg-slate-50 border border-slate-100 hover:bg-white transition-all">
+                    <div class="w-14 h-14 bg-white shadow-md rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
+                        <i data-lucide="wand-2" class="w-7 h-7 text-blue-600"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">Smart Extraction</h3>
+                    <p class="text-slate-500 leading-relaxed font-medium">Our proprietary AI engine cleans and structures messy inventory data from any source—PDFs, handwritten lists, or Excel.</p>
+                </div>
+                <div class="feature-card group p-10 rounded-[2.5rem] bg-slate-50 border border-slate-100 hover:bg-white transition-all">
+                    <div class="w-14 h-14 bg-white shadow-md rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
+                        <i data-lucide="scale" class="w-7 h-7 text-blue-600"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">LKQ Valuation</h3>
+                    <p class="text-slate-500 leading-relaxed font-medium">Instantly find Like-Kind-Quality matches across a database of millions of retail products to ensure accurate pricing.</p>
+                </div>
+                <div class="feature-card group p-10 rounded-[2.5rem] bg-slate-50 border border-slate-100 hover:bg-white transition-all">
+                    <div class="w-14 h-14 bg-white shadow-md rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
+                        <i data-lucide="shopping-cart" class="w-7 h-7 text-blue-600"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">Instant Procurement</h3>
+                    <p class="text-slate-500 leading-relaxed font-medium">One-click purchasing options for identified items, bridging the gap between quoting and final replacement.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works (The Exqobuy Flow) -->
+    <section id="how-it-works" class="py-32 bg-slate-900 text-white rounded-[3rem] mx-4 my-8">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-24">
+                <h2 class="text-4xl font-extrabold mb-6 italic tracking-tight underline decoration-blue-500 underline-offset-8">How Exqobuy Works</h2>
+                <p class="text-slate-400 text-lg max-w-2xl mx-auto">One name. One workflow. Three powerful steps.</p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-16">
+                <div class="relative">
+                    <div class="text-6xl font-black text-blue-500/20 mb-4">01</div>
+                    <h3 class="text-3xl font-bold mb-4 italic tracking-tighter"><span class="text-blue-500">EX</span>TRACT</h3>
+                    <p class="text-slate-400 leading-relaxed text-lg">Upload your inventory documentation. Our AI identifies every item, brand, and specification automatically.</p>
+                    <div class="mt-8 flex items-center gap-2 text-blue-400 font-bold">
+                        <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                        Data Digitization
+                    </div>
+                </div>
+                <div class="relative">
+                    <div class="text-6xl font-black text-blue-500/20 mb-4">02</div>
+                    <h3 class="text-3xl font-bold mb-4 italic tracking-tighter"><span class="text-blue-500">QO</span>TE</h3>
+                    <p class="text-slate-400 leading-relaxed text-lg">AI performs LKQ research to find the current market value and replacement matches for every single item extracted.</p>
+                    <div class="mt-8 flex items-center gap-2 text-blue-400 font-bold">
+                        <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                        Value Optimization
+                    </div>
+                </div>
+                <div class="relative">
+                    <div class="text-6xl font-black text-blue-500/20 mb-4">03</div>
+                    <h3 class="text-3xl font-bold mb-4 italic tracking-tighter"><span class="text-blue-500">BUY</span></h3>
+                    <p class="text-slate-400 leading-relaxed text-lg">Generate your final quote and initiate the replacement or purchase order directly within the platform.</p>
+                    <div class="mt-8 flex items-center gap-2 text-blue-400 font-bold">
+                        <i data-lucide="check-circle" class="w-5 h-5"></i>
+                        Final Fulfillment
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-white pt-24 pb-12">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid md:grid-cols-4 gap-12 mb-20">
+                <div class="col-span-1 md:col-span-1">
+                    <div class="flex items-center gap-2 mb-8">
+                        <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                            <i data-lucide="zap" class="text-white w-4 h-4 fill-current"></i>
+                        </div>
+                        <span class="text-2xl font-black tracking-tighter">EXQO<span class="text-blue-600">BUY</span></span>
+                    </div>
+                    <p class="text-slate-500 font-medium mb-8">Revolutionizing the way the insurance industry handles property contents and inventory valuation.</p>
+                    <div class="flex gap-5">
+                        <a href="#" class="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center hover:bg-blue-50 hover:text-blue-600 transition-all text-slate-400">
+                            <i data-lucide="linkedin" class="w-5 h-5"></i>
+                        </a>
+                        <a href="#" class="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center hover:bg-blue-50 hover:text-blue-600 transition-all text-slate-400">
+                            <i data-lucide="twitter" class="w-5 h-5"></i>
+                        </a>
+                    </div>
+                </div>
+                
+                <div>
+                    <h5 class="font-bold text-slate-900 mb-6 text-sm uppercase tracking-widest">Capabilities</h5>
+                    <ul class="space-y-4 text-slate-500 font-semibold text-sm">
+                        <li><a href="#" class="hover:text-blue-600 transition-colors">AI Extraction</a></li>
+                        <li><a href="#" class="hover:text-blue-600 transition-colors">LKQ Matching</a></li>
+                        <li><a href="#" class="hover:text-blue-600 transition-colors">Quote Engine</a></li>
+                        <li><a href="#" class="hover:text-blue-600 transition-colors">Direct Buy</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h5 class="font-bold text-slate-900 mb-6 text-sm uppercase tracking-widest">Company</h5>
+                    <ul class="space-y-4 text-slate-500 font-semibold text-sm">
+                        <li><a href="#" class="hover:text-blue-600 transition-colors">Our Mission</a></li>
+                        <li><a href="#" class="hover:text-blue-600 transition-colors">Security Standards</a></li>
+                        <li><a href="#" class="hover:text-blue-600 transition-colors">Contact Support</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h5 class="font-bold text-slate-900 mb-6 text-sm uppercase tracking-widest">Newsletter</h5>
+                    <p class="text-slate-500 text-sm font-medium mb-4">Stay updated with the latest in AI claims technology.</p>
+                    <div class="flex gap-2">
+                        <input type="email" placeholder="Your email" class="w-full px-4 py-3 rounded-xl border border-slate-100 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20 font-medium text-sm">
+                        <button class="bg-blue-600 text-white px-4 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all">Go</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex flex-col md:flex-row justify-between items-center pt-8 border-t border-slate-100 gap-4">
+                <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">© 2025 EXQOBUY INC. ALL RIGHTS RESERVED.</p>
+                <div class="flex gap-8 text-xs font-bold text-slate-400 uppercase tracking-widest">
+                    <a href="#" class="hover:text-slate-900 transition-colors">Privacy</a>
+                    <a href="#" class="hover:text-slate-900 transition-colors">Terms</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+        window.addEventListener('scroll', () => {
+            const nav = document.querySelector('nav');
+            if (window.scrollY > 20) {
+                nav.classList.add('shadow-xl');
+            } else {
+                nav.classList.remove('shadow-xl');
+            }
+        });
+    </script>
+</body>
+</html>

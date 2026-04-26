@@ -1,0 +1,351 @@
+﻿@using CS.Base.Domain.UserIdentity
+@model OnboardingWelcomeViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutHomeClaude.cshtml";
+    var isNew = Model.Status == "new";
+    var isError = Model.Status == "error";
+    var seconds = isNew ? 4 : 3;
+}
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+    *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    :root {
+        --brand: #1a56db;
+        --brand-dark: #1035a8;
+        --ink: #111827;
+        --ink-light: #6b7280;
+        --sage: #6b8f71;
+        --rose: #d4625a;
+        --border: #e5e7eb;
+        --shadow: rgba(0,0,0,.07);
+    }
+
+    /* ── Background geometry ── */
+    body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(ellipse 60% 55% at 85% 10%, rgba(26,86,219,.08) 0%, transparent 70%), radial-gradient(ellipse 50% 45% at 10% 90%, rgba(16,53,168,.06) 0%, transparent 65%);
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .page {
+        position: relative;
+        z-index: 1;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 2rem;
+    }
+
+    /* ── Card ── */
+    .card {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        width: 100%;
+        max-width: 480px;
+        padding: 2rem 2.5rem 2.25rem;
+        box-shadow: 0 2px 8px var(--shadow), 0 16px 48px var(--shadow);
+        position: relative;
+        overflow: hidden;
+        animation: fadeUp .45s ease both;
+    }
+
+        /* Top accent stripe */
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--brand) 0%, var(--brand-dark) 100%);
+            border-radius: 20px 20px 0 0;
+        }
+
+    @@keyframes fadeUp {
+        from {
+            opacity: 0;
+            transform: translateY(14px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* ── Brand mark ── */
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        margin-bottom: 1.75rem;
+    }
+
+    .brand-dot {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
+        flex-shrink: 0;
+    }
+
+    .brand-name {
+        font-size: .78rem;
+        font-weight: 600;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--ink-light);
+    }
+
+    /* ── State icon badges ── */
+    .state-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.25rem;
+    }
+
+        .state-icon svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .state-icon.success {
+            background: linear-gradient(135deg, #f0faf2 0%, #d4edda 100%);
+            border: 1px solid #a8d5b5;
+        }
+
+            .state-icon.success svg {
+                color: var(--sage);
+            }
+
+        .state-icon.returning {
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            border: 1px solid #bfdbfe;
+        }
+
+            .state-icon.returning svg {
+                color: var(--brand);
+            }
+
+        .state-icon.error {
+            background: linear-gradient(135deg, #fdf2f2 0%, #fad4d4 100%);
+            border: 1px solid #f0a8a8;
+        }
+
+            .state-icon.error svg {
+                color: var(--rose);
+            }
+
+    /* ── Typography ── */
+    .state-eyebrow {
+        font-size: .68rem;
+        font-weight: 600;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: var(--ink-light);
+        margin-bottom: .4rem;
+    }
+
+    .state-title {
+        font-family: 'DM Serif Display', serif;
+        font-size: 1.65rem;
+        line-height: 1.15;
+        color: var(--ink);
+        margin-bottom: .5rem;
+    }
+
+    .state-body {
+        font-size: .88rem;
+        line-height: 1.6;
+        color: var(--ink-light);
+        font-weight: 300;
+        margin-bottom: 0;
+    }
+
+    /* ── Primary CTA ── */
+    .btn-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        margin-top: 1.25rem;
+        padding: .7rem 1.4rem;
+        background: var(--brand);
+        color: #fff;
+        border: none;
+        border-radius: 9px;
+        font-family: 'DM Sans', sans-serif;
+        font-size: .87rem;
+        font-weight: 500;
+        letter-spacing: .02em;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background .2s, transform .15s;
+    }
+
+        .btn-cta:hover {
+            background: var(--brand-dark);
+            transform: translateY(-1px);
+            color: #fff;
+        }
+
+    /* ── Ghost / secondary button ── */
+    .btn-ghost {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        margin-top: .65rem;
+        font-size: .85rem;
+        color: var(--rose);
+        text-decoration: none;
+        font-weight: 500;
+        padding: .45rem .9rem;
+        border: 1px solid rgba(212,98,90,.25);
+        border-radius: 8px;
+        transition: background .2s;
+    }
+
+        .btn-ghost:hover {
+            background: rgba(212,98,90,.06);
+        }
+
+    /* ── Redirect countdown row ── */
+    .redirect-row {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        margin-top: .875rem;
+        font-size: .8rem;
+        color: var(--ink-light);
+        font-weight: 400;
+    }
+
+    .redirect-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--brand);
+        animation: pulse 1s ease infinite;
+    }
+
+    @@keyframes pulse {
+        0%, 100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: .3;
+        }
+    }
+</style>
+
+<div class="page">
+    <div class="card">
+
+        <!-- Brand mark -->
+        <div class="brand">
+            <div class="brand-dot"></div>
+            <span class="brand-name">MyLexPilot</span>
+        </div>
+
+        @if (isError)
+        {
+            <!-- ── Error state ── -->
+            <div class="state-icon error">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            </div>
+            <p class="state-eyebrow">Setup failed</p>
+            <h1 class="state-title">Something went wrong.</h1>
+            <p class="state-body">We couldn't complete your account setup. Our team has been notified.</p>
+            <br />
+            <a asp-controller="Onboarding" asp-action="Index"
+               asp-route-returnUrl="@Model.ReturnUrl" class="btn-cta">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="1 4 1 10 7 10" />
+                    <path d="M3.51 15a9 9 0 1 0 .49-3.5" />
+                </svg>
+                Try again
+            </a>
+            <br />
+            <a href="mailto:support@myexpilot.com" class="btn-ghost">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                    <polyline points="22,6 12,13 2,6" />
+                </svg>
+                Contact support
+            </a>
+        }
+        else if (isNew)
+        {
+            <!-- ── New user state ── -->
+            <div class="state-icon success">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                </svg>
+            </div>
+            <p class="state-eyebrow">Account ready</p>
+            <h1 class="state-title">Welcome aboard, @Model.Name!</h1>
+            <p class="state-body">Your workspace has been set up. Everything is ready for you.</p>
+            <a href="@Model.ReturnUrl" class="btn-cta">Go to Dashboard</a>
+            <div class="redirect-row">
+                <span class="redirect-dot"></span>
+                Redirecting in <span id="cd">@seconds</span>s
+            </div>
+        }
+        else
+        {
+            <!-- ── Returning user state ── -->
+            <div class="state-icon returning">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                </svg>
+            </div>
+            <p class="state-eyebrow">Already onboarded</p>
+            <h1 class="state-title">Welcome back, @Model.Name.</h1>
+            <p class="state-body">Good to see you again. Picking up right where you left off.</p>
+            <a href="@Model.ReturnUrl" class="btn-cta">Go to Dashboard</a>
+            <div class="redirect-row">
+                <span class="redirect-dot"></span>
+                Redirecting in <span id="cd">@seconds</span>s
+            </div>
+        }
+
+    </div>
+</div>
+
+@if (!isError)
+{
+    <script>
+        (function () {
+            var s = @seconds;
+            var el = document.getElementById('cd');
+            var iv = setInterval(function () {
+                s--;
+                if (el) el.textContent = s;
+                if (s <= 0) {
+                    clearInterval(iv);
+                    window.location.replace('@Html.Raw(Model.ReturnUrl)');
+                }
+            }, 1000);
+        })();
+    </script>
+}

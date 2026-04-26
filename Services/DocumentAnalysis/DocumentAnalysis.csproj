@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>CS.Services.DocumentAnalysis</AssemblyName>
+    <RootNamespace>CS.Services.DocumentAnalysis</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Models\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Base\CS.Base.csproj" />
+    <ProjectReference Include="..\PDF\CS.Services.PDF.csproj" />
+  </ItemGroup>
+
+</Project>

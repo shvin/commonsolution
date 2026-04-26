@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Commands\IndexLegalCaseDiaryEntry.cs" />
+    <Compile Remove="Indexes\LegalCaseDiaryIndexDefinitionProvider.cs" />
+    <Compile Remove="Payloads\LegalCaseDiaryIndexPayload.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\AzureTableStorage\CS.Infrastructure.AzureTableStorage.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\OpenAI\CS.Infra.OpenAI.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\Pinecone\CS.Infra.Pinecone.csproj" />
+    <ProjectReference Include="..\Workflow\Workflow.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Indexes\" />
+    <Folder Include="Payloads\" />
+    <Folder Include="Workflows\" />
+  </ItemGroup>
+
+</Project>

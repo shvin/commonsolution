@@ -1,0 +1,16 @@
+﻿@model ErrorPageViewModel
+@{
+    ViewData["Title"] = Model.Title ?? "Unsupported Claim Type";
+}
+
+<div class="container mt-5">
+    <div class="alert alert-warning shadow-sm">
+        <h4 class="alert-heading">⚠️ @Model.Title</h4>
+        <p>@Model.Message</p>
+        @if (!string.IsNullOrEmpty(Model.SuggestedAction))
+        {
+            <hr />
+            <p class="mb-0">@Model.SuggestedAction</p>
+        }
+    </div>
+</div>

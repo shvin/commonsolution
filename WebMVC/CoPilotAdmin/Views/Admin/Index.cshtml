@@ -1,0 +1,108 @@
+﻿@using System.Text.Json
+@using CS.Base.Domain.SaaS
+@using CS.Base.Helpers.Tabulator
+@using CS.Infrastructure.AzureTableStorage.Entities;
+
+@model IEnumerable<BaseTableEntity>
+
+@{
+    ViewData["Title"] = "Home Page";
+    ViewBag.ChatEnabled = false;
+    Layout = "_1ColumnLayout";
+}
+
+<link href="https://unpkg.com/tabulator-tables@6.2.5/dist/css/tabulator.min.css" rel="stylesheet">
+<script src="https://unpkg.com/tabulator-tables@6.2.5/dist/js/tabulator.min.js"></script>
+
+@{
+    var meta = ViewBag.Meta as AdminEntityMetadata;
+
+    var rows = Model.Select(row =>
+    {
+        var dict = new Dictionary<string, object?>();
+
+        foreach (var field in meta.Fields.Where(f => !f.Hidden))
+        {
+            dict[field.Property] =
+                row.GetType()
+                   .GetProperty(field.Property)?
+                   .GetValue(row);
+        }
+
+        return dict;
+    });
+
+    var jsonData = JsonSerializer.Serialize(rows);
+    var jsonColumns = JsonSerializer.Serialize(
+        meta.Fields
+            .Where(f => !f.Hidden)
+            .Select(f => new { title = f.Label, field = f.Property })
+    );
+}
+
+@section HeaderContent {
+    <span class="mr-2 font-weight-bold">@meta.EntityName</span>
+}
+
+@section HeaderActions {
+    <div class="input-group input-group-sm" style="width: 250px;">
+        <input id="grid-search"
+               type="text"
+               class="form-control float-right"
+               placeholder="Search">
+
+        <div class="input-group-append">
+            <button type="button" class="btn btn-default">
+                <i class="fas fa-search"></i>
+            </button>
+        </div>
+    </div>
+}
+
+<div id="example-table-theme" style="overflow-x: hidden !important;"></div>
+
+
+<script>
+    const tableData = @Html.Raw(jsonData);
+    const tableColumns = @Html.Raw(jsonColumns);
+
+    console.log(
+        "Tabulator tableData (pretty):",
+        JSON.stringify(tableData, null, 2)
+    );
+    console.log(
+        "Tabulator tableColumns (pretty):",
+        JSON.stringify(tableColumns, null, 2)
+    );
+
+    const table = new Tabulator("#example-table-theme", {
+        data: tableData,
+        //layout: "fitColumns",
+        height: "100%", // FULL HEIGHT FIX
+        layout: "fitColumns", // FIT WIDTH FIX
+        placeholder: "No data found",
+        responsiveLayout: "collapse",
+        pagination: "local",
+        paginationSize: 10,
+
+        columnDefaults: {
+            headerSort: false,
+            resizable: true,
+        },
+
+        columns: tableColumns,
+    });
+
+    // 🔍 Client-side search (global)
+    document.getElementById("grid-search")
+        .addEventListener("keyup", function () {
+            const value = this.value.toLowerCase();
+
+            table.setFilter(function (data) {
+                return Object.values(data)
+                    .some(v =>
+                        v && v.toString().toLowerCase().includes(value)
+                    );
+            });
+        });
+</script>

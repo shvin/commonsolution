@@ -1,0 +1,637 @@
+/* ==========================================================================
+   WebShell — reusable sidebar navigation styles
+   Drop into any ASP.NET Core MVC app alongside webshell.js.
+   Depends on Bootstrap 5 (provided by the consuming app).
+   ========================================================================== */
+
+/* ── CSS custom properties (default / blue theme) ── */
+:root {
+    --bg-main: #ffffff;
+    --bg-sidebar: #ffffff;
+    --sidebar-hover: #f5f7ff;
+    --sidebar-muted: #9ca3af;
+    --text-primary: #111827;
+    --text-secondary: #6b7280;
+    --text-muted: #9ca3af;
+    --border-color: #e8eaed;
+    --input-bg: #fff;
+    --accent: #E8784D;
+    --accent-hover: #d9693d;
+    --sidebar-width: 260px;
+    --sidebar-collapsed-width: 52px;
+    --brand: #1a56db;
+    --brand-light: #eef2ff;
+    --brand-mid: #c7d7fd;
+    --brand-hover: #1648c0;
+    --user-bubble-bg: #f4f4f4;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 10px;
+}
+
+/* ── Theme: Sage (green) ─────────────────────────────────────────────────── */
+[data-theme="sage"] {
+    --brand: #059669;
+    --brand-light: #d1fae5;
+    --brand-mid: #a7f3d0;
+    --brand-hover: #047857;
+    --bg-sidebar: #f5faf7;
+    --sidebar-hover: #ecf7f2;
+    --border-color: #cfe8d9;
+    --user-bubble-bg: #edf7f2;
+}
+
+/* ── Theme: Rose (pink) ──────────────────────────────────────────────────── */
+[data-theme="rose"] {
+    --brand: #db2777;
+    --brand-light: #fce7f3;
+    --brand-mid: #fbcfe8;
+    --brand-hover: #be185d;
+    --bg-sidebar: #fff8fb;
+    --sidebar-hover: #fdf0f7;
+    --border-color: #f0d6e8;
+    --user-bubble-bg: #fdf0f7;
+}
+
+/* ── Base reset ──────────────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+body.claude-app {
+    background: var(--bg-main);
+    color: var(--text-primary);
+    margin-bottom: 0;
+    padding-bottom: 38px; /* space for fixed AI disclaimer footer */
+}
+
+/* ── Shell layout containers ─────────────────────────────────────────────── */
+.claude-layout { background: var(--bg-main); }
+
+.claude-main {
+    background: var(--bg-main);
+    position: relative;
+    min-width: 0;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────────── */
+.claude-sidebar {
+    width: var(--sidebar-width);
+    min-width: var(--sidebar-width);
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-color);
+    transition: width 0.25s ease, min-width 0.25s ease;
+    overflow: hidden;
+    /* No overflow-y here — only .sidebar-top scrolls, bottom section stays fixed */
+}
+
+/* ── Sidebar brand area ──────────────────────────────────────────────────── */
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    height: 58px;
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+}
+
+.sidebar-brand-icon {
+    width: 30px;
+    height: 30px;
+    background: var(--brand);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sidebar-brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+    overflow: hidden;
+    flex: 1;
+}
+
+.brand-name {
+    font-family: 'DM Serif Display', serif;
+    font-size: 15px;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.brand-tag {
+    font-size: 9px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.11em;
+    margin-top: 3px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* Toggle button — lives in the brand row, right-aligned via brand-text flex:1 */
+.sidebar-toggle-btn {
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.12s, color 0.12s;
+}
+
+.sidebar-toggle-btn:hover {
+    background: var(--sidebar-hover);
+    color: var(--brand);
+}
+
+/* Collapsed state: hide icon + text; button remains, centered */
+.claude-sidebar.collapsed .sidebar-brand-icon { display: none; }
+.claude-sidebar.collapsed .sidebar-brand-text { display: none; }
+.claude-sidebar.collapsed .sidebar-brand { justify-content: center; padding: 0; }
+
+/* ── Nav section headers ─────────────────────────────────────────────────── */
+.nav-section {
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: #c0c4cc;
+    padding: 0 10px;
+    margin: 16px 0 4px;
+    white-space: nowrap;
+}
+
+.claude-sidebar.collapsed .nav-section { display: none; }
+
+/* Desktop collapsed = thin icon bar */
+.claude-sidebar.collapsed {
+    width: var(--sidebar-collapsed-width);
+    min-width: var(--sidebar-collapsed-width);
+}
+
+.sidebar-top {
+    padding: 10px 8px 4px;
+    flex: 1 1 0;      /* grow to fill available space between brand and bottom */
+    min-height: 0;    /* allow flex child to shrink below content height for scroll */
+    overflow-y: auto;
+}
+
+.sidebar-bottom {
+    padding: 8px;
+    border-top: 1px solid var(--border-color);
+    flex-shrink: 0;   /* always visible — never scrolled away */
+}
+
+/* ── Sidebar nav items ───────────────────────────────────────────────────── */
+.sidebar-item {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    padding: 9px 10px;
+    border-radius: var(--radius-md);
+    font-size: 13.5px;
+    font-weight: 400;
+    transition: background 0.12s, color 0.12s;
+    cursor: pointer;
+    white-space: nowrap;
+    position: relative;
+    margin-bottom: 1px;
+}
+
+.sidebar-icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+}
+
+.sidebar-item:hover {
+    background: var(--sidebar-hover);
+    color: var(--brand);
+}
+
+.sidebar-item:hover svg { color: var(--brand); }
+
+/* Active nav item */
+.sidebar-item.active {
+    background: var(--brand-light);
+    color: var(--brand);
+    font-weight: 500;
+}
+
+.sidebar-item.active svg { color: var(--brand); }
+
+.sidebar-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    background: var(--brand);
+    border-radius: 0 3px 3px 0;
+}
+
+.sidebar-item svg {
+    flex-shrink: 0;
+    color: #b0b6bf;
+    transition: color 0.12s;
+}
+
+/* Anchor items: strip default link decoration */
+a.sidebar-item {
+    text-decoration: none;
+    color: inherit;
+}
+a.sidebar-item:hover { color: inherit; }
+
+/* Hide labels in collapsed state */
+.claude-sidebar.collapsed .sidebar-label {
+    display: none;
+}
+
+/* Center icons in collapsed state */
+.claude-sidebar.collapsed .sidebar-item {
+    justify-content: center;
+    padding: 10px 0;
+    width: 100%;
+}
+
+.claude-sidebar.collapsed .sidebar-icon-btn {
+    padding: 0;
+    width: 36px;
+    margin: 0 auto;
+}
+
+/* ── CSS tooltip (collapsed state only) ─────────────────────────────────── */
+.claude-sidebar.collapsed [data-label]:hover::after {
+    content: attr(data-label);
+    position: fixed;
+    left: calc(var(--sidebar-collapsed-width) + 8px);
+    transform: translateY(-50%);
+    background: #1a1714;
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    z-index: 200;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+}
+
+/* ── User button ─────────────────────────────────────────────────────────── */
+.sidebar-user-btn {
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    padding: 7px 8px;
+    border-radius: var(--radius-md);
+    transition: background 0.12s;
+    cursor: pointer;
+    position: relative;
+}
+
+.sidebar-user-btn:hover { background: var(--sidebar-hover); }
+.sidebar-user-btn::after { display: none; } /* remove Bootstrap dropdown caret */
+
+.sidebar-user-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-user-role {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.user-chevron { color: #d1d5db; flex-shrink: 0; }
+
+.claude-sidebar.collapsed .sidebar-user-btn {
+    justify-content: center;
+    padding: 6px 0;
+}
+
+.claude-sidebar.collapsed .sidebar-bottom {
+    display: none;
+}
+
+/* ── Avatar ──────────────────────────────────────────────────────────────── */
+.user-avatar {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    border-radius: 50%;
+    background: var(--brand-light);
+    color: var(--brand);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.user-avatar-sm {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    font-size: 0.7rem;
+}
+
+.claude-brand {
+    color: var(--text-primary);
+    font-size: 1.1rem;
+    letter-spacing: -0.01em;
+}
+
+/* ── Dropdown ────────────────────────────────────────────────────────────── */
+.claude-dropdown {
+    min-width: 230px;               /* narrower than the 260px sidebar */
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: #f4f5f7;            /* light grey — distinct from the white sidebar */
+    padding: 6px 0;
+}
+
+.claude-input-card .dropup .dropdown-menu {
+    min-width: 200px;
+    margin-bottom: 6px;
+}
+
+.claude-dropdown .dropdown-item {
+    font-size: 0.875rem;
+    padding: 7px 16px;
+    color: var(--text-primary);
+    transition: background 0.12s;
+}
+
+.claude-dropdown .dropdown-item:hover { background: rgba(0,0,0,0.07); }
+
+.claude-dropdown .dropdown-divider {
+    border-color: var(--border-color);
+    margin: 4px 0;
+}
+
+.claude-plan-item { padding: 6px 8px; border-radius: 8px; }
+.claude-plan-item.active-plan { background: #f5f5f5; }
+
+/* ── Page header (consistent chrome across all shell pages) ──────────────── */
+.chat-header {
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-main);
+    height: 58px;
+    flex-shrink: 0;
+}
+
+.chat-title-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    transition: background 0.15s;
+    max-width: 420px;
+}
+
+.chat-title-btn:hover { background: var(--sidebar-hover); }
+
+.chat-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 360px;
+    display: block;
+}
+
+.btn-share {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    padding: 5px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-main);
+    color: var(--text-primary);
+    transition: background 0.15s;
+}
+
+.btn-share:hover { background: var(--sidebar-hover); }
+
+/* ── Mobile overlay ──────────────────────────────────────────────────────── */
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 10;
+}
+
+.sidebar-overlay.active { display: block; }
+
+/* ── Mobile: sidebar slides over content ─────────────────────────────────── */
+@media (max-width: 767px) {
+    .claude-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        /* Stop above the fixed footer so .sidebar-bottom is never hidden */
+        height: calc(100% - 38px);
+        z-index: 20;
+        transition: transform 0.25s ease;
+    }
+
+    .claude-sidebar.collapsed {
+        transform: translateX(-100%);
+        width: var(--sidebar-width) !important;
+        min-width: var(--sidebar-width) !important;
+    }
+
+    .claude-sidebar:not(.collapsed) {
+        transform: translateX(0);
+        width: var(--sidebar-width);
+        min-width: var(--sidebar-width);
+    }
+
+    /* No tooltips on mobile */
+    .claude-sidebar [data-label]:hover::after { display: none; }
+}
+
+/* ── Theme picker flyout ─────────────────────────────────────────────────── */
+.themes-menu-item {
+    position: relative;
+}
+
+.themes-flyout {
+    position: fixed; /* escapes sidebar overflow:hidden */
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    min-width: 180px;
+    z-index: 2000;
+    padding: 6px;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.15s, visibility 0.15s;
+}
+
+.theme-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 7px 6px;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--text-secondary);
+    transition: background 0.12s;
+}
+
+.theme-option:hover { background: var(--sidebar-hover); }
+
+.theme-option.active {
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+.theme-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid transparent;
+    box-shadow: 0 0 0 1px #d1d5db;
+}
+
+.theme-option.active .theme-swatch {
+    box-shadow: 0 0 0 2px var(--brand);
+}
+
+.theme-check { display: none; color: var(--brand); }
+.theme-option.active .theme-check { display: block; }
+
+/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+
+/* ── AI Disclaimer Footer (rendered by WebShell layout) ─────────────────── */
+.ai-disclaimer-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 16px;
+    background: var(--brand-light);
+    border-top: 1px solid var(--brand-mid);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-family: 'Inter', sans-serif;
+    text-align: center;
+    line-height: 1.4;
+}
+
+.ai-disclaimer-icon {
+    color: var(--brand);
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+/* Clear fixed footer in scrollable shell areas */
+.claude-layout .overflow-auto,
+.it-upload-col {
+    padding-bottom: 38px;
+}
+
+/* ── Role-switcher widget (dev / demo only) ──────────────────────────────── */
+.role-switcher-panel {
+    flex-shrink: 0;   /* pinned above .sidebar-bottom, never scrolled away */
+    margin: 0 8px 6px;
+    padding: 8px 10px;
+    background: #fffbeb;                 /* amber-50 — signals "dev tool" */
+    border: 1px dashed #f59e0b;          /* amber-400 dashed border        */
+    border-radius: var(--radius-md);
+}
+
+.role-switcher-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #92400e;                      /* amber-800 */
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+}
+
+.role-switcher-header svg {
+    color: #d97706;                      /* amber-600 */
+    flex-shrink: 0;
+}
+
+.role-switcher-form {
+    width: 100%;
+}
+
+.role-switcher-select {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #fcd34d;           /* amber-300 */
+    border-radius: var(--radius-sm);
+    color: #78350f;                      /* amber-900 */
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 6px;
+    cursor: pointer;
+    outline: none;
+    appearance: auto;
+}
+
+.role-switcher-select:focus {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+}
+
+/* Hide role-switcher text in collapsed state (same as other sidebar labels) */
+.claude-sidebar.collapsed .role-switcher-panel {
+    display: none;
+}

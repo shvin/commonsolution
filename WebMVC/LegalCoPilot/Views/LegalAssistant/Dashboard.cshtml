@@ -1,0 +1,306 @@
+﻿<div class="content-header">
+    <h4>Welcome to Legal GENIE 🧠</h4>
+</div>
+
+<!-- KPI Row -->
+<div class="row">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Active Cases</div>
+            <div class="kpi-value">128</div>
+            <div class="kpi-trend up"><i class="fa fa-arrow-up"></i> +5.6%</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Pending Hearings</div>
+            <div class="kpi-value">32</div>
+            <div class="kpi-trend down"><i class="fa fa-arrow-down"></i> -2.3%</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Documents Processed</div>
+            <div class="kpi-value">412</div>
+            <div class="kpi-trend up"><i class="fa fa-arrow-up"></i> +9.1%</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Average Turnaround</div>
+            <div class="kpi-value">2.3d</div>
+            <div class="kpi-trend up"><i class="fa fa-arrow-up"></i> +1.2%</div>
+        </div>
+    </div>
+</div>
+
+<!-- Card Sample -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title"><i class="fa fa-book-open mr-2"></i> Case Summary</h5>
+    </div>
+    <div class="card-body">
+        <p>This card demonstrates the default Genie light theme styling for AdminLTE cards.</p>
+        <button class="btn btn-primary btn-sm">Primary</button>
+        <button class="btn btn-outline-primary btn-sm">Outline</button>
+    </div>
+</div>
+
+<!-- Table Sample -->
+<div class="card mt-3">
+    <div class="card-header"><h5 class="card-title"><i class="fa fa-list mr-2"></i> Documents</h5></div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Title</th><th>Type</th><th>Date</th></tr></thead>
+            <tbody>
+                <tr><td>FIR Copy</td><td>Police Report</td><td>2025-10-18</td></tr>
+                <tr><td>Survey Report</td><td>Inspection</td><td>2025-10-19</td></tr>
+                <tr><td>Judgement Draft</td><td>Legal Document</td><td>2025-10-20</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- =========================
+     CHAT DEMO + ADD-TO-DIARY
+     ========================= -->
+<div id="chatDemo" class="card mt-3">
+    <div class="card-header d-flex align-items-center">
+        <h5 class="card-title mb-0"><i class="fa-regular fa-comments mr-2"></i> Chat</h5>
+    </div>
+    <div class="card-body">
+        <!-- AI message -->
+        <div class="border rounded p-2 mb-2 bg-light" data-ai-msg>
+            <div class="small text-muted mb-1"><i class="fa-solid fa-robot mr-1"></i> Legal GENIE</div>
+            <div class="ai-text" style="line-height:1.5;">
+                Based on the FIR timeline (10 Aug 2019, 22:15) and the receipts the client provided (12 Aug 2019),
+                there’s a contradiction in the affidavit’s stated sequence of events. You may want to log this
+                discrepancy in the case diary and request a witness statement for the 12 Aug incident.
+            </div>
+            <div class="mt-2">
+                <!-- Always-visible Add to Diary -->
+                <button class="btn btn-sm btn-outline-primary" data-add-diary
+                        data-snippet="Contradiction noted between FIR timeline (10 Aug 2019, 22:15) and receipts (12 Aug 2019). Log discrepancy & request witness statement.">
+                    <i class="fa-regular fa-square-plus mr-1"></i> Add to Diary
+                </button>
+                <small class="text-muted ml-2">You can also select text to add…</small>
+            </div>
+        </div>
+
+        <!-- Another AI message -->
+        <div class="border rounded p-2 bg-light" data-ai-msg>
+            <div class="small text-muted mb-1"><i class="fa-solid fa-robot mr-1"></i> Legal GENIE</div>
+            <div class="ai-text" style="line-height:1.5;">
+                The Court Order from 04 Aug 2024 references two precedents that support a continuance request.
+                If you’re preparing for the 21 Oct hearing, consider attaching both precedents to the brief.
+            </div>
+            <div class="mt-2">
+                <button class="btn btn-sm btn-outline-primary" data-add-diary
+                        data-snippet="Add note: Court Order 04 Aug 2024 cites two precedents supporting continuance. Attach precedents for 21 Oct hearing.">
+                    <i class="fa-regular fa-square-plus mr-1"></i> Add to Diary
+                </button>
+            </div>
+        </div>
+
+        <!-- NEW: AI message with a reference link (read-only preview) -->
+        <div class="border rounded p-2 mt-2 bg-light" data-ai-msg>
+            <div class="small text-muted mb-1"><i class="fa-solid fa-robot mr-1"></i> Legal GENIE</div>
+            <div class="ai-text" style="line-height:1.5;">
+                For the submission, review the analysis in
+                <a href="#" class="context-link" data-type="doc" data-file="Judgment Draft" data-page="8">
+                    Judgment Draft (p.8)
+                </a>
+                before finalizing arguments.
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide-over Context Peek (Non-modal) -->
+<aside id="contextDrawer" aria-live="polite" aria-label="Diary/Reference Preview"
+       style="position:fixed; top:41px; right:-420px; width:400px; height:calc(100% - 41px - 36px);
+                      background:#fff; border-left:1px solid var(--border); box-shadow: -6px 0 18px rgba(16,24,40,.08);
+                      transition: right .25s ease; z-index: 1040; display:flex; flex-direction:column;">
+    <div class="p-2 border-bottom d-flex align-items-center">
+        <strong class="mr-2"><i class="fa-regular fa-lightbulb mr-1"></i> Insights & Context</strong>
+        <span class="badge badge-info">Diary Preview</span>
+        <button id="drawerClose" class="btn btn-sm btn-light ml-auto"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="drawerBody" class="p-2" style="overflow:auto;">
+        <!-- Populated by JS -->
+    </div>
+</aside>
+
+<!-- Toast (non-blocking) -->
+<div id="genieToast" role="status" aria-live="polite"
+     style="position:fixed; right:16px; bottom:56px; z-index:1060; display:none;">
+    <div class="toast shadow" style="opacity:1; min-width:280px;">
+        <div class="toast-header">
+            <i class="fa-regular fa-circle-check text-success mr-2"></i>
+            <strong class="mr-auto">Added to Diary</strong>
+            <small class="text-muted">just now</small>
+            <button type="button" class="ml-2 mb-1 close" data-dismiss="toast" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div class="toast-body">
+            Saved a new diary entry from your selection.
+            <a href="#" id="toastView" class="ml-2">View</a>
+        </div>
+    </div>
+</div>
+
+<!-- Selection Bubble for "Add to Diary" -->
+<button id="selectAddBtn" class="btn btn-sm btn-primary"
+        style="position:absolute; display:none; z-index:1050;">
+    <i class="fa-regular fa-square-plus mr-1"></i> Add to Diary
+</button>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.4/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+
+<script>
+/* ==========================================================
+   Add-to-Diary → Toast → Slide-over Context Peek (Non-modal)
+   + Reference Link → Read-only Preview
+   ========================================================== */
+(function(){
+  const $drawer     = $('#contextDrawer');
+  const $drawerBody = $('#drawerBody');
+  const $toast      = $('#genieToast');
+  const $toastView  = $('#toastView');
+  const $selectBtn  = $('#selectAddBtn');
+
+  let pendingSnippet = '';
+
+  function setDrawerBadge(text, variantClass){
+    const $badge = $drawer.find('.badge').first();
+    const classes = 'badge-info badge-secondary badge-warning badge-primary badge-success badge-danger';
+    $badge.removeClass(classes).addClass(variantClass || 'badge-info').text(text);
+  }
+
+  function openDrawerWithSnippet(snippet){
+    const when = new Date().toLocaleString();
+    const html = `
+      <div class="card card-body p-2 mb-2">
+        <div class="small text-muted">Diary</div>
+        <div class="font-weight-bold">New Entry</div>
+        <div class="text-muted small mb-2">${when}</div>
+        <div class="text-secondary">${escapeHtml(snippet)}</div>
+      </div>`;
+    setDrawerBadge('Diary Preview', 'badge-info');
+    $drawerBody.html(html);
+    $drawer.css('right','0'); // slide in
+  }
+
+  function openDrawerReference(file, page){
+    const when = new Date().toLocaleString();
+    const pageLine = page ? `<div class="text-muted small">Page ${escapeHtml(String(page))}</div>` : '';
+    const html = `
+      <div class="card card-body p-2 mb-2">
+        <div class="small text-muted text-uppercase">Reference Preview</div>
+        <div class="font-weight-bold">${escapeHtml(file || 'Unknown document')}</div>
+        ${pageLine}
+        <div class="text-secondary mt-2">Opened from chat context • ${when}</div>
+      </div>`;
+    setDrawerBadge('Reference Preview', 'badge-secondary');
+    $drawerBody.html(html);
+    $drawer.css('right','0'); // slide in
+  }
+
+  function showToast(snippet){
+    pendingSnippet = snippet || pendingSnippet;
+    $toast.fadeIn(120);
+    setTimeout(() => { $toast.fadeOut(200); }, 4000);
+  }
+
+  function addToDiaryFromSnippet(snippet){
+    pendingSnippet = (snippet && snippet.trim()) ? snippet.trim() : pendingSnippet;
+    if(!pendingSnippet) return;
+    showToast(pendingSnippet);
+  }
+
+  function getSelectedTextWithin($container){
+    const sel = window.getSelection();
+    if(!sel || sel.rangeCount === 0) return '';
+    const range = sel.getRangeAt(0);
+    if(!range || range.collapsed) return '';
+    if(!$container[0].contains(range.commonAncestorContainer)) return '';
+    return sel.toString().trim();
+  }
+
+  function positionSelectButton(clientX, clientY){
+    const offset = 8;
+    $selectBtn.css({ left: clientX + 'px', top: (clientY - 36 - offset) + 'px' }).show();
+  }
+
+  function hideSelectButton(){
+    $selectBtn.hide();
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // Always-visible Add-to-Diary buttons
+  $(document).on('click','[data-add-diary]', function(e){
+    e.preventDefault();
+    const snippet = $(this).data('snippet') || '';
+    addToDiaryFromSnippet(snippet);
+  });
+
+  // Toast "View" → open drawer with the saved diary entry
+  $toastView.on('click', function(e){
+    e.preventDefault();
+    if(!pendingSnippet) return;
+    openDrawerWithSnippet(pendingSnippet);
+  });
+
+  // Drawer close
+  $('#drawerClose').on('click', function(){
+    $drawer.css('right','-420px');
+  });
+
+  // Selection-based Add-to-Diary, only inside AI messages
+  let lastMouse = {x:0, y:0};
+  $(document).on('mousemove', function(e){ lastMouse = {x:e.clientX, y:e.clientY}; });
+
+  $(document).on('mouseup', '[data-ai-msg] .ai-text', function(){
+    const $msg = $(this);
+    const txt = getSelectedTextWithin($msg);
+    if(txt && txt.length > 0){
+      positionSelectButton(lastMouse.x, lastMouse.y);
+      $selectBtn.data('snippet', txt);
+    } else {
+      hideSelectButton();
+    }
+  });
+
+  // Clicking the selection bubble
+  $selectBtn.on('click', function(){
+    const snippet = $(this).data('snippet') || '';
+    hideSelectButton();
+    if(snippet) addToDiaryFromSnippet(snippet);
+    if(window.getSelection) window.getSelection().removeAllRanges();
+  });
+
+  // Hide selection bubble if user clicks elsewhere
+  $(document).on('mousedown', function(e){
+    const $t = $(e.target);
+    if(!$t.is('#selectAddBtn')){
+      hideSelectButton();
+    }
+  });
+
+  // NEW: Reference link click → read-only drawer
+  $(document).on('click', '.context-link', function (e) {
+    e.preventDefault();
+    const file = $(this).data('file') || 'Unknown document';
+    const page = $(this).data('page') || null;
+    openDrawerReference(file, page);
+  });
+
+})();
+</script>

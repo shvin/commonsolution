@@ -1,0 +1,14 @@
+﻿6. How External Systems Authenticate
+🔹 Request an OAuth 2.0 Token
+External systems should request a token using Client Credentials Flow.
+http
+POST https://yourciamtenant.ciamlogin.com/{tenant_id}/oauth2/v2.0/token
+Content-Type: application/x-www-form-urlencoded
+client_id=YOUR_SYSTEM_CLIENT_ID
+&client_secret=YOUR_SYSTEM_CLIENT_SECRET
+&scope=api://your-api-client-id/access_saas_api
+&grant_type=client_credentials
+🔹 API Call with Token
+http
+GET https://your-api.com/api/system/data
+Authorization: Bearer {access_token}

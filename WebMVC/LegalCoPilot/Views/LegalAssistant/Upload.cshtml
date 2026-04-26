@@ -1,0 +1,503 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+    ViewData["Title"] = "File Upload";
+    ViewData["PageContext"] = "NotCaseDetails";
+}
+<!-- FilePond CSS -->
+<link href="https://unpkg.com/filepond/dist/filepond.css" rel="stylesheet">
+<link href="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css" rel="stylesheet">
+
+
+<link href="https://unpkg.com/filepond@4.32.7/dist/filepond.css" rel="stylesheet" />
+<script src="https://unpkg.com/filepond@4.32.7/dist/filepond.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
+
+<script src="https://unpkg.com/filepond-plugin-file-validate-type/dist/filepond-plugin-file-validate-type.js"></script>
+<script src="https://unpkg.com/filepond-plugin-file-validate-size/dist/filepond-plugin-file-validate-size.js"></script>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+<!-- SheetJS for Excel Processing -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<!-- Page Layout -->
+<style>
+    .single-column-view {
+        flex: 1; /* Stretches to fill content-wrapper perfectly */
+        min-height: 0;
+        overflow-y: auto; /* Turns on the scrollbar ONLY for this 1-column page */
+        padding: 24px; /* Optional: gives your content some breathing room */
+    }
+    .chat-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .chat-area-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        scroll-behavior: smooth;
+    }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: Chat Column takes available space (approx 60%) */
+        .chat-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+    }
+</style>
+
+<style>
+    /* --- UPLOAD VIEW --- */
+    .upload-container-width {
+        width: 100%;
+        max-width: 600px;
+        margin-top: 5vh;
+    }
+
+    .upload-zone {
+        cursor: pointer;
+        border: 2px dashed #e0e0e0; /* Softer border */
+        border-radius: 0.5rem;
+        padding: 3rem;
+        text-align: center;
+        transition: all 0.2s;
+        background-color: #f8f9fa; /* Very light grey, blends better */
+    }
+
+    .upload-zone:hover {
+        border-color: var(--primary-color);
+    }
+
+    .upload-zone.drag-active {
+        border-color: var(--primary-color);
+        background-color: var(--primary-light);
+        transform: scale(1.01);
+    }
+
+    /* 1. Add a transition to the panel for a smooth effect */
+    .filepond--panel-root {
+        background-color: var(--primary-light); /* Default color */
+    }
+
+    /* 2. Change background when hovering over the main FilePond area */
+    .filepond--root:hover .filepond--panel-root {
+        
+    }
+
+    /* --- PREVIEW VIEW (FLAT DESIGN) --- */
+    .preview-container {
+        width: 100%;
+        max-width: 900px;
+        display: none;
+        flex-direction: column;
+        height: 100%;
+        padding-bottom: 20px;
+    }
+
+    /* The main container acts like a flat window now, not a 3D card */
+    .preview-card {
+        background: #fff;
+        border: 0px solid #dadce0; /* Flat border, no shadow */
+        border-radius: 8px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        /* box-shadow: removed; */
+        min-height: 400px;
+    }
+
+    .preview-toolbar {
+        background: #fff;
+        padding: 12px 20px;
+        border-bottom: 1px solid #dadce0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    /* The area behind the PDF page */
+    .canvas-scroll-area {
+        flex: 1;
+        overflow: auto;
+        padding: 30px;
+        text-align: center;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        background-color: #f1f3f4; /* Google Docs style grey background */
+    }
+
+    /* The actual PDF page */
+    canvas#pdfCanvas {
+        /* Subtle shadow just for the paper, not the container */
+        box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+        max-width: 100%;
+        background-color: #fff;
+    }
+
+    /* --- OVERLAY --- */
+    .processing-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(255,255,255,0.9); /* More opaque for cleaner look */
+        backdrop-filter: blur(2px);
+        z-index: 1050;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+    }
+</style>
+
+@section TopHeader {
+    <span class="page-title">
+        <i class="fas fa-magic text-primary mr-2"></i>Case Setup
+    </span>
+    @* <div class="header-spacer"></div>
+    <div class="header-actions">
+        <button class="btn btn-outline">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+            Search
+        </button>
+        <button class="btn btn-primary">+ New Case</button>
+    </div> *@
+}
+
+<div class="single-column-view" style="align-items: center;">
+
+    <!-- 1. UPLOAD VIEW -->
+    <div id="upload-view" class="upload-container-width">
+        <div class="text-center mb-5" id="hero-text">
+            <h1 class="display-6 fw-bold mb-3">Create case from document</h1>
+            <p class="text-secondary lead fs-6">Upload a court filing, petition, or evidence (PDF) to automatically initialize the case.</p>
+        </div>
+
+        <div id="filepond-container" class="upload-zone mb-4 shadow-sm">
+            <input type="file" id="filepond" name="file" />
+        </div>
+    </div>
+
+    <!-- 2. PREVIEW VIEW -->
+    <div id="preview-view" class="preview-container">
+
+        <div class="preview-card mb-3">
+            <div class="preview-toolbar d-flex align-items-center justify-content-between flex-nowrap">
+
+                <!-- LEFT: File Info -->
+                <!-- Added 'min-width: 0' to allow this specific section to shrink -->
+                <div class="d-flex align-items-center" style="min-width: 0; margin-right: 15px;">
+
+                    <!-- Icon: Added 'flex-shrink-0' so it never gets squashed -->
+                    <div class="bg-light rounded-circle d-flex align-items-center justify-content-center mr-3 flex-shrink-0" style="width:40px; height:40px;">
+                        <i class="bi bi-file-earmark-text text-primary"></i>
+                    </div>
+
+                    <!-- Text Wrapper: Added 'min-width: 0' to enable truncation inside flex -->
+                    <div style="min-width: 0;">
+                        <!-- Filename: Added 'text-truncate' for the '...' effect -->
+                        <h6 class="mb-0 font-weight-bold text-truncate" id="previewFilename" title="Full Filename Here.pdf">Document.pdf</h6>
+                        <small class="text-muted text-nowrap" id="previewFilesize">...</small>
+                    </div>
+                </div>
+
+                <!-- CENTER: Pagination -->
+                <!-- Added 'flex-shrink-0' so the buttons maintain width even if filename is huge -->
+                <div id="paginationControls" class="flex-shrink-0" style="display:none;">
+                    <button class="btn btn-sm btn-light border" id="prevPage"><i class="fas fa-chevron-left"></i></button>
+                    <span class="mx-2 small font-weight-bold text-muted text-nowrap">
+                        <span id="pageNum" class="text-dark">1</span> / <span id="pageCount" class="text-dark">--</span>
+                    </span>
+                    <button class="btn btn-sm btn-light border" id="nextPage"><i class="fas fa-chevron-right"></i></button>
+                </div>
+                <div class="d-flex align-items-center">
+                    <button class="btn btn-sm btn-outline-danger mr-2" id="cancelUploadBtn">
+                        <i class="bi bi-trash mr-1"></i> Remove
+                    </button>
+
+                    <!-- Added btn-sm and removed py-2 to match height -->
+                    <button class="btn btn-sm btn-primary font-weight-bold shadow-sm" id="processBtn">
+                        <i class="bi bi-lightning-charge-fill mr-1"></i> Process
+                    </button>
+                </div>
+            </div>
+
+            <div class="canvas-scroll-area">
+                <canvas id="pdfCanvas" class="d-none"></canvas>
+                <img id="imgPreview" class="d-none" style="max-width: 100%; object-fit: contain;" />
+                <!-- Fallback -->
+                <div id="fallbackMessage" class="d-none text-white-50 mt-5">Preview not available</div>
+            </div>
+        </div>
+
+        <!-- Processing Overlay / Modal -->
+        <div id="processingModal" class="processing-overlay d-none">
+            <div class="text-center" style="width: 100%; max-width: 400px; padding: 20px;">
+
+                <!-- Spinner -->
+                <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
+
+                <!-- Text Status -->
+                <h4 class="font-weight-bold text-dark mb-2">Document Upload</h4>
+                <div id="processingStatus" class="text-muted mb-3">Sending document for processing...</div>
+
+                <!-- NEW: Progress Bar -->
+                <div class="progress" style="height: 25px; border-radius: 12px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);">
+                    <div id="uploadProgressBar"
+                         class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                         role="progressbar"
+                         style="width: 0%; font-weight: bold;">
+                        0%
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- LIBS -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- FilePond -->
+<script src="https://unpkg.com/filepond@4.32.7/dist/filepond.js"></script>
+<script src="https://unpkg.com/filepond-plugin-file-validate-type/dist/filepond-plugin-file-validate-type.js"></script>
+<script src="https://unpkg.com/filepond-plugin-file-validate-size/dist/filepond-plugin-file-validate-size.js"></script>
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.worker.min.js';
+</script>
+
+<script>
+    /* =========================================
+       1. PDF VIEWER LOGIC (Helper Functions)
+       ========================================= */
+    let pdfDoc = null;
+    let currentPage = 1;
+    const canvas = document.getElementById('pdfCanvas');
+    const ctx = canvas.getContext('2d');
+    const scrollArea = document.querySelector('.canvas-scroll-area');
+
+    function renderPdfWithPdfJs(file) {
+        const reader = new FileReader();
+        reader.onload = function () {
+            const typedarray = new Uint8Array(this.result);
+            pdfjsLib.getDocument(typedarray).promise.then(pdf => {
+                pdfDoc = pdf;
+                currentPage = 1;
+                document.getElementById('pageCount').textContent = pdf.numPages;
+                renderPage(1);
+
+                // UI Toggle
+                $('#paginationControls').show();
+                $('#pdfCanvas').removeClass('d-none');
+                $('#imgPreview').addClass('d-none');
+            }).catch(err => console.error("PDF Error", err));
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function renderPage(num) {
+        pdfDoc.getPage(num).then(page => {
+            const availableWidth = scrollArea.clientWidth - 40;
+            const unscaledViewport = page.getViewport({ scale: 1 });
+            const scale = Math.min(availableWidth / unscaledViewport.width, 1.5);
+            const viewport = page.getViewport({ scale: scale });
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            const renderContext = { canvasContext: ctx, viewport: viewport };
+            page.render(renderContext).promise.then(() => {
+                document.getElementById('pageNum').textContent = num;
+            });
+        });
+    }
+
+    // Pagination
+    $('#prevPage').click(() => { if (currentPage > 1) renderPage(--currentPage); });
+    $('#nextPage').click(() => { if (pdfDoc && currentPage < pdfDoc.numPages) renderPage(++currentPage); });
+    window.addEventListener('resize', () => { if (pdfDoc) renderPage(currentPage); });
+
+
+    /* =========================================
+       2. FILEPOND & UPLOAD LOGIC
+       ========================================= */
+
+    // Register Plugins
+    FilePond.registerPlugin(
+        FilePondPluginFileValidateType,
+        FilePondPluginFileValidateSize
+    );
+
+    // Initialize FilePond
+    const pond = FilePond.create(document.querySelector("#filepond"), {
+        acceptedFileTypes: ['application/pdf', 'image/png', 'image/jpeg'],
+        allowFilePreview: false,
+        allowMultiple: false,
+        instantUpload: false, // Wait for button click
+        credits: false,
+        allowRevert: false,
+        allowPause: false,
+
+        // -----------------------
+        // UI INTERACTION CALLBACKS
+        // -----------------------
+        onaddfile: (err, fileItem) => {
+            if (err) return;
+            const file = fileItem.file;
+
+            // 1. Update Metadata
+            $('#previewFilename').text(file.name);
+            $('#previewFilesize').text((file.size / 1024 / 1024).toFixed(2) + ' MB');
+
+            // 2. Switch Views (Hide Upload -> Show Preview)
+            $('#upload-view').hide();
+            $('#preview-view').css('display', 'flex').hide().fadeIn();
+
+            // 3. Render Content
+            if (file.type === 'application/pdf') {
+                renderPdfWithPdfJs(file);
+            } else if (file.type.startsWith('image/')) {
+                const url = URL.createObjectURL(file);
+                $('#imgPreview').attr('src', url).removeClass('d-none');
+                $('#pdfCanvas').addClass('d-none');
+                $('#paginationControls').hide();
+            } else {
+                $('#fallbackMessage').removeClass('d-none');
+            }
+        },
+
+        onremovefile: () => {
+            // Switch Views Back (Hide Preview -> Show Upload)
+            $('#preview-view').hide();
+            $('#upload-view').fadeIn();
+
+            // Clear Canvas & State
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            $('#pdfCanvas, #imgPreview, #fallbackMessage').addClass('d-none');
+            pdfDoc = null;
+        },
+
+        // -----------------------
+        // PROCESSING CALLBACKS
+        // -----------------------
+        onprocessfilestart: () => {
+            disableFilePond();
+            $('#processingModal').removeClass('d-none'); // Show Overlay
+        },
+
+        // --- ADD THIS NEW CALLBACK ---
+        onprocessfileprogress: (file, progress) => {
+            // 'progress' is a float between 0 and 1
+            const percentage = Math.round(progress * 100);
+
+            // Update the Bootstrap Progress Bar Width and Text
+            $('#uploadProgressBar').css('width', percentage + '%').text(percentage + '%');
+
+            // Optional: Change text when upload finishes but server is still thinking
+            if (percentage === 100) {
+                $('#processingStatus').text("Upload complete. Storing document...");
+                $('#uploadProgressBar').removeClass('progress-bar-animated'); // Stop animation if desired
+            }
+        },
+
+        // -----------------------
+        // SERVER CONFIGURATION
+        // -----------------------
+        server: {
+            process: {
+                url: "Upload", // Ensure this endpoint exists
+                method: "POST",
+                onload: (response) => {
+                    try {
+                        // Handle String or JSON response
+                        const responseText = typeof response === 'string' ? JSON.parse(response) : response;
+                        if (responseText.success) {
+                            // Update Status Text
+                            const statusDiv = document.getElementById("processingStatus");
+                            statusDiv.innerHTML = "<i class='fas fa-check-circle text-success fa-2x mb-2'></i><br/><strong>Success!</strong><br/>Document with Ref # " + (responseText.casePublicId || 'N/A') + " Queued for extraction";
+
+                            // Redirect Logic
+                            setTimeout(() => {
+                                if (responseText.redirectUrl) {
+                                    window.location.href = responseText.redirectUrl;
+                                } else if (responseText.casePublicId && responseText.workflowId) {
+                                    // Fallback URL construction from your script
+                                    window.location.href = `/cases/${responseText.casePublicId}/casesetupagent/${responseText.workflowId}`;
+                                } else {
+                                    $('#processingModal').addClass('d-none');
+                                    alert("Upload succeeded, but no redirect URL returned.");
+                                }
+                            }, 2000);
+                        } else {
+                            // Logic Error from Server
+                            $('#processingModal').addClass('d-none');
+                            alert(responseText.message || "Upload succeeded, but server returned an error.");
+                            enableFilePond();
+                        }
+                    } catch (e) {
+                        console.error("Error parsing response:", e);
+                        $('#processingModal').addClass('d-none');
+                        alert("Server response error.");
+                        enableFilePond();
+                    }
+                },
+                onerror: (error) => {
+                    $('#processingModal').addClass('d-none');
+                    alert("Upload Failed (Network Error).");
+                    enableFilePond();
+                },
+                ondata: (formData) => {
+                    pond.getFiles().forEach(file => {
+                        formData.append("file", file.file);
+                    });
+                    return formData;
+                }
+            }
+        }
+    });
+
+    // --- BUTTON EVENT LISTENERS ---
+
+    // 1. Remove Button (Triggers onremovefile)
+    $('#cancelUploadBtn').click(function () {
+        pond.removeFiles();
+    });
+
+    // 2. Process Button (Triggers FilePond Upload)
+    $('#processBtn').click(function () {
+        // This triggers the 'server.process' block defined above
+        pond.processFiles();
+    });
+
+    // Helper to lock UI during upload
+    function disableFilePond() {
+        $(".filepond--root").addClass("disabled");
+        $("#cancelUploadBtn, #processBtn").prop("disabled", true);
+    }
+
+    function enableFilePond() {
+        $(".filepond--root").removeClass("disabled");
+        $("#cancelUploadBtn, #processBtn").prop("disabled", false);
+    }
+</script>

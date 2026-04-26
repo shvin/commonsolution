@@ -1,0 +1,129 @@
+﻿@{
+    Layout = "_Layout";
+    var tenantId = ViewBag.TenantId as string;
+}
+
+<div class="content-wrapper">
+  <section class="content">
+    <div class="container-fluid">
+      <div class="row" id="kpiCards">
+        <!-- Cards injected by JS -->
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const tenantId = "@tenantId";
+  const emojiMap = {
+    "NextSteps": "📝",
+    "AtFault": "⚖️",
+    "SeverityOfLoss": "📉",
+    "LikelySettlementCost": "💰",
+    "LitigationPropensity": "⚔️",
+    "FraudIndication": "🚨",
+    "ClaimComplexity": "🧩"
+  };
+
+  async function loadKpis() {
+    const response = await fetch(`/${tenantId}/claims/list`);
+    const kpis = await response.json();
+
+    const container = document.getElementById("kpiCards");
+    container.innerHTML = "";
+
+    kpis.forEach(kpi => {
+      const card = document.createElement("div");
+      card.className = "col-md-4 mb-3";
+      card.innerHTML = `
+        <div class="card shadow-sm kpi-card" data-kpi="${kpi.kpiName}">
+          <div class="card-body">
+            <h5 class="card-title">${emojiMap[kpi.kpiName] || "📊"} ${kpi.kpiName}</h5>
+            <p class="card-text text-muted">${kpi.desc}</p>
+            <button class="btn btn-sm btn-outline-primary toggle-edit">Edit</button>
+
+            <form class="edit-form mt-3 d-none">
+              <input type="hidden" name="kpiName" value="${kpi.kpiName}">
+              <div class="form-group">
+                <label>Description</label>
+                <input type="text" class="form-control form-control-sm" name="desc" value="${kpi.desc}">
+              </div>
+              <div class="form-group">
+                <label>Value Type</label>
+                <input type="text" class="form-control form-control-sm" name="valueType" value="${kpi.valueType}">
+              </div>
+              <div class="form-group">
+                <label>Value Description</label>
+                <textarea class="form-control form-control-sm" name="valueDescription">${kpi.valueDescription}</textarea>
+              </div>
+              <div class="form-group">
+                <label>Notes</label>
+                <textarea class="form-control form-control-sm" name="notes">${kpi.notes}</textarea>
+              </div>
+              <div class="form-group">
+                <label>Reasoning</label>
+                <textarea class="form-control form-control-sm" name="reasoning">${kpi.reasoning}</textarea>
+              </div>
+              <div class="form-check mb-2">
+                <input type="checkbox" class="form-check-input" name="isBoolean" ${kpi.isBoolean ? "checked" : ""}>
+                <label class="form-check-label">Is Boolean?</label>
+              </div>
+              <button type="submit" class="btn btn-sm btn-success">Save</button>
+              <button type="button" class="btn btn-sm btn-secondary cancel-edit">Cancel</button>
+            </form>
+          </div>
+        </div>`;
+      container.appendChild(card);
+    });
+  }
+
+  // Toggle edit
+  document.addEventListener("click", function (e) {
+    if (e.target.classList.contains("toggle-edit")) {
+      const cardBody = e.target.closest(".card-body");
+      cardBody.querySelector(".edit-form").classList.remove("d-none");
+      e.target.classList.add("d-none");
+    }
+    if (e.target.classList.contains("cancel-edit")) {
+      const cardBody = e.target.closest(".card-body");
+      cardBody.querySelector(".edit-form").classList.add("d-none");
+      cardBody.querySelector(".toggle-edit").classList.remove("d-none");
+    }
+  });
+
+  // Submit update
+  document.addEventListener("submit", async function (e) {
+    if (e.target.classList.contains("edit-form")) {
+      e.preventDefault();
+
+      const form = e.target;
+      const updatedKpi = {
+        tenantId: tenantId,
+        kpiName: form.kpiName.value,
+        desc: form.desc.value,
+        valueType: form.valueType.value,
+        valueDescription: form.valueDescription.value,
+        notes: form.notes.value,
+        reasoning: form.reasoning.value,
+        isBoolean: form.isBoolean.checked,
+        createdBy: "system"
+      };
+
+      const response = await fetch(`/${tenantId}/kpi/upsert`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedKpi)
+      });
+
+      if (response.ok) {
+        alert("KPI updated successfully!");
+        form.classList.add("d-none");
+        form.closest(".card-body").querySelector(".toggle-edit").classList.remove("d-none");
+      } else {
+        alert("Failed to update KPI.");
+      }
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", loadKpis);
+</script>

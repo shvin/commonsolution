@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>CS.WebMVC.Shared.AuthNAuth0</AssemblyName>
+    <RootNamespace>CS.WebMVC.Shared.AuthNAuth0</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Base\CS.Base.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\Auth0\Auth0.csproj" />
+    <ProjectReference Include="..\AuthNCore\AuthNCore.csproj" />
+  </ItemGroup>
+
+</Project>

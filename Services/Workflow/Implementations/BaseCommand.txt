@@ -1,0 +1,207 @@
+﻿using CS.Base.Domain.Workflow;
+using CS.Base.Interfaces.Workflow;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace CS.Services.Workflow.Implementations
+{
+    public abstract class BaseCommand : IWorkflowCommand
+    {
+        public readonly IWorkflowAuditService _workflowAuditService;
+        private readonly string _workflowExecutionId;
+        private readonly string _saaSTenantId;
+        protected BaseCommand(string saaSTenantId, string workflowExecutionId, IWorkflowAuditService workflowAuditService)
+        {
+            _saaSTenantId = saaSTenantId;
+            _workflowExecutionId = workflowExecutionId;
+            _workflowAuditService = workflowAuditService;
+        }
+        public abstract string Name { get; }
+        public abstract string Description { get; }
+        public virtual int MaxRetries => 0;
+        public virtual TimeSpan RetryDelay => TimeSpan.Zero;
+
+        public async Task ExecuteAsync(WorkflowContext context)
+        {
+            if (string.IsNullOrWhiteSpace(context.CurrentWorkflowExecutionStepPublicId))
+                throw new InvalidOperationException(
+                    $"StepExecutionPublicId was not provided for command '{Name}'. " +
+                    $"The orchestrator must set this before calling ExecuteAsync().");
+
+            string stepPublicId = context.CurrentWorkflowExecutionStepPublicId;
+
+            int attempt = 0;
+            bool success = false;
+            Exception lastError = null;
+
+            // ⭐ 1. Mark step as Running
+            Console.WriteLine($"Marking {stepPublicId} to Running");
+            await _workflowAuditService.MarkStepRunningAsync(_saaSTenantId, stepPublicId);
+
+            // ⭐ 2. Log "execution started"
+            await BeforeExecute(context, new CommandResult
+            {
+                CommandName = Name,
+                CommandDescription = Description,
+                Success = true,
+                Message = $"execution started : (Attempts : {attempt})",
+                WorkflowExecutionStepPublicId = stepPublicId
+            });
+
+            while (attempt <= MaxRetries && !success)
+            {
+                try
+                {
+                    attempt++;
+
+                    //await ExecuteInternalAsync(context);
+                    success = true;
+
+                    /*await AfterExecute(context, new CommandResult
+                    {
+                        CommandName = Name,
+                        Success = true,
+                        Message = $"execution completed : (Attempts : {attempt})",
+                        WorkflowExecutionId = context.WorkflowExecutionId
+                    });*/
+
+                    // ⭐ 3. Mark step Completed
+                    Console.WriteLine($"Marking {stepPublicId} to Completed");
+                    await _workflowAuditService.MarkStepCompletedAsync(_saaSTenantId, stepPublicId);
+
+                    // ⭐ 4. Log success
+                    await AfterExecute(context, new CommandResult
+                    {
+                        CommandName = Name,
+                        Success = true,
+                        Message = $"execution completed : (Attempts : {attempt})",
+                        AttemptCount = attempt,
+                        WorkflowExecutionStepPublicId = stepPublicId
+                    });
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    attempt++;
+
+                    /*await _workflowAuditService.LogCommandResultAsync(new CommandResult
+                    {
+                        CommandName = Name,
+                        Success = false,
+                        Message = $"❌ Failed on attempt {attempt}: {ex.Message}",
+                        Exception = ex,
+                        WorkflowExecutionId = context.WorkflowExecutionId
+                    });*/
+                    await _workflowAuditService.LogCommandResultAsync(
+                        _saaSTenantId, _workflowExecutionId
+                        , new CommandResult
+                        {
+                            CommandName = Name,
+                            Success = false,
+                            Message = $"❌ Failed on attempt {attempt}: {ex.Message}",
+                            Exception = ex,
+                            WorkflowExecutionStepPublicId = stepPublicId
+                        });
+
+                    if (attempt > MaxRetries)
+                    {
+                        context.LastError = ex;
+                        context.StopExecution = true;
+
+                        // ⭐ Mark step Failed
+                        await _workflowAuditService.MarkStepFailedAsync(_saaSTenantId, stepPublicId);
+
+                        var errorResult = new CommandResult
+                        {
+                            CommandName = Name,
+                            Success = false,
+                            Message = $"Failed after {attempt} attempts",
+                            Exception = ex,
+                            AttemptCount = attempt,
+                            WorkflowExecutionStepPublicId = stepPublicId
+                        };
+
+                        //await _workflowAuditService.LogCommandResultAsync(errorResult);
+                        await _workflowAuditService.LogCommandResultAsync(
+                            _saaSTenantId, _workflowExecutionId, errorResult);
+
+                        await OnError(context, errorResult);
+                    }
+                    else
+                    {
+                        await Task.Delay(RetryDelay);
+                    }
+                }
+            }
+        }
+        protected abstract Task ExecuteInternalAsync(WorkflowContext context);
+        protected virtual async Task BeforeExecute(WorkflowContext context, CommandResult result)
+        {
+            await _workflowAuditService.LogCommandResultAsync(
+                _saaSTenantId, _workflowExecutionId
+                , new CommandResult
+                {
+                    CommandName = Name,
+                    CommandDescription = Description,
+                    Success = true,
+                    Message = result.Message,
+                    WorkflowExecutionStepPublicId = context.CurrentWorkflowExecutionStepPublicId
+                });
+
+            context.Results.Add(result);
+            //return Task.CompletedTask;
+        }
+        protected virtual async Task AfterExecute(WorkflowContext context, CommandResult result)
+        {
+            /*await _workflowAuditService.LogCommandResultAsync(new CommandResult
+            {
+                CommandName = Name,
+                Success = true,
+                Message = result.Message,
+                WorkflowExecutionId = context.WorkflowExecutionId
+            });*/
+            await _workflowAuditService.LogCommandResultAsync(
+                _saaSTenantId, _workflowExecutionId
+                , new CommandResult
+                {
+                    CommandName = Name,
+                    CommandDescription = Description,
+                    Success = true,
+                    Message = result.Message,
+                    WorkflowExecutionStepPublicId = context.CurrentWorkflowExecutionStepPublicId
+                });
+
+            context.Results.Add(result);
+            //return Task.CompletedTask;
+        }
+        protected virtual Task OnError(WorkflowContext context, CommandResult result)
+        {
+            context.Results.Add(result);
+            return Task.CompletedTask;
+        }
+        protected async Task LogCustomMessageAsync(
+            WorkflowContext context,
+            string message,
+            bool success = true,
+            int attemptCount = 0,
+            Exception? exception = null)
+        {
+            var result = new CommandResult
+            {
+                CommandName = Name,
+                CommandDescription = Description,
+                Success = success,
+                Message = message,
+                AttemptCount = attemptCount,
+                Exception = exception,
+                WorkflowExecutionStepPublicId = context.CurrentWorkflowExecutionStepPublicId
+            };
+
+            await _workflowAuditService.LogCommandResultAsync(_saaSTenantId, _workflowExecutionId, result);
+        }
+
+    }
+}

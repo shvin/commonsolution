@@ -1,0 +1,64 @@
+﻿@{
+    ViewBag.Title = "Trigger Action";
+}
+
+<h2>Start Action</h2>
+<form asp-controller="Home" asp-action="TriggerAction">
+<input type="text" id="userId" placeholder="Enter User ID" />
+<button type="submit" id="triggerBtn">Trigger Action</button>
+</form>
+
+<!-- SignalR client -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+@* <script>
+    const userId = "@ViewBag.UserId";
+
+    let connection;
+
+    async function startSignalR() {
+        connection = new signalR.HubConnectionBuilder()
+            //.withUrl("/SignalRHub")
+            .withUrl("/SignalRHub")
+            .build();
+
+        try {
+            await connection.start();
+            console.log("✅ SignalR connected:", connection.connectionId);
+            document.getElementById("triggerBtn").disabled = false;
+        } catch (err) {
+            console.error("❌ SignalR connection failed:", err);
+        }
+    }
+
+    document.getElementById("triggerBtn").addEventListener("click", async () => {
+        const userId = document.getElementById("userId").value;
+        const connectionId = connection.connectionId;
+
+        if (!userId || !connectionId) {
+            alert("Missing userId or SignalR connection");
+            return;
+        }
+
+        try {
+            const res = await fetch("/Home/TriggerAction", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: `connectionId=${encodeURIComponent(connectionId)}&userId=${encodeURIComponent(userId)}`
+            });
+
+            if (res.ok) {
+                window.location.href = `/Home/Progress?connectionId=${connectionId}&userId=${userId}`;
+            } else {
+                alert("Failed to start action.");
+            }
+        } catch (error) {
+            console.error("Error triggering action:", error);
+        }
+    });
+
+    // start connection on page load
+    startSignalR();
+</script> *@

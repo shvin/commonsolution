@@ -1,0 +1,77 @@
+.refreshable {
+  position: relative;
+  min-height: 180px;
+  margin-bottom: 20px;
+}
+
+.refreshable .content {
+  transition: opacity 0.3s ease;
+}
+
+.refreshable.faded .content {
+  opacity: 0.85; /* subtle fade */
+}
+
+.spinner-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.6); /* translucent */
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 10;
+  font-family: 'Inter', sans-serif;
+  padding: 20px;
+  text-align: center;
+}
+
+.spinner-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.spinner-header .spinner-border {
+  margin-right: 10px;
+}
+
+.spinner-agent {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.agent-steps {
+  margin-top: 10px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.agent-step {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+  color: #888;
+}
+
+.agent-step i {
+  margin-right: 6px;
+}
+
+.agent-step.not-started {
+  color: #aaa;
+}
+.agent-step.in-progress {
+  color: #007bff;
+}
+.agent-step.success {
+  color: #28a745;
+}
+.agent-step.fail {
+  color: #dc3545;
+}

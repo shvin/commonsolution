@@ -1,0 +1,197 @@
+﻿@{
+    ViewData["Title"] = "AI Studio";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+        <!-- Hero Section -->
+        <div id="hero-section" class="text-center mx-auto mb-5" style="max-width: 768px;">
+            <h1 class="display-4 fw-bold text-dark mb-3">
+                AI-Powered <span class="text-primary">Invoice Verification</span>
+            </h1>
+            <p class="lead text-secondary">
+                Detect fake invoices instantly using advanced computer vision and forensic financial models powered by Google Gemini.
+            </p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+
+                <!-- Upload View -->
+                <div id="upload-view" class="animate-fade-in">
+                    <div class="card border-2 border-dashed border-secondary-subtle rounded-4 mb-4 transition-all" id="drop-zone">
+                        <div class="card-body py-5 text-center d-flex flex-column align-items-center justify-content-center">
+                            <div class="bg-white p-3 rounded-circle shadow-sm mb-3">
+                                <i data-lucide="upload" class="text-secondary" style="width: 32px; height: 32px;"></i>
+                            </div>
+                            <h3 class="h5 fw-semibold text-dark mb-1">Click to upload or drag and drop</h3>
+                            <p class="text-muted small mb-3">PNG, JPG or JPEG (max. 5MB)</p>
+                            <button class="btn btn-outline-secondary btn-sm px-4 rounded-3">Select Invoice Image</button>
+                        </div>
+                        <input type="file" id="file-input" class="d-none" accept="image/*" />
+                    </div>
+
+                    <!-- Error Alert -->
+                    <div id="upload-error" class="alert alert-danger d-flex align-items-center rounded-3 hidden" role="alert">
+                        <i data-lucide="alert-circle" class="me-2"></i>
+                        <div class="error-text small"></div>
+                    </div>
+
+                    <!-- Features -->
+                    <div class="row g-4 mt-2">
+                        <div class="col-md-4">
+                            <div class="card h-100 border rounded-4 shadow-sm text-center p-4">
+                                <div class="mx-auto bg-indigo-50 text-primary rounded-3 d-flex align-items-center justify-content-center mb-3" style="width: 48px; height: 48px;">
+                                    <i data-lucide="zap" width="20" height="20"></i>
+                                </div>
+                                <h5 class="fw-semibold">Instant Analysis</h5>
+                                <p class="text-muted small mb-0">Get results in seconds with high-speed processing.</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card h-100 border rounded-4 shadow-sm text-center p-4">
+                                <div class="mx-auto bg-success-subtle text-success rounded-3 d-flex align-items-center justify-content-center mb-3" style="width: 48px; height: 48px;">
+                                    <i data-lucide="shield-check" width="20" height="20"></i>
+                                </div>
+                                <h5 class="fw-semibold">Fraud Detection</h5>
+                                <p class="text-muted small mb-0">Identifies digital alterations and formatting inconsistencies.</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card h-100 border rounded-4 shadow-sm text-center p-4">
+                                <div class="mx-auto bg-info-subtle text-info-emphasis rounded-3 d-flex align-items-center justify-content-center mb-3" style="width: 48px; height: 48px;">
+                                    <i data-lucide="file-image" width="20" height="20"></i>
+                                </div>
+                                <h5 class="fw-semibold">Visual Inspection</h5>
+                                <p class="text-muted small mb-0">Deep pixel-level analysis of fonts, logos, and layout.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview & Action View -->
+                <div id="preview-view" class="hidden flex-column align-items-center animate-fade-in">
+                    <div class="card border rounded-4 shadow-lg p-3 mb-4 w-100" style="max-width: 500px;">
+                        <div class="bg-light rounded-3 overflow-hidden border mb-3 text-center" style="height: 400px;">
+                            <img id="preview-image" src="" alt="Preview" class="img-fluid h-100 object-fit-contain" />
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center px-2">
+                            <span id="file-name" class="text-muted small text-truncate" style="max-width: 200px;"></span>
+                            <button id="btn-remove" class="btn btn-link text-danger text-decoration-none p-0 small fw-medium">Remove</button>
+                        </div>
+                    </div>
+
+                    <div class="w-100" style="max-width: 320px;">
+                        <button id="btn-analyze" class="btn btn-primary w-100 py-3 rounded-4 fw-bold shadow hover-scale d-flex align-items-center justify-content-center gap-2">
+                            Run Fraud Analysis
+                            <i data-lucide="arrow-right" width="20" height="20"></i>
+                        </button>
+
+                        <div id="loading-state" class="hidden bg-white border rounded-4 py-3 text-center text-secondary shadow-sm fw-semibold d-flex align-items-center justify-content-center gap-2">
+                            <span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span>
+                            Analyzing Document...
+                        </div>
+
+                        <div id="analysis-error" class="alert alert-danger mt-3 text-center small hidden"></div>
+                    </div>
+                </div>
+
+                <!-- Results View -->
+                <div id="results-view" class="hidden animate-fade-in">
+
+                    <!-- Verdict Card -->
+                    <div class="card border rounded-4 shadow-sm overflow-hidden mb-4">
+                        <div class="card-body p-4 p-md-5">
+                            <div class="row align-items-center g-4">
+                                <div class="col-md-6">
+                                    <h6 class="text-uppercase text-muted fw-bold small mb-2">Analysis Verdict</h6>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <i id="verdict-icon" class="" width="32" height="32"></i>
+                                        <h2 id="verdict-title" class="fw-bold text-dark mb-0 display-6"></h2>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="d-flex gap-3 justify-content-md-end">
+                                        <div class="bg-light border rounded-3 p-3 text-center min-w-120">
+                                            <div class="text-muted small fw-medium mb-1">Confidence</div>
+                                            <div class="h4 fw-bold text-dark mb-0" id="score-val"></div>
+                                        </div>
+                                        <div id="risk-badge" class="border rounded-3 p-3 text-center min-w-120">
+                                            <div class="small opacity-75 fw-medium mb-1">Risk Level</div>
+                                            <div class="h4 fw-bold mb-0" id="risk-val"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <hr class="my-4 opacity-10" />
+                            <p id="summary-text" class="lead text-secondary mb-0"></p>
+                        </div>
+                    </div>
+
+                    <div class="row g-4 mb-4">
+                        <!-- Metadata -->
+                        <div class="col-md-6">
+                            <div class="card h-100 border rounded-4 shadow-sm">
+                                <div class="card-body p-4">
+                                    <div class="d-flex align-items-center gap-2 mb-4">
+                                        <i data-lucide="file-text" class="text-primary"></i>
+                                        <h5 class="fw-bold text-dark mb-0">Extracted Metadata</h5>
+                                    </div>
+                                    <div class="vstack gap-3">
+                                        <div class="d-flex justify-content-between border-bottom pb-2">
+                                            <span class="text-muted">Merchant</span>
+                                            <span id="meta-merchant" class="fw-medium text-dark"></span>
+                                        </div>
+                                        <div class="d-flex justify-content-between border-bottom pb-2">
+                                            <span class="text-muted">Date</span>
+                                            <span id="meta-date" class="fw-medium text-dark"></span>
+                                        </div>
+                                        <div class="d-flex justify-content-between border-bottom pb-2">
+                                            <span class="text-muted">Total Amount</span>
+                                            <span id="meta-total" class="fw-medium text-dark"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Red Flags -->
+                        <div class="col-md-6">
+                            <div class="card h-100 border rounded-4 shadow-sm">
+                                <div class="card-body p-4">
+                                    <div class="d-flex align-items-center gap-2 mb-4">
+                                        <i data-lucide="shield-alert" class="text-warning"></i>
+                                        <h5 class="fw-bold text-dark mb-0">Risk Indicators</h5>
+                                    </div>
+                                    <ul id="red-flags-list" class="list-unstyled d-flex flex-column gap-2 mb-0"></ul>
+                                    <div id="no-red-flags" class="hidden text-center text-muted py-3">
+                                        <i data-lucide="shield-check" class="text-success-subtle mb-2" width="48" height="48"></i>
+                                        <p>No significant red flags detected.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Reasoning -->
+                    <div class="card border rounded-4 shadow-sm mb-5">
+                        <div class="card-body p-4 p-md-5">
+                            <div class="d-flex align-items-center gap-2 mb-4">
+                                <i data-lucide="search" class="text-info"></i>
+                                <h5 class="fw-bold text-dark mb-0">Detailed Reasoning</h5>
+                            </div>
+                            <div id="reasoning-list" class="vstack gap-3"></div>
+                        </div>
+                    </div>
+
+                    <div class="text-center mb-5">
+                        <button id="btn-reset" class="btn btn-white border shadow-sm px-4 py-3 rounded-3 fw-medium hover-scale">
+                            Analyze Another Document
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>

@@ -1,0 +1,47 @@
+﻿@* Views/Cases/Detail.cshtml *@
+@model LegalCoPilot.Models.CaseDetailViewModel
+
+@{
+    ViewData["Title"] = $"Case Summary";
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+    ViewData["PageContext"] = "CaseDetails";
+}
+
+@section TopHeader {
+    <span class="page-title_REMOVED">
+        <div class="diary-title">
+            <i data-lucide="book-open-text"></i>
+            <span>Case Insights</span>
+        </div>
+    </span>
+    <div class="header-spacer"></div>
+    <div class="header-actions">
+    </div>
+}
+
+<div class="body-grid">
+    
+    <div class="left-panel">
+
+        @* The partial contains all CSS, HTML, and JS for the tabbed case detail. *@
+        <partial name="_CaseDetail" model="Model" />
+
+    </div>
+
+</div>
+
+<style>
+    .body-grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr;
+        min-height: 0; /* 👈 CRITICAL for grid scrolling */
+        overflow: hidden;
+    }
+
+    .left-panel {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+</style>

@@ -1,0 +1,14 @@
+
+***** 28Dec2024
+For free plan, only audio transcription
+Hence, need plan->workflow & subcription having a plan
+Then, Event will have subscription and workflow (related to plan of sub).
+NOTE: Subscription will have 1 and only 1 plan
+
+***** 29Dec2024
+Sub, Plan, Workflow implemented!
+Now, enable/ disable based on logged in user + create approp. event
+
+
+
+

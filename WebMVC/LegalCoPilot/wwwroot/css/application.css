@@ -1,0 +1,96 @@
+﻿
+body {
+    background-color: #fff !important; /* pick your color */
+}
+
+.content-wrapper {
+    background-color: #fff !important; /* also override wrapper */
+}
+
+/* 1) Let the middle own the viewport height */
+html, body {
+    height: 100%;
+}
+
+.wrapper {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Make the content area fill the viewport below the fixed header */
+/* 2) Kill AdminLTE's min-height calc that leaves blank space for footer */
+.content-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto; /* <-- key fix #1 */
+    min-height: 0 !important; /* <-- key fix, did not make difference */
+    padding-bottom: 45px; /* same as footer height */
+}
+
+/* Let .content occupy the remaining height; no bottom gap */
+.content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0; /* kill bottom gap */
+}
+
+/* Keep the container tall too */
+.content > .container-fluid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.main-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 60px; /* fixed height */
+    line-height: 60px; /* vertically center text */
+    padding: 0 20px; /* horizontal padding */
+    background: #fff; /* matches AdminLTE default */
+    border-top: 1px solid #dee2e6;
+    z-index: 1030;
+}
+
+/* Make the row and its columns stretch to full height */
+.row.equal-height {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+}
+
+.row.equal-height > [class*="col-"] {
+    display: flex;
+    min-height: 0;
+}
+
+/* each column acts as a flex column too */
+section.connectedSortable {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* Make cards truly fill columns and keep bodies scrollable */
+.row.equal-height .card {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.row.equal-height .card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto; /* scroll inside card if needed */
+}
+
+.hidden {
+    display: none !important;
+}

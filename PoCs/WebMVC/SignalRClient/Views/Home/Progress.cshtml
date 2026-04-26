@@ -1,0 +1,47 @@
+﻿@{
+    ViewBag.Title = "Progress";
+}
+
+<h2>Progress Updates</h2>
+<div id="progressOutput">Waiting...</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+@{
+    ViewData["Title"] = "Progress Page";
+}
+
+<h1>Operation Progress</h1>
+
+<div id="progressContainer" style="width: 100%; background: #eee; height: 30px;">
+    <div id="progressBar" style="width: 0%; background: #4caf50; height: 100%;"></div>
+</div>
+
+<!-- Add SignalR Script -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/signalr/3.1.7/signalr.min.js"></script>
+
+<script>
+    // Get user ID from the session (assumed to be in the page context or can be retrieved from your server-side logic)
+    //const userId = '@Context.Session.GetString("UserId")';  // Assuming you have access to session in your view
+
+    // Connect to SignalR Hub
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/SignalRHub")
+        .build();
+
+    // Notify when progress is received for this specific user
+    connection.on("ReceiveProgress", function (progress) {
+        // Update the progress bar
+        document.getElementById("progressBar").style.width = progress + "%";
+        if (progress === 100) {
+            alert("Operation Completed!");
+        }
+    });
+
+    // Start the connection
+    connection.start().catch(function (err) {
+        return console.error(err.toString());
+    });
+</script>
+
+

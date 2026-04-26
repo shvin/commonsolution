@@ -1,0 +1,25 @@
+
+SELECT * FROM intsvcs.Api
+
+SELECT 
+* 
+FROM intsvcs.IntegrationRequest 
+WHERE 
+CreatedOn > '2024-11-12' 
+AND ClientID = 'bebe78a7-66f7-4d87-97fc-9da0ea4531b1'
+AND Type = 'FirstNoticeOfLoss'
+ORDER BY CreatedOn DESC
+
+SELECT 
+t.[Type], t.CreateOn, t.TriggerID, t.IsSubmitted, t.Error, t.ReferenceID, tc.Content, t.SubmittedOn
+FROM intsvcs.Triggers t
+LEFT JOIN intsvcs.TriggerContents tc ON t.TriggerID = tc.TriggerID
+WHERE 
+t.CreateOn > '2024-11-11' 
+AND t.ClientID = 'bebe78a7-66f7-4d87-97fc-9da0ea4531b1'
+--AND Type = 'FirstNoticeOfLoss'
+ORDER BY t.CreateOn DESC
+
+--UPDATE intsvcs.Triggers SET IsSubmitted = 0 WHERE TriggerID = 'E198CB07-2F0F-4E60-8AC8-DB4DDE891091'
+
+SELECT * FROM intsvcs.ApiOpInstance WHERE ReferenceIDValue = '6731dd4ee854990cf9cb0c31' ORDER BY CreatedOn DESC

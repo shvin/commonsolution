@@ -1,0 +1,777 @@
+﻿
+/* --- Minimal styling (plays nice with Bootstrap/AdminLTE if present) --- */
+.cg-wrap {
+    font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif
+}
+
+.cg-grid {
+    display: grid;
+    grid-template-columns: repeat(12,1fr);
+    gap: 12px
+}
+
+.cg-col-6 {
+    grid-column: span 6
+}
+
+.cg-col-4 {
+    grid-column: span 4
+}
+
+.cg-col-8 {
+    grid-column: span 8
+}
+
+@@media (max-width: 992px) {
+    .cg-col-6, .cg-col-4, .cg-col-8 {
+        grid-column: span 12
+    }
+}
+
+.cg-card {
+    background: #fff;
+    border: 1px solid #e6e8eb;
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04)
+}
+
+.cg-title {
+    font-weight: 700;
+    font-size: 18px;
+    margin: 0 0 8px
+}
+
+.cg-sub {
+    color: #5f6b7a;
+    font-size: 12px
+}
+
+.cg-metric {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border: 1px solid #eef1f4;
+    border-radius: 12px;
+    margin-bottom: 8px
+}
+
+    .cg-metric .k {
+        display: flex;
+        gap: 8px;
+        align-items: center
+    }
+
+.cg-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: #eef5ff;
+    color: #1b64ff;
+    font-size: 14px
+}
+
+.cg-pill {
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid #e6e8eb;
+    background: #f8fafc
+}
+
+    .cg-pill.ok {
+        background: #ecfdf5;
+        border-color: #abefc6;
+        color: #067647
+    }
+
+    .cg-pill.warn {
+        background: #fff7ed;
+        border-color: #fed7aa;
+        color: #9a3412
+    }
+
+    .cg-pill.err {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #991b1b
+    }
+
+    .cg-pill.info {
+        background: #eef5ff;
+        border-color: #c7d8ff;
+        color: #1b64ff
+    }
+
+.cg-note {
+    color: #5f6b7a;
+    font-size: 12px;
+    margin-top: 6px
+}
+
+.cg-progress {
+    height: 10px;
+    background: #eef1f4;
+    border-radius: 999px;
+    overflow: hidden
+}
+
+    .cg-progress > div {
+        height: 100%;
+        background: #1b64ff;
+        width: 0%
+    }
+
+.cg-stepper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap
+}
+
+.cg-step {
+    display: flex;
+    align-items: center;
+    gap: 8px
+}
+
+.cg-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid #c7d8ff;
+    background: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    color: #1b64ff
+}
+
+.cg-step.done .cg-dot {
+    background: #1b64ff;
+    border-color: #1b64ff;
+    color: #fff
+}
+
+.cg-bar {
+    width: 40px;
+    height: 2px;
+    background: #c7d8ff
+}
+
+.cg-step.done + .cg-bar {
+    background: #1b64ff
+}
+
+.cg-list {
+    display: grid;
+    gap: 8px
+}
+
+.cg-badge {
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: #eef5ff;
+    color: #1b64ff;
+    border: 1px solid #c7d8ff
+}
+
+.cg-muted {
+    color: #98a2b3
+}
+
+
+
+
+.filepond--root {
+    width: 100% !important;
+    min-height: 90px;
+    border: 1px solid #007bff; /* Bootstrap primary blue */
+    border-radius: .75rem;
+    background-color: #f8fbff; /* subtle blue-tinted background */
+    box-shadow: 0 2px 6px rgba(0, 123, 255, 0.1);
+}
+
+.filepond--drop-label {
+    color: #007bff; /* text in blue */
+    font-weight: 500;
+    font-size: 0.95rem;
+}
+
+.filepond--panel-root {
+    background-color: transparent;
+}
+
+.filepond--item-panel {
+    background-color: #007bff; /* progress bars, etc. */
+}
+
+.filepond--drip {
+    background-color: rgba(0, 123, 255, 0.15);
+}
+
+
+
+
+.welcome-message {
+    background: #f9fafb;
+    padding: .75rem 1rem;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+}
+/* === USER QUESTION BUBBLE === */
+.question-box {
+    display: inline-block;
+    max-width: 70%;
+    margin: 4px 0 4px; /* reduce vertical margin */
+    padding: 6px 10px; /* reduce bubble padding */
+    border-radius: 6px;
+    background-color: #f4f4f4; /* Bootstrap primary */
+    color: #0d0d0d;
+    text-align: right;
+    float: right;
+    clear: both;
+    word-wrap: break-word;
+    font-size: 0.9rem; /* slightly smaller font */
+    line-height: 1.2; /* tighter line spacing */
+}
+
+    .question-box .meta {
+        font-size: 0.7rem; /* smaller timestamp */
+        margin-top: 2px; /* less gap above meta */
+        color: #dc3545;
+    }
+
+/* === ASSISTANT RESPONSE BUBBLE === */
+.chat-block {
+    clear: both;
+    margin: 8px 0;
+    display: flex;
+    align-items: flex-start;
+}
+
+/* === ASSISTANT RESPONSE (minimal, ChatGPT style) === */
+.chat-message.assistant {
+    max-width: 95%;
+    background: none; /* no background */
+    border: none; /* no border */
+    box-shadow: none; /* no shadow */
+    color: #212529;
+    margin: 2px 0;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    white-space: normal; /* preserve line breaks */
+}
+
+    .chat-message.assistant .message-content {
+        font-size: 0.95rem;
+        line-height: 1.4;
+    }
+
+    /* === ICON / SPINNER inside assistant message === */
+    .chat-message.assistant .streaming-text {
+        color: #6c757d;
+        margin-left: 6px;
+    }
+
+/* === Animated dots for "Thinking..." === */
+.dot {
+    opacity: 0;
+    animation: blink 1.4s infinite;
+}
+
+    .dot.one {
+        animation-delay: 0s;
+    }
+
+    .dot.two {
+        animation-delay: 0.2s;
+    }
+
+    .dot.three {
+        animation-delay: 0.4s;
+    }
+
+@@keyframes blink {
+    0% {
+        opacity: 0;
+    }
+
+    20% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+    }
+}
+
+
+
+
+/* each column acts as a flex column too */
+section.connectedSortable {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+/* your existing direct-chat tweaks (keep these) */
+.direct-chat {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+    .direct-chat .card-body {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        overflow: hidden;
+        padding: 0;
+        min-height: 0;
+    }
+
+        .direct-chat .card-body .tab-content {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 0;
+            min-height: 0;
+        }
+
+.direct-chat-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: auto;
+    padding: 10px;
+}
+/* Make the row and its columns stretch to full height */
+.row.equal-height {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    margin-left: -5px;
+    margin-right: -5px;
+}
+
+    .row.equal-height > [class*="col-"] {
+        display: flex;
+        min-height: 0;
+    }
+
+    /* Make cards truly fill columns and keep bodies scrollable */
+    .row.equal-height .card {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .row.equal-height .card-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto; /* scroll inside card if needed */
+    }
+
+
+
+
+
+.card {
+    box-shadow: none !important; /* remove shadow */
+    border: 1px solid #dee2e6; /* keep Bootstrap’s default border */
+}
+
+/* allow horizontal overflow inside the right card’s content area */
+#card-right-tabs .card-body,
+#card-right-tabs .card-body .tab-content {
+    overflow-x: visible; /* <-- stop clipping x-scroll */
+}
+
+.card-header {
+    padding: .25rem .5rem; /* reduce vertical & horizontal padding */
+    min-height: unset; /* remove min-height if AdminLTE sets one */
+}
+
+    .card-header .card-title {
+        font-size: .9rem; /* optional: smaller title text */
+        line-height: 1.2; /* tighter spacing */
+    }
+
+.nav-tabs .nav-link {
+    padding: .25rem .75rem; /* tighter tabs */
+    font-size: 0.9rem; /* slightly smaller text */
+}
+/* Remove default borders */
+.nav-tabs {
+    border-bottom: none;
+}
+
+    .nav-tabs .nav-link {
+        border: none !important;
+        background: transparent; /* flat look */
+        color: #495057; /* normal text color */
+    }
+
+        /* Active tab: blue underline */
+        .nav-tabs .nav-link.active {
+            border: none !important;
+            border-bottom: 2px solid #007bff; /* blue underline */
+            color: #007bff; /* active text color */
+            font-weight: 600; /* optional: bold text */
+        }
+
+        /* Hover state: subtle tint */
+        .nav-tabs .nav-link:hover {
+            color: #0056b3;
+        }
+
+#sendButton {
+    background-color: #e9ecef; /* light grey */
+    border: none; /* optional: remove bootstrap border */
+    height: 38px;
+    width: 42px;
+    border-radius: 25%; /* makes it circular */
+    transition: background-color 0.2s ease;
+}
+
+    #sendButton:hover {
+        background-color: #bdbdbd; /* medium grey */
+    }
+
+#legalQuestionsGrid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr); /* exactly 3 columns */
+    gap: 1rem;
+}
+
+@@media (max-width: 992px) { /* for tablets and smaller */
+    #legalQuestionsGrid {
+        grid-template-columns: repeat(2, 1fr); /* 2 columns */
+    }
+}
+
+@@media (max-width: 576px) { /* for mobile */
+    #legalQuestionsGrid {
+        grid-template-columns: 1fr; /* single column */
+    }
+}
+/* Example chips */
+.examples-strip {
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: .25rem;
+}
+
+.example-chip {
+    display: flex;
+    align-items: center;
+    padding: .25rem .5rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    cursor: pointer;
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    border: 1px solid #e0e7ff;
+    transition: transform .06s ease-in-out;
+    line-height: 1.2;
+}
+
+.emoji-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-right: .4rem;
+    border-radius: 50%;
+    font-size: .9rem;
+}
+
+.example-chip:hover {
+    /* transform: scale(1.03); */
+}
+
+.example-chip:hover {
+    /* transform: translateY(-1px); */
+}
+
+
+
+
+.grid-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.grid-row:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+.status-extracted {
+    color: green;
+}
+
+.status-open {
+    color: orange;
+}
+
+.grid-cell {
+    flex: 1;
+    padding: 0px;
+    text-align: left;
+    word-break: break-all;
+}
+
+.btn-documents {
+    background: linear-gradient(to right, #4facfe, #00f2fe);
+    color: white;
+    padding: 2px 8px; /* reduced vertical and horizontal padding */
+    border-radius: 10px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    font-size: 0.65rem; /* slightly smaller text */
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.3s, transform 0.2s, box-shadow 0.2s;
+}
+
+    .btn-documents i {
+        font-size: 1rem;
+    }
+
+    .btn-documents:hover {
+        background: linear-gradient(to right, #00f2fe, #4facfe);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        text-decoration: none;
+        color: white;
+    }
+
+.case-link {
+    color: #007bff;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s, text-decoration 0.2s;
+}
+
+    .case-link:hover {
+        color: #0056b3;
+        text-decoration: underline;
+    }
+
+/*Theme the Tabulator element*/
+#example-table-theme {
+    /*background-color: #ccc;
+                        border: 1px solid #333;
+                        border-radius: 10px;*/
+    font-size: 0.75rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji;
+    /* Montserrat,sans-serif !important; */
+}
+
+    #example-table-theme .tabulator-table {
+        padding-top: 0px;
+        padding-bottom: 0px;
+        font-size: 0.75rem;
+    }
+
+    /*Theme the header*/
+    #example-table-theme .tabulator-header {
+        /* padding: 5px 10px 5px 20px; */
+        line-height: 2.5;
+        font-weight: 600;
+        font-size: 10px;
+        color: #1c4e80 !important;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        /*border-bottom: 2px solid #ced4da;*/
+    }
+
+        /*Allow column header names to wrap lines*/
+        #example-table-theme .tabulator-header .tabulator-col,
+        #example-table-theme .tabulator-header .tabulator-col-row-handle {
+            white-space: normal;
+        }
+
+    /*Color the table rows*/
+    #example-table-theme .tabulator-row {
+        /* padding: 5px 10px 5px 20px; */
+        line-height: 2.5;
+    }
+    /*Color the table rows*/
+    #example-table-theme .tabulator-tableHolder .tabulator-table .tabulator-row {
+        color: #fff;
+        font-size: 0.75rem;
+        background-color: #666;
+    }
+
+        /*Color even rows*/
+        #example-table-theme .tabulator-tableHolder .tabulator-table .tabulator-row:nth-child(even) {
+            background-color: #444;
+        }
+
+
+
+
+.card-compact {
+    font-size: 0.7rem; /* smaller text */
+}
+
+.card-compact h6,
+.card-compact p {
+    margin-bottom: .25rem; /* reduce spacing */
+    white-space: normal !important; /* allow wrapping */
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.card-compact .badge {
+    font-size: 0.6rem;
+    padding: 0.15em 0.3em;
+}
+
+.card-compact .btn-xs {
+    padding: 0.1rem 0.25rem;
+    font-size: 0.65rem;
+    border-radius: 0.2rem;
+}
+
+    .card-compact .btn-xs i {
+        font-size: 0.65rem;
+    }
+
+.card-compact .truncate-oneline {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block; /* or inline-block */
+}
+
+.card-compact h6,
+.card-compact p,
+.card-compact span {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block; /* ensures ellipsis works */
+}
+
+
+
+
+/* Keep header tight and aligned */
+.card-header .nav-pills .nav-link {
+    padding: .25rem .6rem;
+}
+
+#tabSelectMobile {
+    max-width: 60vw;
+}
+/* prevent overflow on very small screens */
+/* keep tableView flexible vertically */
+#tableView {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+    /* horizontal scroll lives here */
+    #tableView .tabulator-scroll-x {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    /* make Tabulator use its own horizontal scroller too (header stays synced) */
+    #tableView .tabulator .tabulator-tableholder {
+        overflow-x: auto !important;
+    }
+/* 1) Let the table area own the horizontal scrollbar */
+#tableView {
+    overflow-x: auto; /* scroll HERE, not on the card */
+}
+
+    /* 2) Make Tabulator grow to content so #tableView needs to scroll */
+    #tableView .tabulator {
+        min-width: max-content; /* content can exceed the container width */
+    }
+
+        /* 3) Use the correct class for Tabulator’s internal holder */
+        #tableView .tabulator .tabulator-tableholder { /* lower-case 'h' */
+            overflow-x: auto !important; /* keep Tabulator’s native x-scroll too */
+        }
+
+:root {
+    --hf-bg: #0b0f19; /* dark header tint */
+    --hf-card: #ffffff; /* card base */
+    --hf-soft: #f5f7fb; /* page background */
+    --hf-accent: #6c63ff; /* accent (Hugging Face-ish) */
+    --hf-accent-2: #4f46e5; /* accent hover */
+    --hf-text: #0f172a; /* primary text */
+    --hf-muted: #64748b; /* muted text */
+    --hf-border: #e5e7eb; /* subtle borders */
+    --chip-bg: #eef2ff; /* example chips bg */
+    --chip-text: #4338ca; /* example chips text */
+}
+
+
+
+
+.info-group {
+    margin-bottom: 0.75rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.info-label {
+    font-weight: 600;
+    color: #444;
+    display: flex;
+    align-items: center;
+    margin-bottom: 0.25rem;
+    font-size: 0.9rem;
+}
+
+    .info-label i {
+        margin-right: 6px;
+        color: #0d6efd; /* Bootstrap primary blue */
+    }
+
+.readonly-input {
+    padding: 6px 10px;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    color: #212529;
+    min-height: 32px;
+}
+
+.section-title {
+    font-weight: 600;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    font-size: 1.1rem;
+    border-bottom: 2px solid #dee2e6;
+    padding-bottom: 4px;
+}
+
+    .section-title i {
+        color: #0d6efd;
+    }
+
+

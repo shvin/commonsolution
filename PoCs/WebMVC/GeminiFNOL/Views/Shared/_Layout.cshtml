@@ -1,0 +1,335 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - VeriClaim</title>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
+    <!-- AdminLTE Theme style -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <!-- FilePond CSS -->
+    <link href="https://unpkg.com/filepond/dist/filepond.css" rel="stylesheet">
+    <link href="https://unpkg.com/filepond@4.32.7/dist/filepond.css" rel="stylesheet" />
+    <link href="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css" rel="stylesheet">
+
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf_viewer.min.css" rel="stylesheet" />
+    <link href="https://unpkg.com/tabulator-tables@5.4.4/dist/css/tabulator_bootstrap3.min.css" rel="stylesheet">
+
+    <!-- 2. Custom Styles (Ported from the HTML file) -->
+    <style>
+        :root {
+            --primary-color: #1967d2;
+            --secondary-color: #5f6368;
+        }
+
+        body {
+            background-color: #fff;
+            font-family: 'Roboto', 'Source Sans Pro', sans-serif;
+            overflow: hidden;
+        }
+
+        .main-sidebar {
+            background-color: #fff !important;
+            border-right: 1px solid #dadce0;
+            box-shadow: none !important;
+            padding: 0 !important;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1038;
+            overflow: hidden !important;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            color: var(--primary-color) !important;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            height: 60px;
+            width: 100%;
+            padding: 0 1.5rem;
+            border-bottom: 1px solid #dadce0;
+            text-decoration: none;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+
+            .navbar-brand:hover {
+                color: var(--primary-color) !important;
+            }
+
+        .sidebar-flex-container {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 60px);
+            overflow: hidden;
+        }
+
+        .sidebar-menu-scroll {
+            flex-grow: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 1rem;
+        }
+
+        .sidebar-footer-static {
+            flex-shrink: 0;
+            background-color: #fff;
+            padding: 10px 1rem;
+            border-top: 1px solid transparent;
+        }
+
+        /* --- NEW CUSTOM NAV STYLING --- */
+
+        .nav-sidebar .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px !important;
+            color: var(--secondary-color) !important;
+            text-decoration: none;
+            border-radius: 8px !important;
+            margin-bottom: 4px !important;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: background 0.2s, color 0.2s;
+            height: auto;
+        }
+
+            /* Hover State */
+            .nav-sidebar .nav-link:hover {
+                background-color: #f1f5f9 !important;
+                color: var(--primary-color) !important;
+            }
+
+            /* Active State */
+            .nav-sidebar .nav-link.active {
+                background-color: #eff6ff !important;
+                color: var(--primary-color) !important;
+                font-weight: 600 !important;
+                box-shadow: none !important;
+            }
+
+            /* Icon Styling */
+            .nav-sidebar .nav-link i,
+            .nav-sidebar .nav-link svg {
+                margin-right: 12px !important;
+                width: 18px;
+                font-size: 1rem;
+                text-align: center;
+                color: inherit;
+            }
+
+            /* Text Truncation Fix */
+            .nav-sidebar .nav-link p {
+                min-width: 0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                margin: 0;
+                flex: 1;
+            }
+
+        /* Header Styling */
+        .nav-header {
+            color: #9aa0a6;
+            font-size: 0.75rem;
+            font-weight: bold;
+            padding-left: 15px;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .user-avatar-circle {
+            width: 24px;
+            height: 24px;
+            background-color: #0288d1;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 500;
+            font-size: 12px;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        .content-wrapper {
+            background-color: #fff;
+            display: flex;
+            flex-direction: row;
+            height: 100vh;
+            margin-left: 250px;
+            transition: margin-left .3s ease-in-out;
+        }
+
+        /* 1. LAYOUT & ALIGNMENT */
+        .layout-header-height {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #dadce0;
+            box-sizing: border-box;
+            background-color: #fff;
+            width: 100%;
+            flex-shrink: 0;
+        }
+
+        /* Animations */
+        @@keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        
+        .content-wrapper,
+        body.sidebar-collapse .content-wrapper,
+        body.sidebar-open .content-wrapper {
+            margin-left: 0 !important; 
+            flex-direction: column; /* Stack vertically */
+            overflow: hidden !important; /* Locks body scroll */
+            height: 100vh; /* Full viewport height */
+        }
+    }
+    
+    /* AdminLTE Sidebar Collapse Overrides (Desktop Only) */
+    @@media (min-width: 992px) {
+        body.sidebar-collapse .content-wrapper {
+            margin-left: 4.6rem !important;
+        }
+        
+        body.sidebar-collapse .main-sidebar:not(:hover) .nav-link p,
+        body.sidebar-collapse .main-sidebar:not(:hover) .nav-header,
+        body.sidebar-collapse .main-sidebar:not(:hover) .brand-text,
+        body.sidebar-collapse .main-sidebar:not(:hover) .user-avatar-circle + p {
+          display: none !important;
+        }
+        
+        body.sidebar-collapse .main-sidebar:not(:hover) .nav-link {
+          padding-left: 0 !important;
+          padding-right: 0 !important;
+          justify-content: center !important;
+          width: 4.6rem; 
+          margin-left: -1rem; 
+        }
+
+        body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand {
+          padding-left: 0 !important;
+          padding-right: 0 !important;
+          justify-content: center !important;
+        }
+        body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand { font-size: 0; }
+        body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand i,
+        body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand svg {
+           font-size: 1.5rem; margin-right: 0;
+        }
+        body.sidebar-collapse .main-sidebar:not(:hover) .nav-link i.nav-icon { margin-right: 0 !important; }
+    }
+        
+    </style>
+
+</head>
+<body class="hold-transition sidebar-mini layout-fixed">
+
+    <div class="wrapper">
+
+        <!-- 1. LEFT SIDEBAR -->
+        <aside class="main-sidebar">
+            <a class="navbar-brand" href="#">
+                <i data-lucide="shield-check" stroke-width="2.5"></i>
+                ClaimsCoPilot
+            </a>
+
+            <div class="sidebar-flex-container">
+                <nav class="sidebar-menu-scroll">
+                    <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-home"></i><p>Home</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link active"><i class="nav-icon fas fa-layer-group"></i><p>Playground</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-folder"></i><p>My Library</p></a></li>
+                        <li class="nav-header">ASSETS</li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-terminal"></i><p>Prompts</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-sliders-h"></i><p>Tuned Models</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-chart-line"></i><p>Evaluations</p></a></li>
+                        <li class="nav-header">PLATFORM</li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-plug"></i><p>Integrations</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-file-invoice-dollar"></i><p>Billing</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-book"></i><p>Documentation</p></a></li>
+                    </ul>
+                </nav>
+
+
+                <div class="border-top sidebar-footer-static">
+                    <ul class="nav nav-pills nav-sidebar flex-column">
+                        <!-- User Avatar Dropup -->
+                        <li class="nav-item mt-1 dropup">
+                            <!-- Toggle Link -->
+                            <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                <div class="user-avatar-circle">s</div>
+                                <p>srinivas.ponnada@g...</p>
+                            </a>
+
+                            <!-- The Popup Menu -->
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="#">Profile</a></li>
+                                <li><a class="dropdown-item" href="#">Account Settings</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item text-danger" href="#">Sign out</a></li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+
+            </div>
+        </aside>
+
+        <div class="content-wrapper">
+            @RenderBody()
+        </div>
+
+    </div>
+
+    <script>
+        lucide.createIcons();
+    </script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+    <!-- Bootstrap 5 JS Bundle (includes Popper) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- FilePond and plugins -->
+    <script src="https://unpkg.com/filepond@4.32.7/dist/filepond.js"></script>
+    <script src="https://unpkg.com/filepond-plugin-file-validate-type/dist/filepond-plugin-file-validate-type.js"></script>
+    <script src="https://unpkg.com/filepond-plugin-file-validate-size/dist/filepond-plugin-file-validate-size.js"></script>
+
+    <!-- SignalR (you had it previously) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+</body>
+
+</html>

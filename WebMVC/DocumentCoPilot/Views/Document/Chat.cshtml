@@ -1,0 +1,1445 @@
+﻿@using CS.Base.Domain.SaaS
+@using CS.Base.Domain.Case
+@model List<CS.Base.Domain.DocumentAI.DocumentChatAttachmentDto>
+@{
+    ViewData["Title"] = "Upload";
+    Layout = "_2ColumnLayout";
+    var docChatPublicId = ViewBag.DocChatPublicId;
+    ViewBag.ChatEnabled = true;
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Highlight.js for code styling -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+@section HeaderContent {
+    <span class="mr-2 font-weight-bold">Chat</span>
+}
+
+@section HeaderActions {
+    @* <div class="input-group input-group-sm" style="width: 250px;">
+        <input id="grid-search"
+               type="text"
+               class="form-control float-right"
+               placeholder="Search">
+
+        <div class="input-group-append">
+            <button type="button" class="btn btn-default">
+                <i class="fas fa-search"></i>
+            </button>
+        </div>
+    </div> *@
+}
+
+@section MainColumn {
+    <!-- Scrollable Chat -->
+    <div class="chat-area-wrapper" id="chatMessages">
+
+        <!-- Welcome Screen & Suggestions -->
+        <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+
+            <div id="welcomeMessage" class="welcome-message text-center mb-2">
+                <h5 class="mb-2">👋 Hello!, I am your Document Assistant</h5>
+                <p class="text-muted mb-0">
+                    Upload your document(s), ask your questions below and I will answer them.
+                </p>
+            </div>
+
+            <!-- Canned Questions Grid will be injected here by JS -->
+            <div id="suggestionsPlaceholder" class="suggestion-grid"></div>
+
+        </div>
+
+    </div>
+
+    <!-- Canned Questions Grid will be injected here by JS -->
+    <div id="suggestionsPlaceholder" class="suggestion-grid"></div>
+}
+
+@section MainFooter {
+    <!-- Footer Input -->
+    <div class="prompt-footer">
+
+        <!-- STATUS / ALERT BAR (FULL WIDTH, ABOVE INPUT) -->
+        <div id="chatStatusBar" class="chat-status-bar" style="display:none;">
+            <span id="chatStatusText"></span>
+        </div>
+
+        <!-- INPUT ROW -->
+        <div class="prompt-input-wrapper d-flex align-items-end">
+
+            <textarea class="prompt-input form-control"
+                      id="userQuestion"
+                      placeholder="Type your query here..."
+                      rows="1"
+                      maxlength="3500"
+                      style="resize:none; overflow-y:auto; max-height:180px;"></textarea>
+
+            <!-- SEND BUTTON -->
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2"
+                    type="button"
+                    id="sendButton"
+                    style="height: 38px; width: 38px; border: none;">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+
+            <!-- STOP BUTTON -->
+            <button id="stopButton"
+                    type="button"
+                    class="btn-stop-generation ml-2"
+                    style="display: none; height: 32px; width: 32px; position: relative; padding: 0;">
+                <span class="loading-ring"></span>
+                <span class="stop-square"></span>
+            </button>
+        </div>
+    </div>
+}
+
+@section RightColumn {
+    <!-- TAB HEADER -->
+    <div class="main-column-header">
+        <div class="d-flex align-items-left">
+            <span class="mr-2 font-weight-bold">Chat Files</span>
+        </div>
+    </div>
+    <!-- TAB CONTENT -->
+    <!-- FIX 1: Override CSS to allow full height & disable global scroll -->
+    <div class="tab-content settings-tab-content" id="settingsTabContent"
+         style="padding: 0 !important; overflow: hidden !important; display: flex; flex-direction: column; flex: 1;">
+
+         <!-- FilePond File Input -->
+        <div style="padding: 1rem;">
+            <input type="file" id="attachmentUpload" />
+            <div id="uploadStatus" class="d-none"></div>
+        </div>
+
+        <!-- VIEW 1: The File List (Scrollable) -->
+        <!-- We wrap this so it scrolls independently, just like the old form did -->
+        <div id="caseAttachments" style="height: 100%; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column;">
+            
+
+            <div id="attachment-list-container" style="position: relative;">
+                <!-- Spinner OVERLAY -->
+                <div id="refreshSpinner" class="attachment-spinner-overlay fade-overlay" style="display: none;">
+                    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                        <span class="sr-only">Loading...</span>
+                    </div>
+                    <div class="loader-text">
+                        <span class="loader-message">Refreshing attachments...</span>
+                    </div>
+                </div>
+
+                <!-- Attachment List -->
+                <div id="attachment-list">
+                    @await Html.PartialAsync("_Attachments", Model)
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: The Document Viewer (Fixed / Full Height) -->
+        <!-- Because we removed parent padding, this will now touch the edges -->
+        <div id="documentViewer" class="doc-viewer d-none flex-column h-100">
+            <!-- Loading Overlay -->
+            <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                    <span class="sr-only">Loading...</span>
+                </div>
+                <div class="loader-text">
+                    <span class="loader-message">Loading referenced page...</span>
+                </div>
+            </div>
+
+            <!-- PDF Header -->
+            <div class="pdf-header d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                <div class="d-flex flex-column align-items-center text-center d-none d-md-flex">
+                    <span id="pdfDocName" class="font-weight-bold text-truncate" style="max-width: 250px;"></span>
+                </div>
+                <div class="d-flex align-items-center">
+                    <button id="btnCloseViewer" class="btn btn-sm btn-outline-danger" title="Close viewer">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PDF Body -->
+            <div id="viewerBox" class="d-flex flex-column flex-grow-1 h-100" style="min-height: 0;">
+                <div id="pdfViewerBox" class="d-flex flex-column flex-grow-1 h-100" style="overflow: hidden;">
+                    <div class="flex-grow-1 d-flex flex-column overflow-hidden h-100">
+                        <div id="pdfContainer" class="flex-grow-1 d-flex h-100">
+                            <iframe id="pdfIframe" class="flex-grow-1 h-100" style="border:none; width: 100%; height: 100%;"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+}
+
+<!-- Helper functions -->
+<script>
+    // helper: timestamp
+    function getFormattedTimestamp() {
+        const now = new Date();
+        return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // helper: text formatter
+    function formatText(text) {
+        text = escapeHtml(text);
+        text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+        text = text.replace(/\n/g, "<br>");
+        text = text.replace(/- (.*?)(?=<br>|$)/g, "<ul><li>$1</li></ul>");
+        text = text.replace(/<\/ul><ul>/g, "");
+        text = text.replace(/\[(\d+)\]/g, (_, index) =>
+            `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+        );
+        return text;
+    }
+
+    // helper: escape HTML
+    function escapeHtml(text) {
+        return $('<div/>').text(text).html();
+    }
+</script>
+
+<!-- Chat questions functions -->
+<script>
+    var connection = null;
+    var aiResponseBuffer = "";
+    var currentAiMessage = null;
+
+    function stripHtml(html) {
+        return $("<div>").html(html).text().trim();
+    }
+</script>
+
+<!-- Prompt area -->
+<script>
+    const MAX_SIGNALR_CHARS = 3500;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const textarea = document.getElementById("userQuestion");
+        const sendBtn = document.getElementById("sendButton");
+
+        textarea.addEventListener("paste", (e) => {
+            const pasted = (e.clipboardData || window.clipboardData).getData("text");
+            const existing = textarea.value;
+            const newLength = existing.length + pasted.length;
+
+            if (newLength > MAX_SIGNALR_CHARS) {
+                e.preventDefault();
+
+                showStatus(
+                    "Large text detected. Please upload this as a document instead.",
+                    "warning"
+                );
+            }
+        });
+
+        // Auto-grow (unchanged)
+        textarea.addEventListener("input", () => {
+            textarea.style.height = "auto";
+            textarea.style.height = textarea.scrollHeight + "px";
+            if (textarea.value.length <= MAX_SIGNALR_CHARS) {
+                enableSubmit();
+            }
+        });
+
+        // Robust Enter / Shift+Enter handling
+        textarea.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                // Prevent default always so the browser or form doesn't submit
+                e.preventDefault();
+
+                if (e.shiftKey) {
+                    // Insert newline at caret, preserve selection/cursor
+                    const start = textarea.selectionStart;
+                    const end = textarea.selectionEnd;
+                    const value = textarea.value;
+                    const newValue = value.slice(0, start) + "\n" + value.slice(end);
+
+                    textarea.value = newValue;
+                    // put caret after the inserted newline
+                    textarea.selectionStart = textarea.selectionEnd = start + 1;
+
+                    // trigger input event to resize textarea
+                    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+                } else {
+                    // Enter without Shift -> send
+                    sendBtn.click();
+                }
+            }
+        });
+
+    });
+
+    function showStatus(message, level = "info", autoHideMs = 3000) {
+        const bar = document.getElementById("chatStatusBar");
+        const text = document.getElementById("chatStatusText");
+        if (!bar || !text) return;
+
+        // Reset classes
+        bar.classList.remove("text-warning", "text-error");
+
+        // Apply level
+        if (level === "warning") bar.classList.add("text-warning");
+        if (level === "error") bar.classList.add("text-error");
+
+        text.textContent = message;
+        bar.style.display = "block";
+
+        // Auto-hide (optional)
+        if (autoHideMs > 0) {
+            clearTimeout(bar._hideTimer);
+            bar._hideTimer = setTimeout(() => {
+                bar.style.display = "none";
+            }, autoHideMs);
+        }
+        disableSubmit("Input too long for chat");
+    }
+
+    function hideStatus() {
+        const bar = document.getElementById("chatStatusBar");
+        if (bar) bar.style.display = "none";
+    }
+
+    function disableSubmit(reason) {
+        const btn = document.getElementById("sendButton");
+        if (!btn) return;
+
+        btn.disabled = true;
+        btn.classList.add("disabled");
+
+        if (reason) {
+            btn.title = reason; // tooltip (nice UX)
+        }
+    }
+
+    function enableSubmit() {
+        const btn = document.getElementById("sendButton");
+        if (!btn) return;
+
+        btn.disabled = false;
+        btn.classList.remove("disabled");
+        btn.removeAttribute("title");
+    }
+
+    function resetTextarea() {
+        textarea.value = "";
+        textarea.style.height = "auto";  // Reset to default
+        textarea.rows = 1;               // Ensures smallest height
+    }
+</script>
+
+<!-- Canned Questions -->
+<script>
+    // ==========================================
+    // 1. DATA DEFINITIONS
+    // ==========================================
+    const tGlobalLegalQuestions = [
+        { emoji: "🔍", title: "Case Law Research", question: "Find recent landmark Supreme Court judgments regarding Right to Privacy." },
+        { emoji: "✍️", title: "Legal Drafting", question: "Draft a standard Non-Disclosure Agreement (NDA) for a software employee." },
+        { emoji: "📖", title: "Statutory Interpretation", question: "Summarize the key differences between Culpable Homicide and Murder." },
+        { emoji: "🛤️", title: "Procedural Guide", question: "What is the step-by-step procedure to file a Consumer Complaint?" },
+        { emoji: "📋", title: "Compliance Check", question: "List the mandatory compliances for a private limited company under the Companies Act." },
+        { emoji: "🛡️", title: "Risk Analysis", question: "What are the common legal risks associated with smart contracts?" }
+    ];
+
+    const tCaseQuestions = [
+        { emoji: "📊", title: "Case Volume", question: "How many cases have been filed across all courts in the dataset?" },
+        { emoji: "🏛️", title: "Court Distribution", question: "Which courts have the highest number of cases?" },
+        { emoji: "📅", title: "Filing Trends", question: "How many cases were filed each year from 2020 onwards?" },
+        { emoji: "⚖️", title: "Relief Patterns", question: "What are the most common types of reliefs sought across cases?" },
+        { emoji: "⏳", title: "Limitation Issues", question: "In how many cases were limitation period concerns raised?" },
+        { emoji: "💡", title: "Legal Issues", question: "What recurring legal issues are being contested across cases?" }
+    ];
+
+    // ==========================================
+    // 2. HELPER FUNCTIONS
+    // ==========================================
+
+    // Update Token Count in Header
+    window.updateTokenCount = function (count) {
+        if (count === null || count === undefined || count === 0) {
+            $('#tokenDisplay').hide();
+            return;
+        }
+        var formattedCount = count.toLocaleString();
+        $('#tokenCountValue').text(formattedCount);
+        $('#tokenDisplay').show();
+    };
+
+    // Render Suggestion Cards
+    function renderSuggestions() {
+        const caseId = document.body.getAttribute("data-caseid");
+        const container = $("#suggestionsPlaceholder");
+
+        if (container.length === 0) return;
+
+        // Choose data source
+        const questions = (!caseId || caseId === "") ? tGlobalLegalQuestions : tCaseQuestions;
+
+        container.empty();
+
+        questions.forEach(item => {
+            // Escape quotes for the onclick handler
+            const safeQuestion = item.question.replace(/'/g, "\\'");
+
+            const card = `
+                        <div class="suggestion-card" onclick="useSuggestion('${safeQuestion}')">
+                            <div class="suggestion-header">
+                                <span class="suggestion-emoji">${item.emoji}</span>
+                                <span class="suggestion-title">${item.title}</span>
+                            </div>
+                            <p class="suggestion-text">${item.question}</p>
+                        </div>
+                    `;
+            container.append(card);
+        });
+    }
+
+    function resetPromptTextarea() {
+        const textarea = document.getElementById("userQuestion");
+        textarea.value = "";
+        textarea.style.height = "38px"; // match button height
+        textarea.style.overflowY = "hidden";
+    }
+
+    // Handle Card Click
+    window.useSuggestion = function (questionText) {
+
+        //$("#userQuestion").val(questionText);
+
+        // Auto-resize textarea
+        const textarea = document.getElementById("userQuestion");
+
+        textarea.value = questionText;
+        resizePromptTextarea(textarea);
+
+        // Trigger Send
+        if (typeof sendMessage === 'function') {
+            sendMessage();
+        } else {
+            $("#sendButton").click();
+        }
+
+        setTimeout(resetPromptTextarea, 0);
+
+        $("#chatWelcomeContainer").fadeOut(200);
+    };
+
+    function resizePromptTextarea(textarea) {
+        const maxHeight = 180; // must match CSS
+
+        textarea.style.height = "auto";
+
+        const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+        textarea.style.height = newHeight + "px";
+
+        // Enable scrolling once max is reached
+        textarea.style.overflowY =
+            textarea.scrollHeight > maxHeight ? "auto" : "hidden";
+    }
+
+    const userQuestion = document.getElementById("userQuestion");
+
+    /*userQuestion.addEventListener("input", () => {
+        resizePromptTextarea(userQuestion);
+    });*/
+
+    // ==========================================
+    // 3. INITIALIZATION & EVENTS
+    // ==========================================
+    $(document).ready(function () {
+
+        aiChat.init({
+            placeholderText: "Preparing response…"
+        });
+
+        // Init Tooltips & Suggestions
+        $('[data-toggle="tooltip"]').tooltip();
+        //renderSuggestions();
+    });
+</script>
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.worker.min.js';
+</script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        /* =========================================
+       1. PDF VIEWER LOGIC (Helper Functions)
+       ========================================= */
+    let pdfDoc = null;
+    let currentPage = 1;
+    //const canvas = document.getElementById('pdfCanvas');
+    //const ctx = canvas.getContext('2d');
+    //const scrollArea = document.querySelector('.canvas-scroll-area');
+
+    function renderPdfWithPdfJs(file) {
+        const reader = new FileReader();
+        reader.onload = function () {
+            const typedarray = new Uint8Array(this.result);
+            pdfjsLib.getDocument(typedarray).promise.then(pdf => {
+                pdfDoc = pdf;
+                currentPage = 1;
+                document.getElementById('pageCount').textContent = pdf.numPages;
+                renderPage(1);
+
+                // UI Toggle
+                $('#paginationControls').show();
+                $('#pdfCanvas').removeClass('d-none');
+                $('#imgPreview').addClass('d-none');
+            }).catch(err => console.error("PDF Error", err));
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function renderPage(num) {
+        pdfDoc.getPage(num).then(page => {
+            const availableWidth = scrollArea.clientWidth - 40;
+            const unscaledViewport = page.getViewport({ scale: 1 });
+            const scale = Math.min(availableWidth / unscaledViewport.width, 1.5);
+            const viewport = page.getViewport({ scale: scale });
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            const renderContext = { canvasContext: ctx, viewport: viewport };
+            page.render(renderContext).promise.then(() => {
+                document.getElementById('pageNum').textContent = num;
+            });
+        });
+    }
+
+    // Pagination
+    $('#prevPage').click(() => { if (currentPage > 1) renderPage(--currentPage); });
+    $('#nextPage').click(() => { if (pdfDoc && currentPage < pdfDoc.numPages) renderPage(++currentPage); });
+    window.addEventListener('resize', () => { if (pdfDoc) renderPage(currentPage); });
+
+
+    /* =========================================
+       2. FILEPOND & UPLOAD LOGIC
+       ========================================= */
+
+    // Register Plugins
+    FilePond.registerPlugin(
+        FilePondPluginFileValidateType,
+        FilePondPluginFileValidateSize
+    );
+
+    // Initialize FilePond
+    const pond = FilePond.create(document.querySelector("#filepond"), {
+        acceptedFileTypes: ['application/pdf', 'image/png', 'image/jpeg'],
+        allowFilePreview: false,
+        allowMultiple: false,
+        instantUpload: false, // Wait for button click
+        credits: false,
+        allowRevert: false,
+        allowPause: false,
+
+        // -----------------------
+        // UI INTERACTION CALLBACKS
+        // -----------------------
+        onaddfile: (err, fileItem) => {
+            if (err) return;
+            const file = fileItem.file;
+
+            // 1. Update Metadata
+            $('#previewFilename').text(file.name);
+            $('#previewFilesize').text((file.size / 1024 / 1024).toFixed(2) + ' MB');
+
+            // 2. Switch Views (Hide Upload -> Show Preview)
+            $('#upload-view').hide();
+            $('#preview-view').css('display', 'flex').hide().fadeIn();
+
+            // 3. Render Content
+            if (file.type === 'application/pdf') {
+                renderPdfWithPdfJs(file);
+            } else if (file.type.startsWith('image/')) {
+                const url = URL.createObjectURL(file);
+                $('#imgPreview').attr('src', url).removeClass('d-none');
+                $('#pdfCanvas').addClass('d-none');
+                $('#paginationControls').hide();
+            } else {
+                $('#fallbackMessage').removeClass('d-none');
+            }
+        },
+
+        onremovefile: () => {
+            // Switch Views Back (Hide Preview -> Show Upload)
+            $('#preview-view').hide();
+            $('#upload-view').fadeIn();
+
+            // Clear Canvas & State
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            $('#pdfCanvas, #imgPreview, #fallbackMessage').addClass('d-none');
+            pdfDoc = null;
+        },
+
+        // -----------------------
+        // PROCESSING CALLBACKS
+        // -----------------------
+        onprocessfilestart: () => {
+            disableFilePond();
+            $('#processingModal').removeClass('d-none'); // Show Overlay
+        },
+
+        // --- ADD THIS NEW CALLBACK ---
+        onprocessfileprogress: (file, progress) => {
+            // 'progress' is a float between 0 and 1
+            const percentage = Math.round(progress * 100);
+
+            // Update the Bootstrap Progress Bar Width and Text
+            $('#uploadProgressBar').css('width', percentage + '%').text(percentage + '%');
+
+            // Optional: Change text when upload finishes but server is still thinking
+            if (percentage === 100) {
+                $('#processingStatus').text("Upload complete. Storing document...");
+                $('#uploadProgressBar').removeClass('progress-bar-animated'); // Stop animation if desired
+            }
+        },
+
+        // -----------------------
+        // SERVER CONFIGURATION
+        // -----------------------
+        server: {
+            process: {
+                url: "Upload", // Ensure this endpoint exists
+                method: "POST",
+                onload: (response) => {
+                    try {
+                        // Handle String or JSON response
+                        const responseText = typeof response === 'string' ? JSON.parse(response) : response;
+                        if (responseText.success) {
+                            // Update Status Text
+                            const statusDiv = document.getElementById("processingStatus");
+                            statusDiv.innerHTML = "<i class='fas fa-check-circle text-success fa-2x mb-2'></i><br/><strong>Success!</strong><br/>Document with Ref # " + (responseText.casePublicId || 'N/A') + " Queued for extraction";
+
+                            // Redirect Logic
+                            setTimeout(() => {
+                                if (responseText.redirectUrl) {
+                                    window.location.href = responseText.redirectUrl;
+                                } else if (responseText.casePublicId && responseText.workflowId) {
+                                    // Fallback URL construction from your script
+                                    window.location.href = `/cases/${responseText.casePublicId}/casesetupagent/${responseText.workflowId}`;
+                                } else {
+                                    $('#processingModal').addClass('d-none');
+                                    alert("Upload succeeded, but no redirect URL returned.");
+                                }
+                            }, 2000);
+                        } else {
+                            // Logic Error from Server
+                            $('#processingModal').addClass('d-none');
+                            alert(responseText.message || "Upload succeeded, but server returned an error.");
+                            enableFilePond();
+                        }
+                    } catch (e) {
+                        console.error("Error parsing response:", e);
+                        $('#processingModal').addClass('d-none');
+                        alert("Server response error.");
+                        enableFilePond();
+                    }
+                },
+                onerror: (error) => {
+                    $('#processingModal').addClass('d-none');
+                    alert("Upload Failed (Network Error).");
+                    enableFilePond();
+                },
+                ondata: (formData) => {
+                    pond.getFiles().forEach(file => {
+                        formData.append("file", file.file);
+                    });
+                    return formData;
+                }
+            }
+        }
+    });
+
+    // --- BUTTON EVENT LISTENERS ---
+
+    // 1. Remove Button (Triggers onremovefile)
+    $('#cancelUploadBtn').click(function () {
+        pond.removeFiles();
+    });
+
+    // 2. Process Button (Triggers FilePond Upload)
+    $('#processBtn').click(function () {
+        // This triggers the 'server.process' block defined above
+        pond.processFiles();
+    });
+
+    // Helper to lock UI during upload
+    function disableFilePond() {
+        $(".filepond--root").addClass("disabled");
+        $("#cancelUploadBtn, #processBtn").prop("disabled", true);
+    }
+
+    function enableFilePond() {
+        $(".filepond--root").removeClass("disabled");
+        $("#cancelUploadBtn, #processBtn").prop("disabled", false);
+    }
+    });
+</script>
+
+<!-- Document upload functions -->
+<script>
+    
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+    
+    /*document.addEventListener("DOMContentLoaded", function () {
+        const casePublicId = $("#casePublicId").val();
+        initializeSingleFilePondUploader2Storage({
+            inputSelector: "#attachmentUpload",
+            statusAreaSelector: "#uploadStatus",
+            postUrl: `@docChatPublicId/AttachDocument`, // Your actual upload endpoint
+            acceptedFileTypes: ["application/pdf"],
+            onUploadComplete: function () {
+                // Show spinner
+                showAttachmentSpinner();
+
+                // Refresh the attachment list
+                $("#attachment-list").load(`@docChatPublicId/Attachments`, function () {
+                    hideAttachmentSpinner();
+                });
+            }
+        });
+
+    });*/
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const docChatPublicId = "@docChatPublicId";
+
+        initializeSingleFilePondUploader2Storage({
+
+            // File input
+            inputSelector: "#attachmentUpload",
+
+            // Optional status area
+            statusAreaSelector: "#uploadStatus",
+
+            postUrl: "",
+
+            // Allowed types
+            acceptedFileTypes: [
+                "application/pdf",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".docx"
+            ],
+
+            fileValidateTypeLabelExpectedTypes: "Allowed files: PDF, DOCX",
+
+            // ✅ Called ONLY when upload starts
+            // Generates fresh SAS every time
+            getUploadUrl: async function (file) {
+
+                const response = await fetch(
+                    `/Document/CreateUploadSas?fileName=${encodeURIComponent(file.name)}&docChatPublicId=${docChatPublicId}`,
+                    { method: "GET" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to create upload SAS");
+                }
+
+                return await response.text();
+            },
+
+            // ✅ Called AFTER Azure upload succeeds
+            onPostUpload: async function (uploadResult, file) {
+
+                await fetch(`/Document/${docChatPublicId}/AttachDocument?fileName=${encodeURIComponent(uploadResult.fileName)}`, {
+                    method: "GET"
+                });
+            },
+
+            // ✅ UI refresh or additional actions
+            onUploadComplete: function () {
+
+                showAttachmentSpinner();
+
+                $("#attachment-list").load(
+                    `@docChatPublicId/Attachments`,
+                    function () {
+                        hideAttachmentSpinner();
+                    }
+                );
+            }
+        });
+
+    });
+
+</script>
+
+<!-- Page Layout -->
+<style>
+    .chat-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .chat-area-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+    }
+
+    .settings-column {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .settings-tab-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+
+    .settings-column .nav-tabs .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: #5f6368;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+        .settings-column .nav-tabs .nav-link.active {
+            border-color: #1967d2;
+            color: #1967d2;
+            background: transparent;
+        }
+
+    .chat-container {
+        padding: 20px;
+        flex: 1;
+    }
+
+    .msg-row {
+        display: flex;
+        margin-bottom: 20px;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .msg-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        margin-right: 15px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    /* 1. Shared Label Styles (applies to both User and AI) */
+    .msg-label {
+        display: flex;
+        align-items: center; /* Vertically center text and icons */
+        gap: 10px; /* Space between Assistant, Time, and Status */
+
+        font-size: 0.75rem;
+        color: #888;
+        margin-bottom: 4px;
+        font-weight: 500;
+    }
+
+    /* Specific style for the timestamp */
+    .msg-time {
+        font-weight: 400;
+        color: #aaa; /* Lighter grey for the time */
+        font-size: 0.75rem;
+    }
+
+    /* 2. AI Specific Layout (Left Aligned) */
+    .msg-row.msg-ai {
+        display: flex;
+        flex-direction: column; /* Stacks label on top */
+        align-items: flex-start;
+        margin-bottom: 15px;
+    }
+
+    /* 3. User Specific Layout (Right Aligned - from previous step) */
+    .msg-row.msg-user {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        margin-bottom: 15px;
+    }
+
+    /* Container for the status line */
+    .ai-status-indicator {
+        /* Reset block styles if you had them */
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        /* Style */
+        color: #e67e22; /* Orange/Gold for active status looks nice */
+        font-family: monospace;
+        font-weight: normal;
+        /* Animation */
+        transition: opacity 0.5s ease;
+    }
+
+    .author-name {
+        display: flex;
+        align-items: center; /* Vertically center text and icons */
+        gap: 10px; /* Space between Assistant, Time, and Status */
+
+        font-size: 0.75rem;
+        color: #888;
+        margin-bottom: 4px;
+        font-weight: 500;
+    }
+
+    /* Optional: Animation for the entering text */
+    .ai-status-indicator span {
+        animation: fadeIn 0.3s ease-in-out;
+    }
+
+    @@keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(-2px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* The Fade Out class added by JS */
+    .ai-status-indicator.fade-out {
+        opacity: 0.5; /* Dim it while answering, or use 0 to hide completely */
+    }
+
+    .msg-user .msg-avatar {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+
+    .msg-ai .msg-avatar {
+        background: linear-gradient(135deg, #4285f4, #9b72cb);
+        color: #fff;
+    }
+
+    .msg-content {
+        flex: 1;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #3c4043;
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+
+    .prompt-footer {
+        padding: 18px;
+        background: #fff;
+        width: 100%;
+        box-sizing: border-box;
+        border-top: 1px solid transparent;
+    }
+
+    .prompt-input-wrapper {
+        background-color: #f1f3f4;
+        border-radius: 24px;
+        padding: 12px 20px;
+        display: flex;
+        align-items: flex-end;
+        transition: background 0.2s;
+        width: 100%;
+    }
+
+    .prompt-input-wrapper:focus-within {
+        background-color: #f1f3f4;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+
+    .prompt-input {
+        border: none;
+        background-color: #f1f3f4;
+        width: 100%;
+        outline: none;
+        font-size: 1rem;
+    }
+
+    .prompt-input,
+    .prompt-input:focus {
+        background-color: #f1f3f4 !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    .input-icon-btn {
+        height: 38px;
+        width: 38px;
+        border: none;
+        flex-shrink: 0;
+    }
+
+    .send-btn {
+        cursor: pointer;
+        color: #dadce0;
+        transition: color 0.2s;
+    }
+
+        .send-btn.active {
+            color: #1967d2;
+        }
+
+    .chat-message {
+        white-space: pre-wrap;
+    }
+
+    /* ADD THIS: Remove default browser margin from the last paragraph
+           generated by marked.js to prevent double spacing at the bottom */
+    .msg-content p:last-child {
+        margin-bottom: 0;
+    }
+
+    /* OPTIONAL: Ensure consistent spacing for paragraphs inside the bubble */
+    .msg-content p {
+        margin-top: 0;
+        margin-bottom: 1rem;
+    }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: Chat Column takes available space (approx 60%) */
+        .chat-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* FIX: Settings Column gets fixed height (approx 40%) */
+        .settings-column {
+            width: 100%;
+            height: 40vh; /* FIXED HEIGHT prevents expansion */
+            flex: none; /* Don't grow/shrink */
+            border-left: none;
+            border-top: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Ensure inner content scrolls within the 40vh */
+        .settings-tab-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+    }
+</style>
+
+<style>
+    .welcome-message {
+        background: #f9fafb;
+        padding: .75rem 1rem;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+    }
+</style>
+
+<!-- Prompt -->
+<style>
+    .prompt-input {
+        resize: none; /* Prevents manual resizing */
+        height: auto; /* Allows it to grow if you use JS to auto-expand */
+        padding-top: 5px; /* Adjusts text alignment */
+    }
+
+    textarea:focus {
+        outline: none !important;
+        box-shadow: none !important;
+        border-color: transparent !important;
+        border: none !important;
+    }
+</style>
+
+<!-- Canned questions -->
+<style>
+    /* --- SUGGESTION CARDS (Canned Questions) --- */
+    .suggestion-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+        width: 100%;
+        max-width: 900px;
+        margin-top: 2rem;
+    }
+
+    .suggestion-card {
+        background: #ffffff;
+        border: 1px solid #e0e0e0;
+        border-radius: 12px;
+        padding: 16px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        height: 100%;
+        text-align: left;
+    }
+
+        .suggestion-card:hover {
+            border-color: #1967d2;
+            background-color: #f8faff;
+            box-shadow: 0 4px 12px rgba(25, 103, 210, 0.1);
+            transform: translateY(-2px);
+        }
+
+    .suggestion-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 8px;
+        width: 100%;
+    }
+
+    .suggestion-emoji {
+        font-size: 1.2rem;
+        margin-right: 10px;
+        background: #f1f3f4;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+    }
+
+    .suggestion-title {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #3c4043;
+    }
+
+    .suggestion-text {
+        font-size: 0.85rem;
+        color: #5f6368;
+        line-height: 1.4;
+        margin: 0;
+        /* Truncate text after 2 lines if too long */
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+</style>
+
+<style>
+    /* 1. Reset the base font and line-height */
+    .streaming-text {
+        font-family: sans-serif; /* or your UI font */
+        line-height: 1.5; /* Prevents lines from being too far apart */
+        font-size: 14px; /* Adjust as needed */
+        color: #333;
+    }
+
+        /* 2. Tighten Paragraphs */
+        /* By default, browsers give <p> tags 16px margins. Let's reduce that. */
+        .streaming-text p {
+            margin-top: 0;
+            margin-bottom: 0.5em; /* Small gap between paragraphs */
+        }
+
+        /* 3. Fix the "White Space in Lists" issue */
+        /* This is the most common cause of huge gaps in LLM responses */
+        .streaming-text ul,
+        .streaming-text ol {
+            margin-top: 0;
+            margin-bottom: 0.5em;
+            padding-left: 20px; /* Keep indentation */
+        }
+
+        .streaming-text li {
+            margin-bottom: 0.2em;
+        }
+
+            /* 4. FORCE list items to be compact */
+            /* If the LLM output creates <p> inside <li>, this kills the extra space */
+            .streaming-text li > p {
+                margin: 0;
+                display: inline; /* Optional: forces text to flow tightly */
+            }
+
+        /* 5. Tame the Headings */
+        .streaming-text h1,
+        .streaming-text h2,
+        .streaming-text h3 {
+            margin-top: 1em;
+            margin-bottom: 0.5em;
+            line-height: 1.2;
+        }
+</style>
+
+<!-- New Chat and Tokens -->
+<style>
+    /* Header specific styles to match the screenshot */
+    .header-title {
+        font-size: 1.15rem;
+        font-weight: 600;
+        color: #202124;
+    }
+
+    .header-icon-btn {
+        color: #5f6368;
+        background: transparent;
+        border: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.2s;
+        text-decoration: none;
+    }
+
+        .header-icon-btn:hover {
+            background-color: #f1f3f4;
+            color: #202124;
+        }
+
+    /* The specific "New Chat" Plus Button */
+    .btn-new-chat {
+        background-color: #f1f3f4; /* Light gray background */
+        color: #1f1f1f;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%; /* Perfect circle */
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        box-shadow: none;
+    }
+
+        .btn-new-chat:hover {
+            background-color: #e3e3e3; /* Slightly darker on hover */
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            transform: scale(1.05); /* Subtle pop effect */
+        }
+
+    .token-text {
+        font-size: 0.9rem;
+        color: #5f6368;
+        margin-left: 20px;
+    }
+</style>
+
+<style>
+    .fade-in {
+        animation: fadeIn 180ms ease-out;
+    }
+
+    .fade-out {
+        animation: fadeOut 300ms ease-in forwards;
+    }
+
+    @@keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(2px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @@keyframes fadeOut {
+        from {
+            opacity: 1;
+        }
+
+        to {
+            opacity: 0;
+            height: 0;
+            margin: 0;
+            padding: 0;
+        }
+    }
+
+    .msg-status {
+        transition: opacity 0.3s ease;
+    }
+
+    .msg-user .user-status {
+        margin-top: 4px;
+        line-height: 1.2;
+    }
+
+    .msg-user .user-question {
+        font-weight: 500;
+    }
+
+    .user-status.fade-out {
+        opacity: 0;
+        transition: opacity 0.25s ease;
+    }
+
+    /* Container for the stop button */
+    .btn-stop-generation {
+        position: relative;
+        background: transparent; /* Or match your btn-light background */
+        border: none;
+        cursor: pointer;
+        display: flex; /* Flex is set in JS usually, but good to have base */
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border-radius: 50%; /* 🔥 Make it circular */
+    }
+
+    /* The Square Icon (Center) */
+    .stop-square {
+        width: 10px;
+        height: 10px;
+        background-color: #555; /* Dark grey */
+        border-radius: 1px;
+        z-index: 2;
+        transition: background-color 0.2s;
+    }
+
+    /* The Spinning Ring */
+    .loading-ring {
+        position: absolute;
+        /* inset: 0; */
+        width: 32px; /* Explicit width (smaller than button) */
+        height: 32px; /* Explicit height (must match width) */
+        
+        
+
+        border-radius: 50%;
+        border: 3px solid rgba(0,0,0,0.15);
+        border-top-color: #1967d2; /* your primary blue */
+        animation: spin 0.8s linear infinite;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Hover effect */
+    .btn-stop-generation:hover .stop-square {
+        background-color: #000;
+    }
+
+    .btn-stop-generation:hover .loading-ring {
+        border-top-color: #000;
+    }
+</style>
+
+<style>
+    .chat-status-bar {
+        font-size: 13px;
+        padding: 6px 10px;
+        margin: 6px 0;
+        border-radius: 6px;
+        background: #f5f7fa;
+        color: #333;
+    }
+
+        .chat-status-bar.text-warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .chat-status-bar.text-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+</style>
+
+<style>
+    #sendButton.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+</style>
+
+<style>
+    .chat-status-bar {
+        margin-bottom: 6px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        background: #f5f7fa;
+    }
+
+    .chat-status-bar.text-warning {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .chat-status-bar.text-error {
+        background: #f8d7da;
+        color: #721c24;
+    }
+</style>
+
+<style>
+    .progress-btn {
+        position: relative;
+        height: 38px;
+        width: 38px;
+        border: none;
+    }
+
+    .progress-btn canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+    }
+
+    .progress-icon,
+    .progress-check {
+        position: relative;
+        z-index: 2;
+    }
+
+    .progress-check {
+        display: none;
+        color: #28a745;
+    }
+</style>

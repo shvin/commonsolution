@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    <DefineConstants>$(DefineConstants);DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Remove="Views\LegalAssistant\OLDLegalChat.cshtml" />
+    <Content Remove="Views\Shared\LegalChat.cshtml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Prompts\LegalSystemPrompt.txt" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.19.0" />
+    <PackageReference Include="DiffPlex" Version="1.9.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="8.0.16" />
+  </ItemGroup>
+  
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\Common\CS.Infrastructure.Common.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\DiffEngine\DiffEngine.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\OpenXML\OpenXML.csproj" />
+    <ProjectReference Include="..\..\Services\Billing\CS.Billing.csproj" />
+    <ProjectReference Include="..\..\Services\LegalGenie\CS.Services.LegalGenie.csproj" />
+    <ProjectReference Include="..\Shared\DocumentUpload\DocumentUpload.csproj" />
+    <ProjectReference Include="..\Shared\Onboarding\Onboarding.csproj" />
+    <ProjectReference Include="..\Shared\RAG\RAGCore.csproj" />
+    <ProjectReference Include="..\Shared\SignalRChat\LLMChat.csproj" />
+    <ProjectReference Include="..\Shared\WebFoundation\WebFoundation.csproj" />
+    <ProjectReference Include="..\Shared\WebIdentity_AzureAD\WebIdentity_AzureAD.csproj" />
+    <ProjectReference Include="..\Shared\WebSecurity\WebSecurity.csproj" />
+    <ProjectReference Include="..\Shared\WebShell\WebShell.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Update="WorkflowPolicies\workflow-outcome-policies.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Update="wwwroot\js\ai-chat\ai-chat.v1.0.0.js">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Content>
+    <Content Update="wwwroot\js\pdf-viewer.js">
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Update="wwwroot\js\pdfViewer.js">
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Include="Views\LegalAssistant\OLDLegalChat.cshtml" />
+    <None Include="Views\Shared\LegalChat.cshtml" />
+  </ItemGroup>
+
+</Project>

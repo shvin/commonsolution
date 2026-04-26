@@ -1,0 +1,970 @@
+﻿@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Drafting";
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+    var draftPublicId = ViewBag.DraftPublicId;
+    ViewBag.ChatEnabled = false;
+    ViewData["CaseId"] = "draftingassistant";
+    ViewData["PageContext"] = "NotCaseDetails";
+}
+
+<!-- CSS Dependencies -->
+<link href="https://unpkg.com/filepond@4.32.7/dist/filepond.css" rel="stylesheet" />
+<link href="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" />
+
+<style>
+    :root {
+        --accent: #2F54EB;
+        --accent-light: #EEF2FF;
+        --accent-border: #A5B4FC;
+        --accent-hover: #2346CC;
+        --green: #0B7A5C;
+        --green-hover: #09644B;
+        --surface: #F8F7F5;
+        --border: #E4E2DD;
+        --border-md: #C9C7C0;
+        --text-primary: #1A1916;
+        --text-muted: #6B6963;
+        --text-faint: #A09D97;
+        --badge-bg: #EEF2FF;
+        --badge-text: #2F54EB;
+        --sug-bg: #F8F7F9;
+        
+        --r: 10px;
+        --r-sm: 6px;
+        --divider-width: 1px;
+        --ink: #0f0e0d;
+        --parchment: #f7f7f7;
+        --cream: #ffffff;
+        --gold: #b8922a;
+        --gold-light: #d4a843;
+        --gold-pale: #f0e0b0;
+        --shadow: rgba(15,14,13,0.12);
+        --muted: #8a8070;
+        --accent-lt: #EBF0FF;
+    }
+
+    *, *::before, *::after {
+        box-sizing: border-box;
+    }
+
+    .body-grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: var(--left-width, 580px) var(--divider-width) 1fr;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .left-panel {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative; /* CRITICAL for the processing overlay */
+    }
+
+    .upload-card {
+        width: 100%;
+        max-width: 520px;
+        margin: 0 auto;
+        animation: fadeUp 0.6s ease both;
+    }
+
+    .card-heading {
+        font-family: 'Cormorant Garamond', serif;
+        font-size: 2.6rem;
+        font-weight: 250;
+        line-height: 1.15;
+        color: var(--ink);
+        margin-bottom: 10px;
+    }
+
+        .card-heading em {
+            font-style: italic;
+            color: var(--gold);
+        }
+
+    .card-sub {
+        font-size: 0.75rem;
+        color: var(--muted);
+        letter-spacing: 0.05em;
+        line-height: 1.7;
+        margin-bottom: 36px;
+    }
+
+    .right-panel {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background-color: #f1f3f4;
+    }
+
+    .action-bar {
+        /* Reduced top/bottom padding from 12px to 8px to fix the odd height */
+        padding: 8px 16px;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        /* Increased gap slightly to 12px for better visual breathing room between buttons */
+        gap: 12px;
+        flex-shrink: 0;
+        /* position: sticky;
+        bottom: 0; */
+        z-index: 5;
+        /* BEAUTIFICATION ADDITIONS */
+        /* Adds a very soft shadow above the bar so it doesn't blend flatly into scrolling content */
+        box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.03);
+        /* Optional: Gives it a modern 'glassmorphism' feel if your var(--surface) has slight opacity (e.g., rgba(255,255,255,0.95)) */
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+
+        /* Optional: Make buttons feel a bit more uniform and modern */
+        .action-bar .btn {
+            border-radius: 6px;
+            padding-left: 14px;
+            padding-right: 14px;
+            transition: all 0.2s ease-in-out;
+        }
+
+            /* Optional: Slight lift effect on hover for the buttons */
+            .action-bar .btn:hover {
+                transform: translateY(-1px);
+            }
+
+    .panel-header {
+        padding: 11px 18px;
+        border-bottom: 1px solid var(--border);
+        background: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+        min-height: 48px;
+        overflow: hidden;
+    }
+
+    .panel-label {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+        color: var(--text-faint);
+    }
+
+    .divider-v {
+        background: var(--border);
+        width: var(--divider-width);
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .doc-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem;
+        background-color: #fff;
+    }
+
+    /* ─── Canvas / Preview Area ─────────────────────────── */
+    .canvas-scroll-area {
+        flex: 1;
+        overflow: auto;
+        padding: 30px;
+        text-align: center;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+    }
+
+    canvas#pdfCanvas {
+        box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+        max-width: 100%;
+        background-color: #fff;
+    }
+
+    #view-initial {
+        display: flex;
+        flex: 1;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        color: #6c757d;
+        background: #f1f3f4;
+    }
+
+    /* ─── Left Side Processing Overlay ───────────────────── */
+    .processing-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(3px);
+        z-index: 1050;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding: 20px;
+    }
+
+    /* ─── FilePond Custom Styling ────────────────────────── */
+    .custom-filepond-ui .filepond--panel-root {
+        background-color: #fcfcfc;
+        border: 2px dashed #cbd5e1;
+        border-radius: 12px;
+        transition: all 0.2s ease-in-out;
+    }
+
+    .custom-filepond-ui .filepond--root[data-drag-state="dragover"] .filepond--panel-root {
+        border-color: #3b82f6;
+        background-color: #eff6ff;
+    }
+
+    .custom-filepond-ui .filepond--drop-label {
+        min-height: 220px;
+        color: var(--text-muted);
+    }
+
+    .custom-filepond-ui .filepond--item-panel {
+        background-color: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 8px;
+    }
+
+    .custom-filepond-ui .filepond--file {
+        color: #166534;
+        font-weight: 500;
+    }
+
+    /* ─── responsive ─────────────────────────────────────── */
+    @@media (max-width: 700px) {
+        .body-grid {
+            grid-template-columns: 1fr;
+            grid-template-rows: 45vh 1px 1fr;
+        }
+
+        .left-panel {
+            max-height: none;
+        }
+
+        .divider-v {
+            height: 1px;
+            width: 100%;
+        }
+    }
+</style>
+
+<style>
+    /* clause row */
+    .clause-row {
+        border-radius: var(--r);
+        border: 1px solid transparent;
+        cursor: pointer;
+        padding: 9px 10px;
+        margin-bottom: 3px;
+        transition: background .12s, border-color .12s;
+        position: relative;
+    }
+
+        .clause-row:hover {
+            background: var(--surface);
+        }
+
+        .clause-row.active {
+            background: var(--accent-light);
+            border-color: var(--accent-border);
+        }
+
+            .clause-row.active::before {
+                content: '';
+                position: absolute;
+                left: 0;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 3px;
+                height: 60%;
+                background: var(--accent);
+                border-radius: 0 3px 3px 0;
+            }
+
+    .clause-num {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        color: var(--text-faint);
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .clause-row.active .clause-num {
+        color: var(--accent);
+    }
+
+    .clause-preview-text {
+        font-size: 12.5px;
+        line-height: 1.6;
+        color: var(--text-muted);
+        display: -webkit-box;
+        /* -webkit-line-clamp: 2; */
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .clause-row.active .clause-preview-text {
+        color: var(--text-primary);
+    }
+</style>
+
+<style>
+    /* --- UPLOAD VIEW --- */
+    .upload-container-width {
+        width: 100%;
+        max-width: 600px;
+        margin-top: 5vh;
+    }
+
+    .upload-zone {
+        cursor: pointer;
+        border: 2px dashed #e0e0e0; /* Softer border */
+        border-radius: 0.5rem;
+        padding: 3rem;
+        text-align: center;
+        transition: border-color .18s,background .18s,transform .12s;
+        background-color: #F5F6F8; /* Very light grey, blends better */
+    }
+
+        .upload-zone:hover {
+            border-color: var(--primary-color);
+            background: var(--accent-lt);
+        }
+
+        .upload-zone.drag-active {
+            border-color: var(--primary-color);
+            background-color: var(--primary-light);
+            transform: scale(1.01);
+        }
+
+    /* 1. Add a transition to the panel for a smooth effect */
+    .filepond--panel-root {
+        background-color: var(--primary-light); /* Default color */
+    }
+
+    /* 2. Change background when hovering over the main FilePond area */
+    .filepond--root:hover .filepond--panel-root {
+    }
+
+    .filepond--root label {
+        font-weight: 400 !important;
+    }
+
+    .filepond--root *:not(text) {
+        font-size: 14px;
+    }
+
+    .dz-idle {
+        display: block
+    }
+
+    .dz-icon-wrap {
+        width: 36px;
+        height: 36px;
+        border-radius: 6px;
+        background: var(--white);
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 14px;
+        font-size: 22px;
+        transition: background .18s,border-color .18s;
+        box-shadow: 0 1px 3px rgba(0,0,0,.05);
+    }
+
+    .dz:hover .dz-icon-wrap, .dz.drag-over .dz-icon-wrap {
+        background: var(--accent-lt);
+        border-color: var(--accent-bd);
+    }
+
+    .dz-headline {
+        font-family: 'Syne',sans-serif;
+        font-size: 14.5px;
+        font-weight: 700;
+        margin-bottom: 5px;
+        letter-spacing: -.01em
+    }
+
+    .dz-sub {
+        font-size: 12.5px;
+        color: var(--ink2);
+        margin-bottom: 18px;
+        line-height: 1.5
+    }
+
+    .dz-tags {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        flex-wrap: wrap
+    }
+
+    .dz-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        padding: 3px 11px;
+        border-radius: 20px;
+        background: var(--white);
+        border: 1px solid var(--border2);
+        color: var(--ink2);
+    }
+
+    .dz-selected {
+        display: none
+    }
+
+    .dz.has-file .dz-idle {
+        display: none
+    }
+
+    .dz.has-file .dz-selected {
+        display: block
+    }
+
+    .sel-icon-wrap {
+        width: 52px;
+        height: 52px;
+        border-radius: 12px;
+        background: var(--green-lt);
+        border: 1.5px solid var(--green-bd);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 10px;
+        font-size: 22px;
+        animation: pop .28s cubic-bezier(.34,1.56,.64,1);
+    }
+</style>
+
+@section TopHeader {
+    <span class="page-title">Drafting Workspace</span>
+    @* <div class="header-spacer"></div>
+    <div class="header-actions">
+        <button class="btn btn-outline">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+            Search
+        </button>
+        <button class="btn btn-primary">+ New Case</button>
+    </div> *@
+}
+
+<div class="body-grid">
+
+    <!-- LEFT PANEL: Upload & Actions -->
+    <div class="left-panel">
+
+        <div class="panel-header">
+            <div class="panel-label">Document Selection</div>
+        </div>
+        @* <div class="upload-card">
+
+        <h1 class="card-heading">Upload your<em> legal document</em></h1>
+        <p class="card-sub">
+        Import a Word document to begin clause extraction and editing.<br>
+        Supported format: .docx &nbsp;·&nbsp; Max size: 25 MB
+        </p>
+
+        <input type="file" id="attachmentUpload" />
+
+        </div> *@
+        <div class="doc-scroll">
+            <div class="text-center mb-4">
+                <h1 class="card-heading">Upload your<em> legal document</em></h1>
+                <p class="card-sub">
+                    Import a Word document to begin clause extraction and editing.<br>
+                    Supported format: .docx &nbsp;·&nbsp; Max size: 25 MB
+                </p>
+            </div>
+
+            <div class="upload-zone shadow-sm">
+                <input type="file" id="filepond" name="file" />
+            </div>
+        </div>
+
+        <!-- LEFT SIDE ONLY Processing Overlay -->
+        <div id="processingModal" class="processing-overlay d-none">
+            <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
+            <h5 class="font-weight-bold text-dark mb-2">Document Upload</h5>
+            <div id="processingStatus" class="text-muted small mb-3">Sending document for processing...</div>
+
+            <div class="progress w-100" style="height: 20px; border-radius: 10px; max-width: 80%;">
+                <div id="uploadProgressBar"
+                     class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                     role="progressbar" style="width: 0%; font-weight: bold;">
+                    0%
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="action-bar" id="leftActionBar" style="display: none;">
+            <!-- Removed 'mr-2' here, the CSS 'gap' property handles spacing perfectly now -->
+            <button class="btn btn-sm btn-outline-danger" id="cancelUploadBtn">
+                <i class="bi bi-trash mr-1"></i> Remove
+            </button>
+
+            <!-- Kept the shadow-sm and font-weight-bold for emphasis on the primary action -->
+            <button class="btn btn-sm btn-primary font-weight-bold shadow-sm" id="processBtn">
+                <i class="bi bi-lightning-charge-fill mr-1"></i> Process
+            </button>
+        </div>
+
+    </div>
+
+    <div class="divider-v"></div>
+
+    <!-- RIGHT PANEL: Document Preview -->
+    <div class="right-panel">
+
+        <div class="panel-header">
+            <div class="panel-label d-flex align-items-center gap-2">
+                <i class="bi bi-file-earmark-text text-primary" style="display:none;" id="previewIcon"></i>
+                <span id="previewFilename">Document Preview</span>
+            </div>
+
+            <!-- Pagination for PDF -->
+            <div id="paginationControls" style="display:none;">
+                <button class="btn btn-sm btn-light border py-0 px-2" id="prevPage"><i class="fas fa-chevron-left fa-xs"></i></button>
+                <span class="mx-2 small font-weight-bold text-muted">
+                    <span id="pageNum" class="text-dark">1</span> / <span id="pageCount" class="text-dark">--</span>
+                </span>
+                <button class="btn btn-sm btn-light border py-0 px-2" id="nextPage"><i class="fas fa-chevron-right fa-xs"></i></button>
+            </div>
+        </div>
+
+        <!-- Initial Empty State -->
+        <div id="view-initial">
+            <span class="card-sub">
+                <i class="fas fa-info-circle mb-2 fa-2x text-muted d-block"></i>
+                Please upload a document to preview.
+                <div id="loading" style="display:none;">Analyzing document structure...</div>
+            </span>
+        </div>
+
+        <!-- Active Preview Area -->
+        <div id="preview-view" class="canvas-scroll-area d-none">
+            <canvas id="pdfCanvas" class="d-none"></canvas>
+            <img id="imgPreview" class="d-none" style="max-width: 100%; object-fit: contain;" />
+            <div id="fallbackMessage" class="d-none text-muted mt-5">Preview not available</div>
+        </div>
+
+        <!-- Tree Container -->
+        <div id="documentViewContainer" class="doc-scroll d-none">
+            <!-- JavaScript will inject the document here -->
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Scripts -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://unpkg.com/filepond@4.32.7/dist/filepond.js"></script>
+<script src="https://unpkg.com/filepond-plugin-file-validate-type/dist/filepond-plugin-file-validate-type.js"></script>
+<script src="https://unpkg.com/filepond-plugin-file-validate-size/dist/filepond-plugin-file-validate-size.js"></script>
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.worker.min.js';
+</script>
+
+<script>
+
+    class DocumentRenderer {
+        constructor(container) {
+            this.container = container;
+            this.radioGroupName = "documentClauseSelector";
+        }
+
+        render(nodes, depth = 0) {
+            nodes.forEach(node => {
+                const clauseRow = this.createClauseRow(node, depth);
+                this.container.appendChild(clauseRow);
+
+                // Recursive render
+                if (node.Children && node.Children.length > 0) {
+                    this.render(node.Children, depth + 1);
+                }
+            });
+        }
+
+        rerender(nodes) {
+            this.container.innerHTML = ''; // clear existing rows
+            this.render(nodes);
+        }
+
+        createClauseRow(node, depth) {
+            const row = document.createElement("div");
+            row.className = "clause-row";
+            row.id = `block_${node.NodeId}`;
+
+            // Indentation
+            if (depth > 0) {
+                row.style.marginLeft = `${depth * 2}rem`;
+            }
+
+            // Click handler (entire row clickable)
+            //row.onclick = () => this.selectClause(node.NodeId);
+
+            // Top section: radio + display text
+            const clauseNum = this.createClauseNum(node);
+
+            // Bottom section: full text
+            const previewText = this.createPreviewText(node);
+
+            row.appendChild(clauseNum);
+            row.appendChild(previewText);
+
+            return row;
+        }
+
+        createClauseNum(node) {
+            const div = document.createElement("div");
+            div.className = "clause-num d-flex align-items-center";
+
+            // Radio
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = this.radioGroupName;
+            radio.id = `radio_${node.NodeId}`;
+            radio.value = node.NodeId;
+            radio.className = "mr-2";
+
+            radio.onchange = () => this.selectClause(node.NodeId);
+
+            // Display text (Prefix + short text OR heading)
+            const span = document.createElement("span");
+
+            const prefix = node.Prefix ? `§ ${node.Prefix} — ` : "";
+            //span.innerHTML = `${prefix}${this.getDisplayText(node)}`;
+
+            //div.appendChild(radio);
+            div.appendChild(span);
+
+            return div;
+        }
+
+        createPreviewText(node) {
+            const div = document.createElement("div");
+            div.className = "clause-preview-text";
+
+            div.innerHTML = this.getFullText(node);
+
+            return div;
+        }
+
+        getDisplayText(node) {
+            // Short version (you can customize)
+            if (node.Type === "Heading") {
+                return `<strong>${node.FullText}</strong>`;
+            }
+
+            return node.FullText.length > 60
+                ? node.FullText.substring(0, 60) + "..."
+                : node.FullText;
+        }
+
+        getFullText(node) {
+            const prefix = node.Prefix ? `<strong>${node.Prefix}</strong> ` : "";
+            return `${prefix}${node.FullText}`;
+        }
+
+        selectClause(nodeId) {
+            // Highlight logic (optional)
+            document.querySelectorAll(".clause-row").forEach(el => {
+                el.classList.remove("active");
+            });
+
+            const selected = document.getElementById(`block_${nodeId}`);
+            if (selected) selected.classList.add("active");
+
+            // Select radio
+            const radio = document.getElementById(`radio_${nodeId}`);
+            if (radio) radio.checked = true;
+
+            // Hook for your existing logic
+            if (typeof selectClauseNode === "function") {
+                selectClauseNode(nodeId);
+            }
+        }
+    }
+
+    const draftPublicId = "@draftPublicId";
+    /* =========================================
+       1. PDF VIEWER LOGIC
+       ========================================= */
+    let pdfDoc = null;
+    let currentPage = 1;
+    const canvas = document.getElementById('pdfCanvas');
+    const ctx = canvas.getContext('2d');
+    const scrollArea = document.querySelector('.canvas-scroll-area');
+
+    function renderPdfWithPdfJs(file) {
+        const reader = new FileReader();
+        reader.onload = function () {
+            const typedarray = new Uint8Array(this.result);
+            pdfjsLib.getDocument(typedarray).promise.then(pdf => {
+                pdfDoc = pdf;
+                currentPage = 1;
+                document.getElementById('pageCount').textContent = pdf.numPages;
+                renderPage(1);
+
+                // UI Toggle
+                $('#paginationControls').show();
+                $('#pdfCanvas').removeClass('d-none');
+                $('#imgPreview, #fallbackMessage').addClass('d-none');
+            }).catch(err => console.error("PDF Error", err));
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function renderPage(num) {
+        pdfDoc.getPage(num).then(page => {
+            const availableWidth = scrollArea.clientWidth - 40;
+            const unscaledViewport = page.getViewport({ scale: 1 });
+            const scale = Math.min(availableWidth / unscaledViewport.width, 1.5);
+            const viewport = page.getViewport({ scale: scale });
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+
+            const renderContext = { canvasContext: ctx, viewport: viewport };
+            page.render(renderContext).promise.then(() => {
+                document.getElementById('pageNum').textContent = num;
+            });
+        });
+    }
+
+    // Pagination Listeners
+    $('#prevPage').click(() => { if (currentPage > 1) renderPage(--currentPage); });
+    $('#nextPage').click(() => { if (pdfDoc && currentPage < pdfDoc.numPages) renderPage(++currentPage); });
+    window.addEventListener('resize', () => { if (pdfDoc) renderPage(currentPage); });
+
+    /* =========================================
+       2. PROVIDED UPLOAD JS FUNCTION
+       ========================================= */
+
+    /* =========================================
+       3. INITIALIZATION & UI BINDING
+       ========================================= */
+    document.addEventListener("DOMContentLoaded", function () {
+        
+        FilePond.registerPlugin(
+            FilePondPluginFileValidateType,
+            FilePondPluginFileValidateSize
+        );
+
+        // Initialize custom uploader
+        const pond = initializeSingleFilePondUploader2Storage_v2({
+            inputSelector: "#filepond",
+            uploadButtonSelector: "#processBtn",
+            statusAreaSelector: null, // Left null so it doesn't override our existing custom HTML overlay setup
+            acceptedFileTypes: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.docx'],
+            labelSubText: "Or click to browse from your computer/ device.",
+            fileTags: ['📄 DOCX'],
+
+            // ✅ Called ONLY when upload starts
+            // Generates fresh SAS every time
+            getUploadUrl: async function (file) {
+
+                fileName = file.name;
+
+                const response = await fetch(
+                    `/Drafting/CreateUploadSas?fileName=${encodeURIComponent(file.name)}&draftPublicId=${draftPublicId}`,
+                    { method: "GET" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to create upload SAS");
+                }
+
+                //documentUrl = response.text();
+
+                return await response.text();
+            },
+
+            // ✅ Called AFTER Azure upload succeeds
+            onPostUpload: async function (uploadResult) {
+
+                //showAttachmentSpinner();
+
+                const response = await fetch(`/Drafting/${draftPublicId}/${encodeURIComponent(fileName)}/ExtractClauses/`, {
+                    method: "GET"
+                });
+
+                //hideAttachmentSpinner();
+
+                // Navigate to another action
+                window.location.href = `/Drafting/${draftPublicId}/${encodeURIComponent(fileName)}/EditClauses`;
+            },
+
+            onUploadComplete: () => {
+                // Identical Success/Redirect mapping
+                const statusDiv = document.getElementById("processingStatus");
+                statusDiv.innerHTML = "<i class='fas fa-check-circle text-success fa-2x mb-2'></i><br/><strong>Success!</strong><br/>Navigating to workspace...";
+                $('#uploadProgressBar').removeClass('progress-bar-animated');
+
+                setTimeout(() => {
+                    window.location.href = `/Drafting/@draftPublicId/${encodeURIComponent(fileName)}/EditClauses`;
+                }, 1500);
+            }
+        });
+
+        // --- RE-BIND ORIGINAL UI EVENTS TO THE NEW POND INSTANCE ---
+
+        // --- ADD FILE ---
+        pond.on('addfile', (error, fileItem) => {
+            if (error) return;
+            const file = fileItem.file;
+
+            // 1. Update Right Panel Header
+            $('#previewFilename').text(file.name);
+            $('#previewIcon').show();
+
+            // 2. Switch Right Panel Views
+            $('#view-initial').hide();
+            //$('#preview-view').removeClass('d-none');
+            $('#leftActionBar').css('display', 'flex'); // Show action buttons
+
+            // 3. Render Preview Content based on type
+            if (file.type === 'application/pdf') {
+                renderPdfWithPdfJs(file);
+            } else if (file.type.startsWith('image/')) {
+                const url = URL.createObjectURL(file);
+                $('#imgPreview').attr('src', url).removeClass('d-none');
+                $('#pdfCanvas, #fallbackMessage').addClass('d-none');
+                $('#paginationControls').hide();
+            } else {
+                // Word documents or others without client preview
+                $('#pdfCanvas, #imgPreview').addClass('d-none');
+                $('#fallbackMessage').removeClass('d-none');
+                $('#paginationControls').hide();
+            }
+            
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const container = document.getElementById('documentViewContainer');
+
+            $('#documentViewContainer').removeClass('d-none');
+            SpinnerService.showOverlay("#documentViewContainer", "Rendering document preview...");
+
+            fetch('/Drafting/ParsePreview', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(treeData => {
+                    // 4. Invoke UI function to Render the tree
+                    renderTree(treeData, container);
+                    SpinnerService.hideOverlay();
+                })
+                .catch(err => {
+                    console.error("Parsing failed", err);
+                })
+                .finally(() => {
+                    document.getElementById('loading').style.display = 'none';
+                });
+        });
+
+        // Simple recursive function to display the tree nodes
+        function renderTree(treeData, docContainerId) {
+            console.log(treeData);
+            const docContainer = document.getElementById("documentViewContainer");
+
+            docContainer.innerHTML = ""; // Clear loader
+
+            const renderer = new DocumentRenderer(docContainer);
+            renderer.render(treeData);
+        }
+
+        // --- REMOVE FILE ---
+        pond.on('removefile', () => {
+            // Revert Right Panel
+            $('#preview-view').addClass('d-none');
+            $('#view-initial').show();
+
+            // Reset right panel header
+            $('#previewFilename').text('Document Preview');
+            $('#previewIcon').hide();
+            $('#paginationControls').hide();
+            $('#documentViewContainer').html("");
+            $('#documentViewContainer').addClass('d-none');
+
+            // Hide Actions
+            $('#leftActionBar').hide();
+
+            // Clear Canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pdfDoc = null;
+        });
+
+        // --- PROCESSING / UPLOADING ---
+        pond.on('processfilestart', () => {
+            disableFilePond();
+            $('#processingModal').removeClass('d-none'); // Shows Left-Panel Overlay
+        });
+
+        pond.on('processfileprogress', (file, progress) => {
+            const percentage = Math.round(progress * 100);
+            $('#uploadProgressBar').css('width', percentage + '%').text(percentage + '%');
+
+            if (percentage === 100) {
+                $('#processingStatus').text("Upload complete. Extracting clauses...");
+                $('#uploadProgressBar').removeClass('progress-bar-animated');
+            }
+        });
+
+        // --- ON ERROR ---
+        pond.on('processfile', (error, file) => {
+            if (error) {
+                $('#processingModal').addClass('d-none');
+                alert("Upload Failed.");
+                enableFilePond();
+            }
+        });
+
+        // Other Button Events
+        $('#cancelUploadBtn').click(function () {
+            pond.removeFiles();
+        });
+
+        // Note: The "#processBtn" manual click handler has been automatically bound internally
+        // via uploadButtonSelector in initializeSingleFilePondUploader2Storage.
+
+        function disableFilePond() {
+            $(".filepond--root").addClass("disabled");
+            $("#cancelUploadBtn, #processBtn").prop("disabled", true);
+        }
+
+        function enableFilePond() {
+            $(".filepond--root").removeClass("disabled");
+            $("#cancelUploadBtn, #processBtn").prop("disabled", false);
+        }
+    });
+
+</script>

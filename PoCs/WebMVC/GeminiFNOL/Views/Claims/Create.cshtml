@@ -1,0 +1,22 @@
+﻿@{
+    ViewData["Title"] = "New Claim";
+}
+
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 text-center">
+        <h1 class="display-6 fw-bold mb-3">Upload FNOL Document</h1>
+        <p class="text-muted mb-4">Upload an image of the accident report or repair estimate.</p>
+
+        <form asp-action="Create" enctype="multipart/form-data" class="card p-5 border-dashed shadow-sm">
+            <div class="mb-4">
+                <i class="bi bi-cloud-upload display-1 text-primary"></i>
+            </div>
+
+            <input type="file" name="document" class="form-control form-control-lg mb-3" accept="image/*" required />
+
+            <button type="submit" class="btn btn-primary w-100 py-3 fw-bold">
+                <i class="bi bi-lightning-charge-fill me-2"></i>Analyze Document
+            </button>
+        </form>
+    </div>
+</div>

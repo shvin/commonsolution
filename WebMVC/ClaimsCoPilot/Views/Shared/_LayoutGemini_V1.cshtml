@@ -1,0 +1,253 @@
+﻿@{
+    ViewData["Title"] = "Welcome";
+    var chatId = ViewData["ChatId"] ?? Guid.NewGuid().ToString();
+    var pageContext = ViewData["PageContext"] ?? "Default";
+    var claimId = ViewContext.RouteData.Values["claimPublicId"]?.ToString();
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="x-ua-compatible" content="ie=edge" />
+
+    <title>ClaimsManager | Insights Hub</title>
+
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css">
+    
+    <!-- Google Font: Source Sans Pro -->
+    <link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" integrity="sha512-..." crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/fogoogleapisnt/bootstrap-icons.min.css">
+
+    <!-- FilePond CSS -->
+    <link href="https://unpkg.com/filepond/dist/filepond.css" rel="stylesheet">
+    <link href="https://unpkg.com/filepond@4.32.7/dist/filepond.css" rel="stylesheet" />
+
+    <link href="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf_viewer.min.css" integrity="sha512-5cOE2Zw/F4SlIUHR/xLTyFLSAR0ezXsra+8azx47gJyQCilATjazEE2hLQmMY7xeAv/RxxZhs8w8zEL7dTsvnA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" integrity="sha384-xOolHFLEh07PJGoPkLv1IbcEPTNtaed2xpHsD9ESMhqIYd0nLMwNLD69Npy4HI+N" crossorigin="anonymous">
+
+    <link href="https://unpkg.com/tabulator-tables@5.4.4/dist/css/tabulator_bootstrap3.min.css" rel="stylesheet">
+    
+    <!-- Google Font: Source Sans Pro -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
+    
+    <link rel="stylesheet" href="~/css/adminlte.min.css">
+    <link rel="stylesheet" href="~/css/application.css">
+    <!-- AI Progress Agent CSS -->
+    <link rel="stylesheet" href="~/css/ai-progress-agent.css">
+    <!-- Google Font: Source Sans Pro -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <!-- AdminLTE Theme style -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* --- CSS OVERRIDES (Pasted from original file) --- */
+        :root { --primary-color: #1967d2; }
+        body { background-color: #fff; font-family: 'Roboto', 'Source Sans Pro', sans-serif; overflow: hidden; }
+
+        /* 1. LAYOUT & ALIGNMENT */
+        .layout-header-height { height: 60px; display: flex; align-items: center; border-bottom: 1px solid #dadce0; box-sizing: border-box; background-color: #fff; width: 100%; flex-shrink: 0; }
+
+        /* 2. SIDEBAR STRUCTURE */
+        .main-sidebar { background-color: #fff !important; border-right: 1px solid #dadce0; box-shadow: none !important; padding: 0 !important; height: 100vh; display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; left: 0; z-index: 1038; }
+
+        .navbar-brand { font-weight: 700; color: var(--primary-color) !important; font-size: 1.5rem; display: flex; align-items: center; gap: 10px; height: 60px; width: 100%; padding: 0 1.5rem; border-bottom: 1px solid #dadce0; text-decoration: none; box-sizing: border-box; flex-shrink: 0; }
+        .navbar-brand:hover { color: var(--primary-color) !important; }
+
+        .sidebar-flex-container { display: flex; flex-direction: column; height: calc(100vh - 60px); overflow: hidden; }
+        .sidebar-menu-scroll { flex-grow: 1; overflow-y: auto; overflow-x: hidden; padding-top: 1rem; }
+        .sidebar-footer-static { flex-shrink: 0; background-color: #fff; padding: 10px 0; border-top: 1px solid transparent; }
+
+        /* Nav Item Styling */
+        .nav-sidebar .nav-link { border-radius: 0 24px 24px 0; padding-left: 1.5rem; color: #3c4043; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; height: 40px; }
+        .nav-sidebar .nav-link.active { background-color: #f1f3f4; color: #000; font-weight: 600; }
+        .nav-header { color: #5f6368; font-size: 0.75rem; font-weight: bold; padding-left: 1.5rem; margin-top: 15px; margin-bottom: 5px; text-transform: uppercase; }
+
+        .user-avatar-circle { width: 32px; height: 32px; background-color: #0288d1; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 14px; margin-right: 10px; }
+
+        /* 3. SPLIT COLUMN LAYOUT */
+        .content-wrapper { background-color: #fff; display: flex; flex-direction: row; height: 100vh; margin-left: 250px; transition: margin-left .3s ease-in-out; }
+        
+        /* CHAT COLUMN (Left Side) */
+        .chat-column { flex: 1; display: flex; flex-direction: column; height: 100%; min-width: 0; position: relative; }
+
+        /* SETTINGS COLUMN (Right Side) */
+        .settings-column { width: 30%; min-width: 300px; height: 100%; border-left: 1px solid #dadce0; background-color: #fff; display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; }
+        .settings-tab-content { flex: 1; overflow-y: auto; padding: 1rem; }
+
+        .settings-column .nav-tabs .nav-link { border: none; border-bottom: 2px solid transparent; color: #5f6368; font-size: 0.9rem; font-weight: 500; }
+        .settings-column .nav-tabs .nav-link.active { border-color: #1967d2; color: #1967d2; background: transparent; }
+
+        /* Code & Chat Area */
+        .code-area-wrapper { flex: 1; overflow-y: auto; padding: 0; display: flex; flex-direction: column; scroll-behavior: smooth; }
+        .chat-container { padding: 20px; flex: 1; }
+        
+        .msg-row { display: flex; margin-bottom: 20px; animation: fadeIn 0.3s ease; }
+        .msg-avatar { width: 30px; height: 30px; border-radius: 50%; margin-right: 15px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+        .msg-user .msg-avatar { background-color: #e8f0fe; color: #1967d2; }
+        .msg-ai .msg-avatar { background: linear-gradient(135deg, #4285f4, #9b72cb); color: #fff; }
+        .msg-content { flex: 1; font-size: 15px; line-height: 1.6; color: #3c4043; padding-top: 3px; }
+
+        /* Prompt Footer */
+        .prompt-footer { padding: 20px; background: #fff; width: 100%; box-sizing: border-box; border-top: 1px solid transparent; }
+        .prompt-input-wrapper { background-color: #f1f3f4; border-radius: 24px; padding: 12px 20px; display: flex; align-items: center; transition: background 0.2s; width: 100%; }
+        .prompt-input-wrapper:focus-within { background-color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+        .prompt-input { border: none; background: transparent; width: 100%; outline: none; font-size: 1rem; }
+        .send-btn { cursor: pointer; color: #dadce0; transition: color 0.2s; }
+        .send-btn.active { color: #1967d2; }
+
+        @@keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .sidebar-menu-scroll::-webkit-scrollbar { width: 6px; }
+        .sidebar-menu-scroll::-webkit-scrollbar-thumb { background-color: #dadce0; border-radius: 3px; }
+        .sidebar-menu-scroll::-webkit-scrollbar-track { background: transparent; }
+
+        /* Responsive Fixes */
+        @@media (max-width: 991px) {
+            .content-wrapper, body.sidebar-collapse .content-wrapper, body.sidebar-open .content-wrapper { margin-left: 0 !important; flex-direction: column; overflow-y: auto; }
+            .chat-column { height: 70vh; flex: none; border-bottom: 1px solid #dadce0; }
+            .settings-column { width: 100%; height: auto; border-left: none; flex: none; }
+        }
+        @@media (min-width: 992px) {
+            body.sidebar-collapse .content-wrapper { margin-left: 4.6rem !important; }
+            body.sidebar-collapse .main-sidebar:not(:hover) .nav-link p,
+            body.sidebar-collapse .main-sidebar:not(:hover) .nav-header,
+            body.sidebar-collapse .main-sidebar:not(:hover) .brand-text,
+            body.sidebar-collapse .main-sidebar:not(:hover) .user-avatar-circle + p { display: none !important; }
+            body.sidebar-collapse .main-sidebar:not(:hover) .nav-link { padding-left: 0 !important; padding-right: 0 !important; justify-content: center !important; width: 4.6rem; }
+            body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand { padding-left: 0 !important; padding-right: 0 !important; justify-content: center !important; font-size: 0; }
+            body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand i,
+            body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand svg { font-size: 1.5rem; margin-right: 0; }
+            body.sidebar-collapse .main-sidebar:not(:hover) .nav-link i.nav-icon { margin-right: 0 !important; }
+        }
+    </style>
+    @* <link rel="stylesheet" href="~/css/tabulator.css"> *@
+</head>
+<body   data-chatid="@chatId" data-pagecontext="@pageContext" data-caseid="@claimId" 
+        class="hold-transition sidebar-mini layout-fixed">
+    
+    <div class="wrapper">
+        
+        <!-- 1. LEFT SIDEBAR -->
+        <aside class="main-sidebar">
+            <a href="#" class="brand-link layout-header-height">
+                <span class="fa-stack fa-1x" style="font-size: 0.8rem; margin-right: 5px;">
+                    <i class="fas fa-circle fa-stack-2x" style="color: #4285f4;"></i>
+                    <i class="fas fa-sparkles fa-stack-1x fa-inverse" style="color: white;"></i>
+                </span>
+                <span class="brand-text font-weight-bold" style="color: #444; font-size: 1.1rem;">Google AI Studio</span>
+            </a>
+
+            <div class="sidebar-flex-container">
+                <nav class="sidebar-menu-scroll">
+                    <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-home text-muted"></i><p>Home</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link active"><i class="nav-icon fas fa-layer-group"></i><p>Playground</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-folder text-muted"></i><p>My Library</p></a></li>
+                        <li class="nav-header">ASSETS</li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-terminal text-muted"></i><p>Prompts</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-sliders-h text-muted"></i><p>Tuned Models</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-chart-line text-muted"></i><p>Evaluations</p></a></li>
+                        <li class="nav-header">PLATFORM</li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-plug text-muted"></i><p>Integrations</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-file-invoice-dollar text-muted"></i><p>Billing</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-book text-muted"></i><p>Documentation</p></a></li>
+                    </ul>
+                </nav>
+
+                <div class="sidebar-footer-static">
+                    <ul class="nav nav-pills nav-sidebar flex-column">
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-key text-muted"></i><p>Get API key</p></a></li>
+                        <li class="nav-item"><a href="#" class="nav-link"><i class="nav-icon fas fa-cog text-muted"></i><p>Settings</p></a></li>
+                        <li class="nav-item mt-1"><a href="#" class="nav-link" style="padding-left: 1.2rem;"><div class="user-avatar-circle">s</div><p style="font-size: 14px; overflow: hidden; text-overflow: ellipsis;">srinivas.ponnada@g...</p></a></li>
+                    </ul>
+                </div>
+            </div>
+        </aside>
+
+        <div class="content-wrapper">
+            <!-- LEFT SPLIT: Chat Column (Always present) -->
+            <div class="chat-column">
+
+                <!-- *** GLOBAL HEADER (Common across pages) *** -->
+                <div class="layout-header-height px-3 justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <a class="nav-link p-0 mr-3 text-muted" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+                        <i class="fas fa-cube mr-2 text-muted"></i> <span class="mr-2 font-weight-bold">Temporary chat</span>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <span class="text-muted small mr-3 d-none d-sm-inline">18k tokens</span>
+                        <button class="btn btn-primary btn-sm rounded px-3 font-weight-bold">Run</button>
+                    </div>
+                </div>
+
+                <!-- DYNAMIC BODY CONTENT -->
+                @RenderBody()
+
+            </div>
+
+            <!-- RIGHT SPLIT: Settings Column (Injected by specific pages) -->
+            @RenderSection("SettingsColumn", required: false)
+
+        </div>
+        </div>
+
+    </div>
+    <!-- REQUIRED SCRIPTS -->
+    <!-- jQuery (make sure only one copy is loaded in the app) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- AdminLTE App -->
+    <script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+
+    <!-- Popper.js (used by Bootstrap 4) -->
+    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+
+    <!-- Bootstrap 4 bundle (includes Popper if you prefer) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+
+    <!-- FilePond and plugins -->
+    <script src="https://unpkg.com/filepond@4.32.7/dist/filepond.js"></script>
+    <script src="https://unpkg.com/filepond-plugin-file-validate-type/dist/filepond-plugin-file-validate-type.js"></script>
+    <script src="https://unpkg.com/filepond-plugin-file-validate-size/dist/filepond-plugin-file-validate-size.js"></script>
+
+    <!-- SignalR (you had it previously) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+    <!-- Plug in reusable uploader -->
+    <script src="~/js/filepond-uploader.js"></script>
+
+    <!-- Tabulator (table library) -->
+    <script type="text/javascript" src="https://unpkg.com/tabulator-tables@5.4.4/dist/js/tabulator.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/gh/JDMcKinstry/JavaScriptDateFormat@master/dateFormat.min.js"></script>
+
+    <!-- Your AI chat & other app scripts -->
+    <script src="~/js/aiChat.js"></script>
+    <script>
+        $(document).ready(function () {
+            aiChat.init();
+        });
+    </script>
+
+    <!-- Pdf.js viewer setup -->
+
+    <script type="module" src="~/js/pdf-bootstrap.js"></script>
+    <script src="~/js/ai-progress-agent.js"></script>
+
+    <!-- Allow pages/partials to inject page-specific scripts (e.g. the Pdf partial's init) -->
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

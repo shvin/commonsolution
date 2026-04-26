@@ -1,0 +1,164 @@
+﻿@model List<CS.Base.Domain.Case.AttachmentDto>
+
+@if (Model != null && Model.Any())
+{
+    <ul class="list-group file-list">
+        @foreach (var attachment in Model)
+        {
+            @* <li class="list-group-item d-flex justify-content-between align-items-center">
+                <a href="@attachment.Url" target="_blank">
+                    <i class="fas fa-file me-1"></i> @attachment.FileName
+                </a>
+                <span class="text-muted small">
+                    Uploaded on @attachment.UploadedOn.ToShortDateString()
+                </span>
+            </li> *@
+            <li class="list-group-item file-item d-flex justify-content-between align-items-start gap-3 p-3">
+                <!-- left: icon / badge -->
+                <div class="file-left d-flex align-items-center flex-shrink-0 pr-1">
+                    <span class="file-badge rounded me-2" title="PDF file" aria-hidden="true">
+                        <i class="fas fa-file-pdf"></i>
+                    </span>
+                </div>
+
+                <!-- middle: filename + meta (allows truncation) -->
+                <div class="file-main flex-grow-1 min-w-0">
+                    <a href="@attachment.Url" target="_blank" rel="noopener noreferrer"
+                       class="d-inline-block file-link text-decoration-none text-dark w-100" aria-label="Open @attachment.FileName">
+                        <div class="d-flex align-items-center w-100">
+                            <div class="file-title text-truncate fw-semibold pe-2">
+                                @attachment.FileName
+                            </div>
+                            <!-- optional small badge for size / type -->
+                            @* <small class="badge bg-secondary ms-1">PDF</small> *@
+                        </div>
+                    </a>
+                    <div class="file-sub text-muted small mt-1">
+                        Uploaded on <span class="fw-medium text-body">@* @attachment.UploadedOn.ToShortDateString() *@</span>
+                        @* &middot; *@
+                        <time datetime="@attachment.UploadedOn.ToString("yyyy-MM-dd")">
+                            @attachment.UploadedOn.ToShortDateString()
+                        </time>
+                        @* <span class="ms-2 text-muted">• 72 KB</span> *@
+                    </div>
+                </div>
+
+                <!-- right: actions -->
+                <div class="file-actions d-flex align-items-center gap-2 flex-shrink-0 ms-3">
+                    <button type="button" class="btn-icon btn-preview" aria-label="Preview @attachment.FileName"
+                            data-file="@attachment.FileName" data-page="1" title="Preview">
+                            <i class="fas fa-eye"></i>
+                    </button>
+
+                    <button type="button" class="btn-icon btn-download" aria-label="Download @attachment.FileName"
+                            data-file="@attachment.FileName" title="Download">
+                            <i class="fas fa-download"></i>
+                    </button>
+                </div>
+            </li>
+        }
+    </ul>
+}
+else
+{
+    <p class="text-muted">No attachments available.</p>
+}
+
+<style>
+    /* Visual polish — add to your stylesheet */
+    .file-list .file-item {
+      border: 1px solid #eef2f6;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      transition: transform .06s ease, box-shadow .12s ease, background .12s;
+      background: #fff;
+    }
+
+    .file-list .file-item:hover,
+    .file-list .file-item:focus-within {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(11, 45, 78, 0.06);
+      background: #fbfdff;
+    }
+
+    
+    /* make the smaller badge 24x24 and align it to the start of the flex line */
+    .file-badge {
+        width: 20px;
+        height: 20px;
+        font-size: 14px; /* smaller icon */
+        display: grid;
+        place-items: center;
+        align-self: flex-start; /* push to top */
+        margin-top: 4px; /* tweak as needed */
+        color: #fff;
+        background: linear-gradient(180deg,#ef4444,#dc2626); /* PDF red */
+        border-radius: 4px;
+    }
+
+        /* ensure svg icons render crisply and don't add inline whitespace */
+        .file-badge svg {
+            display: block;
+            width: 16px;
+            height: 16px;
+        }
+
+    /* allow filename truncation */
+    .file-title { 
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* small responsive tweak: actions wrap below on very small screens */
+    @@media (max-width: 520px) {
+      .file-item { flex-direction: column; align-items: stretch; gap: .5rem; }
+      .file-actions { justify-content: space-between; width: 100%; }
+    }
+</style>
+
+<style>
+    /* Icon-style buttons: no ugly border, subtle hover, accessible focus */
+    .btn-icon {
+        border: 0 !important; /* remove bootstrap border */
+        background: transparent; /* no filled background */
+        padding: 6px; /* comfortable hit area */
+        width: auto;
+        display: inline-grid;
+        place-items: center;
+        box-shadow: none !important;
+        line-height: 0; /* keep icon vertically tight */
+        border-radius: 6px;
+        color: #374151; /* icon color */
+        transition: background .12s, transform .06s;
+        cursor: pointer;
+    }
+
+    .btn-icon svg,
+    .btn-icon i {
+        display: block;
+    }
+    /* avoid inline whitespace with icons */
+
+    .btn-icon:hover {
+        background: rgba(15,23,42,0.04); /* light hover */
+    }
+
+    .btn-icon:active {
+        transform: translateY(1px);
+    }
+
+    /* Accessible focus — keep visible but subtle */
+    .btn-icon:focus,
+    .btn-icon:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 4px rgba(15,118,110,0.12); /* visible ring */
+    }
+
+    /* Disabled look */
+    .btn-icon:disabled {
+        opacity: 0.45;
+        pointer-events: none;
+    }
+
+</style>

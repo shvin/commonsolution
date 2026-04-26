@@ -1,0 +1,54 @@
+﻿<Project Sdk="Microsoft.NET.Sdk;Microsoft.NET.Sdk.Publish">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>CS.Worker.WorkflowQProcessor</AssemblyName>
+    <RootNamespace>CS.Worker.WorkflowQProcessor</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="appsettings.Development.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="WorkflowPolicies\workflow-outcome-policies.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Azure.WebJobs" Version="3.0.41" />
+    <PackageReference Include="Microsoft.Azure.WebJobs.Extensions.ServiceBus" Version="5.16.6" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\Common\CS.Infrastructure.Common.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\Pdf\Pdf.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\TXT\TXT.csproj" />
+    <ProjectReference Include="..\..\Services\AzureTableStorage\AzureTableStorage.csproj" />
+    <ProjectReference Include="..\..\Services\Billing\CS.Billing.csproj" />
+    <ProjectReference Include="..\..\Services\Logging\Logging.csproj" />
+    <ProjectReference Include="..\..\Services\Workflow\Workflow.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\AzureDocIntel\AzureDocIntel.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\OpenAI\CS.Infra.OpenAI.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\Pinecone\CS.Infra.Pinecone.csproj" />
+    <ProjectReference Include="..\..\Services\ClassificationAI\ClassificationAI.csproj" />
+    <ProjectReference Include="..\..\Services\DocumentAI\CS.Services.DocumentAI.csproj" />
+    <ProjectReference Include="..\..\Services\DocumentAnalysis\DocumentAnalysis.csproj" />
+    <ProjectReference Include="..\..\Services\DocumentExtraction\DocumentExtraction.csproj" />
+    <ProjectReference Include="..\..\Services\DocumentIndexing\DocumentIndexing.csproj" />
+    <ProjectReference Include="..\..\Services\DocumentPreProcessing\DocumentPreProcessing.csproj" />
+    <ProjectReference Include="..\..\Services\LegalGenie\CS.Services.LegalGenie.csproj" />
+    <ProjectReference Include="..\..\Services\Pinecone\CS.Services.Pinecone.csproj" />
+    <ProjectReference Include="..\..\Services\SaaS\CS.Services.SaaS.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Properties\launchSettings.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Settings.job">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>

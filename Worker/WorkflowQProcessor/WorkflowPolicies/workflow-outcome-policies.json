@@ -1,0 +1,70 @@
+{
+  "policies": [
+    {
+      "workflowType": "CreateCaseFromDocument",
+      "rules": [
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "NeedsReview",
+            "failedStep": "DocumentExtractionCommand"
+          },
+          "nextSteps": [
+            {
+              "code": "REVIEW_EXTRACTED_FIELDS",
+              "title": "Review extracted case data",
+              "description": "Some case fields could not be confidently extracted.",
+              "severity": "Warning",
+              "action": "ManualReview"
+            },
+            {
+              "code": "UPLOAD_CLEARER_DOC",
+              "title": "Upload clearer document",
+              "description": "Upload a better-quality or additional document.",
+              "severity": "Info",
+              "action": "UploadAdditionalDocument"
+            }
+          ]
+        },
+
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "Failed",
+            "failedStep": "IndexDocumentCommand"
+          },
+          "nextSteps": [
+            {
+              "code": "RETRY_INDEXING",
+              "title": "Retry indexing",
+              "description": "Document analysis succeeded but indexing failed.",
+              "severity": "Blocking",
+              "action": "RetryWorkflow"
+            }
+          ]
+        },
+
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "Failed",
+            "failedStep": "DocumentAnalysisCommand"
+          },
+          "nextSteps": [
+            {
+              "code": "UPLOAD_NEW_DOC",
+              "title": "Upload a new document",
+              "description": "The uploaded document could not be processed.",
+              "severity": "Blocking",
+              "action": "UploadAdditionalDocument"
+            },
+            {
+              "code": "CREATE_MANUALLY",
+              "title": "Create case manually",
+              "description": "Skip automated setup and enter details manually.",
+              "severity": "Warning",
+              "action": "EditCaseManually"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

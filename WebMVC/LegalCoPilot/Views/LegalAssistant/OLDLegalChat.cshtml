@@ -1,0 +1,303 @@
+﻿@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Legal Assistant";
+    Layout = "~/Views/Shared/_LayoutApplication.cshtml";
+    var casePublicId = ViewBag.CasePublicId;
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Highlight.js for code styling -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<!-- Page Layout -->
+<style>
+    .chat-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .chat-area-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+    }
+
+    .settings-column {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .settings-tab-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+
+    .settings-column .nav-tabs .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: #5f6368;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+    .settings-column .nav-tabs .nav-link.active {
+        border-color: #1967d2;
+        color: #1967d2;
+        background: transparent;
+    }
+
+    .chat-container {
+        padding: 20px;
+        flex: 1;
+    }
+
+    .msg-row {
+        display: flex;
+        margin-bottom: 20px;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .msg-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        margin-right: 15px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    .msg-user .msg-avatar {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+
+    .msg-ai .msg-avatar {
+        background: linear-gradient(135deg, #4285f4, #9b72cb);
+        color: #fff;
+    }
+
+    .msg-content {
+        flex: 1;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #3c4043;
+        padding-top: 3px;
+    }
+
+    .prompt-footer {
+        padding: 18px;
+        background: #fff;
+        width: 100%;
+        box-sizing: border-box;
+        border-top: 1px solid transparent;
+    }
+
+    .prompt-input-wrapper {
+        background-color: #f1f3f4;
+        border-radius: 24px;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        transition: background 0.2s;
+        width: 100%;
+    }
+
+    .prompt-input-wrapper:focus-within {
+        background-color: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+
+    .prompt-input {
+        border: none;
+        background: transparent;
+        width: 100%;
+        outline: none;
+        font-size: 1rem;
+    }
+
+    .send-btn {
+        cursor: pointer;
+        color: #dadce0;
+        transition: color 0.2s;
+    }
+
+        .send-btn.active {
+            color: #1967d2;
+        }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: Chat Column takes available space (approx 60%) */
+        .chat-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* FIX: Settings Column gets fixed height (approx 40%) */
+        .settings-column {
+            width: 100%;
+            height: 40vh; /* FIXED HEIGHT prevents expansion */
+            flex: none; /* Don't grow/shrink */
+            border-left: none;
+            border-top: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Ensure inner content scrolls within the 40vh */
+        .settings-tab-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+    }
+</style>
+
+<div class="chat-column">
+    <!-- Header -->
+    <div class="layout-header-height px-3 justify-content-between">
+        <div class="d-flex align-items-center">
+            <a class="nav-link p-0 mr-3 text-muted" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+            <span class="mr-2 font-weight-bold">🧠 Legal Assistant</span>
+        </div>
+    </div>
+
+    <!-- Scrollable Chat -->
+    <div class="chat-area-wrapper" id="chatMessages">
+        <!-- Welcome -->
+        <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+            <div id="welcomeMessage" class="welcome-message text-center mb-4">
+                <h6 class="mb-3">👋 Welcome to your Legal Assistant</h6>
+                <p class="text-muted mb-0">
+                    Type your any legal related query below.</span>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer Input -->
+    <div class="prompt-footer">
+        <div class="prompt-input-wrapper">
+            <input type="text" class="prompt-input" id="userQuestion" placeholder="Type your query here...">
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2" type="button" id="sendButton" style="height: 38px;border: none"> <i class="fas fa-paper-plane"></i> </button>
+        </div>
+    </div>
+
+</div>
+
+<!-- Hidden CaseId -->
+<input type="hidden" id="casePublicId" value="@casePublicId" />
+
+<!-- Canned questions functions -->
+<script>
+    // Source array
+    const tLegalQuestionsWithTitles = [
+        { emoji: "💰", title: "Court Fee Payment", question: "Has the court fee been correctly paid based on the suit valuation?" },
+        { emoji: "⚖️", title: "Relief Undervaluation", question: "Have the reliefs prayed been undervalued to avoid court fees?" },
+        { emoji: "⏳", title: "Limitation Period", question: "Is the case filed within the prescribed limitation period?" },
+        { emoji: "📜", title: "Cause of Action", question: "When and how did the cause of action arise?" },
+        { emoji: "👥", title: "Party Joinder Issues", question: "Is there a non-joinder or misjoinder of parties?" },
+        { emoji: "📝", title: "Plaintiff Authorization", question: "Is the plaintiff authorized to file this suit (e.g., board resolution)?" },
+        { emoji: "📢", title: "Ex Parte/Interim Order", question: "Is an ex parte or interim order relevant here?" },
+        { emoji: "📂", title: "Supporting Documents", question: "Has the plaintiff filed all supporting documents?" },
+        { emoji: "⚖️", title: "Onus of Proof", question: "Has the plaintiff discharged the onus of proof?" },
+        { emoji: "🙅‍♂️", title: "Denial of Allegations", question: "Has the defendant categorically denied the allegations?" },
+        { emoji: "✅", title: "Admissions", question: "Has the defendant made any admissions?" },
+        { emoji: "💵", title: "Pre-Suit Interest", question: "Has the plaintiff sought pre-suit interest and paid court fees on it?" }
+        /*{ emoji: "📄", title: "Agreed Interest", question: "Has interest been sought, and where is it agreed between the parties?" }*/
+    ];
+
+    const grid = document.getElementById('legalQuestionsGrid');
+
+    // 1) Hide-once helper
+    function hideWelcome() {
+        const el = document.getElementById('welcomeMessage');
+        if (!el) return;                 // already gone
+        el.classList.add('fade-out');
+        el.addEventListener('transitionend', () => el.remove(), { once: true });
+    }
+
+    function getBadgeColor(title) {
+        const lower = title.toLowerCase();
+        if (lower.includes("fee") || lower.includes("interest")) return "#D1FADF"; // green tint
+        if (lower.includes("limitation") || lower.includes("time")) return "#FDE68A"; // yellow tint
+        if (lower.includes("cause")) return "#FBCFE8"; // pink tint
+        if (lower.includes("party") || lower.includes("joinder")) return "#BFDBFE"; // blue tint
+        if (lower.includes("authorization")) return "#E9D5FF"; // purple tint
+        if (lower.includes("order")) return "#FCA5A5"; // red tint
+        if (lower.includes("document") || lower.includes("proof")) return "#FDE2E4"; // peach tint
+        if (lower.includes("denial") || lower.includes("admission")) return "#FFE4E6"; // light rose
+        if (lower.includes("agreement") || lower.includes("agreed")) return "#E0F2FE"; // sky tint
+        return "#E5E7EB"; // default gray
+    }
+
+    tLegalQuestionsWithTitles.forEach(item => {
+        const chip = document.createElement('span');
+        chip.className = 'example-chip';
+        chip.dataset.example = item.title; // optional data attribute
+        chip.title = item.question; // tooltip with full question
+        //chip.innerHTML = `<span style="margin-right:4px;">${item.emoji}</span>${item.title}`;
+        //chip.innerHTML = `<span class="emoji-badge">${item.emoji}</span>${item.title}`;
+        chip.innerHTML = `<span class="emoji-badge"
+                            style="background-color:${getBadgeColor(item.title)}">${item.emoji}</span>${item.title}`;
+
+
+        chip.addEventListener('click', () => {
+            document.getElementById('userQuestion').value = item.question;
+            document.getElementById('sendButton').click();
+        });
+
+        grid.appendChild(chip);
+    });
+</script>
+
+<!-- Helper functions -->
+<script>
+    // helper: timestamp
+    function getFormattedTimestamp() {
+        const now = new Date();
+        return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // helper: text formatter
+    function formatText(text) {
+        text = escapeHtml(text);
+        text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+        text = text.replace(/\n/g, "<br>");
+        text = text.replace(/- (.*?)(?=<br>|$)/g, "<ul><li>$1</li></ul>");
+        text = text.replace(/<\/ul><ul>/g, "");
+        text = text.replace(/\[(\d+)\]/g, (_, index) =>
+            `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+        );
+        return text;
+    }
+
+    // helper: escape HTML
+    function escapeHtml(text) {
+        return $('<div/>').text(text).html();
+    }
+</script>
+

@@ -1,0 +1,711 @@
+﻿@using Newtonsoft.Json;
+@using ClaimsCoPilot.Models
+
+@model ClaimViewModel
+
+
+@{
+    ViewData["Title"] = "Home Page";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@{
+    var tenantId = (ViewContext.RouteData.Values["tenantId"] ?? "").ToString();
+}
+
+<script type="text/javascript" src="https://unpkg.com/tabulator-tables@5.4.4/dist/js/tabulator.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/JDMcKinstry/JavaScriptDateFormat@master/dateFormat.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<link rel="stylesheet" href="~/css/index.css">
+
+<!-- Main row -->
+<div class="row equal-height">
+    <!-- Left col -->
+    <section id="sec-left" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 60%;">        
+        @await Html.PartialAsync("_ClaimsList", Model)
+    </section>
+    <!-- /.Left col -->
+    <!-- right col (We are only adding the ID to make the widgets sortable)-->
+    <section id="sec-right-tabs" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 40%;">
+        @await Html.PartialAsync("_ChatAssistant", Model)
+    </section>
+    <!-- right col -->
+</div>
+<!-- /.row (main row) -->
+
+<script>
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+</script>
+
+<script>
+    function getQueryParam(param) {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get(param);
+    }
+</script>
+
+<script>
+    function renderClaimDetails(claim) {
+        const safe = (val, fallback = "—") =>
+            val !== null && val !== undefined && val !== "" ? val : fallback;
+
+        const formatDate = (dateStr) => {
+            if (!dateStr) return "—";
+            const d = new Date(dateStr);
+            return isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
+        };
+
+        const boolIcon = (val) =>
+            val ? `<i class="fas fa-check-circle text-success"></i>` :
+                `<i class="fas fa-times-circle text-danger"></i>`;
+
+        const html = `
+    <div class="row">
+        <!-- Left Column -->
+        <div class="col-md-6">
+            <div class="info-group">
+                <div class="info-label"><i class="fas fa-hashtag"></i> Claim Number</div>
+                <div class="readonly-input">${safe(claim.claimNumber)}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label"><i class="fas fa-user"></i> Insured Name</div>
+                <div class="readonly-input">${safe(claim.insuredName)}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label"><i class="fas fa-building"></i> Company</div>
+                <div class="readonly-input">${safe(claim.company)}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label"><i class="fas fa-home"></i> Loss Address</div>
+                <div class="readonly-input">${safe(claim.lossAddress)}</div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-md-6">
+            <div class="info-group">
+                <div class="info-label"><i class="fas fa-phone"></i> Phone</div>
+                <div class="readonly-input">${safe(claim.phoneNumber)}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label"><i class="fas fa-envelope"></i> Email</div>
+                <div class="readonly-input">${safe(claim.emailAddress)}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label"><i class="fas fa-file-contract"></i> Policy Number</div>
+                <div class="readonly-input">${safe(claim.policyNumber)}</div>
+            </div>
+            <div class="info-group">
+                <div class="info-label"><i class="fas fa-calendar-day"></i> Loss Date</div>
+                <div class="readonly-input">${formatDate(claim.lossDate)}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Claim Info -->
+    <div class="row">
+        <div class="col-md-6">
+            <div class="info-group">
+                        <div class="info-group"><i class="fas fa-exclamation-triangle"></i> Claim Type</div>
+                        <div class="readonly-input">${safe(claim.claimType)}</div>
+            </div>
+           <div class="info-group">
+                        <div class="info-group"><i class="fas fa-layer-group"></i> Coverage Category</div>
+                        <div class="readonly-input">${safe(claim.coverageCategory)}</div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="info-group">
+                        <div class="info-group"><i class="fas fa-signature"></i> Signature</div>
+                        <div class="readonly-input">${safe(claim.declarationSignature)}</div>
+            </div>
+           <div class="info-group">
+                         <div class="info-group"><i class="fas fa-calendar-alt"></i> Declaration Date</div>
+                        <div class="readonly-input">${formatDate(claim.declarationDate)}</div>
+            </div>
+        </div>
+    </div>
+    `;
+
+        const container = document.getElementById("claimDetails");
+        if (container) container.innerHTML = html;
+    }
+
+    function renderAttachments(attachments) {
+        const list = attachments.map(a => `<li>${a.fileName}</li>`).join("");
+        document.getElementById("claimAttachments").innerHTML = `<ul>${list}</ul>`;
+    }
+
+</script>
+
+<!-- Document upload functions -->
+<script>
+    
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const claimType = getQueryParam("type"); // "fnol", "estimate", etc.
+        const tenantId = "@tenantId";            // injected from route
+
+        if (!tenantId || !claimType) {
+            console.error("Missing tenantId or claim type");
+            return;
+        }
+
+        const postUrl = `/${tenantId}/claims?type=${claimType}`;
+
+
+        new_initializeSingleFilePondUploader({
+            inputSelector: "#attachmentUpload",
+            statusAreaSelector: "#uploadStatus",
+            postUrl: postUrl,
+            //acceptedFileTypes: ["application/pdf"],
+            onUploadComplete: async function (response) {
+                try {
+                    // Show spinner
+                    showAttachmentSpinner();
+
+                    const claimsResponse = await fetch(`/${tenantId}/Claims/All?type=${claimType}`, {
+                        method: "GET",
+                        headers: {
+                            "Accept": "application/json"
+                        }
+                    });
+
+                    if (!claimsResponse.ok) {
+                        throw new Error(`HTTP error! Status: ${claimsResponse.status}`);
+                    }
+
+                    const claims  = await claimsResponse.json();
+                    console.log(claims);
+                    //renderCards(claims);
+
+                    hideAttachmentSpinner();
+
+                    console.log("🌐 Workflow API Response: OK");
+
+                } catch (err) {
+                    console.error("❌ Failed to handle workflow response", err, "raw:", response);
+                }
+            }
+        });
+    });
+
+
+</script>
+
+<script>
+    /** ---- Drop-in renderer ---- */
+    function renderClaimMetrics(raw, mount) {
+        const el = typeof mount === "string" ? document.querySelector(mount) : mount;
+        if (!el) return;
+
+        // Normalize a bit
+        const d = raw;
+
+        // Helpers
+        const get = (key) => d[key] ?? null;
+        const val = (key) => get(key)?.Value;
+        const note = (key) => get(key)?.Notes;
+
+        const boolPill = (b) => b === true
+            ? `<span class="cg-pill ok">Yes</span>`
+            : b === false
+                ? `<span class="cg-pill err">No</span>`
+                : `<span class="cg-pill">Pending</span>`;
+
+        const valuePill = (v, map) => {
+            if (v == null) return `<span class="cg-pill">Pending</span>`;
+            const lower = String(v).toLowerCase();
+            const cls = map?.[lower] ?? "info";
+            return `<span class="cg-pill ${cls}">${v}</span>`;
+        };
+
+        const icon = (name) => {
+            const map = {
+                AtFault: "⚖️",
+                NextSteps: "🧭",
+                SeverityOfLoss: "📉",
+                LikelySettlementCost: "💵",
+                LitigationPropensity: "📑",
+                FraudIndication: "🔒",
+                ClaimComplexity: "🧩",
+                PolicyCoverageSummary: "📜",
+                PolicyPeriodCheck: "🗓️",
+                InsuredNameMatch: "🏢",
+                PolicyPremiumPaid: "✅",
+                WitnessStatementSummary: "👀",
+                AttorneyDemandSummary: "📨",
+                ClaimedExpensesSummary: "🧾",
+                UncoveredExpenses: "🚫",
+                UnrelatedExpenses: "❓",
+                ExpenseDiscrepancies: "⚠️",
+            };
+            return map[name] || "📌";
+        };
+
+        // Decide step completion from available fields
+        const steps = [
+            { key: "intake", label: "Intake", done: !!val("AtFault") || !!val("SeverityOfLoss") },
+            { key: "validation", label: "Validation", done: ["PolicyPeriodCheck", "InsuredNameMatch", "PolicyPremiumPaid"].some(k => get(k) != null) },
+            { key: "coverage", label: "Coverage", done: !!val("PolicyCoverageSummary") },
+            { key: "liability", label: "Liability", done: !!val("AtFault") },
+            { key: "damages", label: "Damages", done: !!val("LikelySettlementCost") || !!val("SeverityOfLoss") },
+            { key: "settlement", label: "Settlement", done: !!val("NextSteps") }
+        ];
+        const completed = steps.filter(s => s.done).length;
+        const pct = Math.round((completed / steps.length) * 100);
+
+        // Metric groups
+        const topLeft = [
+            ["AtFault", valuePill(val("AtFault"))],
+            ["SeverityOfLoss", valuePill(val("SeverityOfLoss"), { low: "ok", medium: "warn", high: "err" })],
+            ["LikelySettlementCost", valuePill(val("LikelySettlementCost"))],
+            ["LitigationPropensity", valuePill(val("LitigationPropensity"), { low: "ok", medium: "warn", high: "err" })],
+            ["FraudIndication", boolPill(val("FraudIndication"))],
+            ["ClaimComplexity", valuePill(val("ClaimComplexity"), { simple: "ok", moderate: "warn", complex: "err" })],
+        ];
+
+        const topRight = [
+            ["PolicyCoverageSummary", valuePill(val("PolicyCoverageSummary"), { covered: "ok", partial: "warn", denied: "err" })],
+            ["PolicyPeriodCheck", boolPill(val("PolicyPeriodCheck"))],
+            ["InsuredNameMatch", boolPill(val("InsuredNameMatch"))],
+            ["PolicyPremiumPaid", boolPill(val("PolicyPremiumPaid"))],
+        ];
+
+        const maybeLine = (k) => {
+            const v = val(k), n = note(k);
+            if (v == null && n == null) return "";
+            const display = (typeof v === "boolean") ? (v ? "Yes" : "No") : (v ?? "—");
+            return `
+          <div class="cg-metric">
+            <div class="k">
+              <div class="cg-icon" title="${k}">${icon(k)}</div>
+              <div><div><strong>${labelize(k)}</strong></div>
+              ${n ? `<div class="cg-note">${escapeHtml(n)}</div>` : ""}</div>
+            </div>
+            <div>${typeof v === "boolean" ? boolPill(v) : `<span class="cg-badge">${escapeHtml(display)}</span>`}</div>
+          </div>
+        `;
+        };
+
+        function labelize(s) {
+            return s.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()).trim();
+        }
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+        }
+
+        const metricBlock = (pairs) => pairs.map(([k, valHtml]) => `
+        <div class="cg-metric" title="${escapeHtml(note(k) || '')}">
+          <div class="k">
+            <div class="cg-icon">${icon(k)}</div>
+            <div>
+              <div><strong>${labelize(k)}</strong></div>
+              ${note(k) ? `<div class="cg-note">${escapeHtml(note(k))}</div>` : ""}
+            </div>
+          </div>
+          <div>${valHtml}</div>
+        </div>
+      `).join("");
+
+        const witnessAttorney = [
+            "WitnessStatementSummary",
+            "AttorneyDemandSummary",
+            "WitnessAttorneyConsistency",
+            "ClaimedExpensesSummary",
+            "UncoveredExpenses",
+            "UnrelatedExpenses",
+            "ExpenseDiscrepancies"
+        ].map(k => maybeLine(k)).join("");
+
+        // Next steps
+        const nextStepsHtml = val("NextSteps") || "—";
+        const nextStepsNote = note("NextSteps");
+
+        el.innerHTML += `
+        <div class="cg-wrap">
+          <!-- Header + Progress -->
+          <div class="cg-card" style="margin-bottom:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div>
+                <div class="cg-title">Claim Assessment</div>
+                <div class="cg-sub">Overall progress based on available signals</div>
+              </div>
+              <div style="min-width:220px">
+                <div class="cg-progress" aria-label="progress">
+                  <div style="width:${pct}%"></div>
+                </div>
+                <div class="cg-sub" style="text-align:right;margin-top:6px">${pct}% complete</div>
+              </div>
+            </div>
+
+            <!-- Stepper -->
+            <div class="cg-stepper" style="margin-top:12px">
+              ${steps.map((s, i) => `
+                <div class="cg-step ${s.done ? "done" : ""}" title="${s.label}">
+                  <div class="cg-dot">${i + 1}</div>
+                  <div>${s.label}</div>
+                </div>
+                ${i < steps.length - 1 ? `<div class="cg-bar"></div>` : ""}
+              `).join("")}
+            </div>
+          </div>
+
+          <!-- Metrics Grid -->
+          <div class="cg-grid" style="margin-bottom:12px">
+            <div class="cg-col-6">
+              <div class="cg-card">
+                <div class="cg-title">Key Metrics</div>
+                <div class="cg-list">
+                  ${metricBlock(topLeft)}
+                </div>
+              </div>
+            </div>
+            <div class="cg-col-6">
+              <div class="cg-card">
+                <div class="cg-title">Policy Checks</div>
+                <div class="cg-list">
+                  ${metricBlock(topRight)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Details / Evidence -->
+          <div class="cg-grid">
+            <div class="cg-col-8">
+              <div class="cg-card">
+                <div class="cg-title">Next Steps</div>
+                <div class="cg-metric" style="border:none;padding:0">
+                  <div class="k">
+                    <div class="cg-icon">🧭</div>
+                    <div>
+                      <div><strong>Action</strong></div>
+                      ${nextStepsNote ? `<div class="cg-note">${escapeHtml(nextStepsNote)}</div>` : ""}
+                    </div>
+                  </div>
+                  <div><span class="cg-badge">${escapeHtml(nextStepsHtml)}</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="cg-col-4">
+              <div class="cg-card">
+                <div class="cg-title">Supporting Signals</div>
+                ${witnessAttorney || `<div class="cg-muted">No additional signals yet.</div>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+</script>
+
+<script>
+    $(document).ready(function () {
+        // Process Documents button
+        $("#processDocumentsBtn").on("click", async function () {   // 👈 make it async
+            $("#docStatus").text("⏳ Processing documents...");
+
+            try {
+                // Show spinner
+                showAttachmentSpinner();
+
+                const payload = {
+                    "SaaSTenantId": "hiscox",
+                    "TrigerredBy": "anamica#if@nomail.com",
+                    "ReferenceId": "",
+                    "TargetEntityType": "",
+                    "TargetEntityId": "CCL-68C6B883-49FB8EA",
+                    "Name": "PolicyCoverageCheck",
+                    "Description": "Check policy coverage",
+                    "Steps": [
+                        {
+                            "Name": "ExtractDocumentText",
+                            "Description": "Extract data",
+                            "Command": "ExtractDocumentText",
+                            "Inputs": {
+                                "BlobPath": "hiscox",
+                                "FileName": "FNOL_Slip_and_Fall_Claims scenario 1.docx",
+                                "Provider": "azure"
+                            }
+                        },
+                        {
+                            "Name": "ExtractDocumentText",
+                            "Description": "Extract data",
+                            "Command": "ExtractDocumentText",
+                            "Inputs": {
+                                "BlobPath": "hiscox",
+                                "FileName": "VCU Medical Center summary 1 scenario.docx",
+                                "Provider": "azure"
+                            }
+                        },
+                        {
+                            "Name": "ExtractDocumentText",
+                            "Description": "Extract data",
+                            "Command": "ExtractDocumentText",
+                            "Inputs": {
+                                "BlobPath": "hiscox",
+                                "FileName": "Emergency Bill and summary 1.docx",
+                                "Provider": "azure"
+                            }
+                        },
+                        {
+                            "Name": "CalculateClaimScore",
+                            "Description": "Calculate claim score",
+                            "Command": "CalculateClaimScore",
+                            "Inputs": {}
+                        }
+                    ]
+                };
+
+                const apiResponse = await fetch("https://claimscopilotapi.azurewebsites.net/check-coverage", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!apiResponse.ok) {
+                    throw new Error(`HTTP error! Status: ${apiResponse.status}`);
+                }
+
+                const data = await apiResponse.json();
+                console.log("✅ Response:", data);
+
+                const data1 = { "AtFault": { "Value": "Green Valley Supermarkets, Inc.", "Notes": "The claimant slipped on a wet floor in the supermarket where no caution signs were visible, indicating negligence on the part of the supermarket for not maintaining a safe environment." }, "NextSteps": { "Value": "Contact claimant and witness for statements.", "Notes": "The adjuster should gather detailed statements from both the claimant and the witness to corroborate the events and assess the liability further." }, "SeverityOfLoss": { "Value": "Low", "Notes": "The injuries sustained by the claimant were diagnosed as a lumbar muscle strain and a left wrist sprain, both of which are considered minor injuries with no fractures or serious damage." }, "LikelySettlementCost": { "Value": "$5,000 - $10,000", "Notes": "Considering the medical expenses, potential for pain and suffering claims, and typical settlements for similar slip and fall cases, the estimated settlement cost is in the range of $5,000 to $10,000." }, "LitigationPropensity": { "Value": "Low", "Notes": "There is no indication of an attorney being involved at this stage, and the injuries are minor, reducing the likelihood of litigation." }, "FraudIndication": { "Value": false, "Notes": "There are no indicators of fraud; the incident was witnessed, and the injuries are consistent with the reported slip and fall." }, "ClaimComplexity": { "Value": "Simple", "Notes": "The claim involves a straightforward slip and fall with clear documentation of the incident and injuries, making it relatively simple to process." }, "PolicyCoverageSummary": { "Value": "Covered", "Notes": "The incident occurred during the policy period, and slip and fall incidents are typically covered under general liability policies." }, "PolicyPeriodCheck": { "Value": true, "Notes": "The policy is valid for the year 2025, and the incident occurred on September 2, 2025, which is within the policy period." }, "InsuredNameMatch": { "Value": true, "Notes": "The insured name 'Green Valley Supermarkets, Inc.' matches the policy records." }, "PolicyPremiumPaid": { "Value": true, "Notes": "Assuming the policy is active and in force, the premium is considered paid." }, "WitnessStatementSummary": null, "AttorneyDemandSummary": null, "WitnessAttorneyConsistency": null, "ClaimedExpensesSummary": null, "UncoveredExpenses": null, "UnrelatedExpenses": null, "ExpenseDiscrepancies": null };
+
+                renderClaimMetrics(data1, "#claimMetrics");
+
+                hideAttachmentSpinner();
+                $("#docStatus").text("✅ Processing complete!");
+
+            } catch (err) {
+                console.error("❌ Failed to handle workflow response", err);
+                $("#docStatus").text("❌ Error processing documents");
+                hideAttachmentSpinner();
+            }
+        });
+
+
+        // Analyze Claims button
+        $("#analyzeClaimsBtn").on("click", function () {
+            $("#docStatus").text("⏳ Analyzing claims...");
+
+            $.ajax({
+                url: "/Claims/Analyze",
+                type: "POST",
+                data: JSON.stringify({ action: "analyze" }),
+                contentType: "application/json",
+                success: function (response) {
+                    $("#docStatus").html("📊 Analysis complete: " + response.message);
+                },
+                error: function (xhr) {
+                    $("#docStatus").html("❌ Error: " + xhr.statusText);
+                }
+            });
+        });
+    });
+</script>
+
+<script>
+    // Sample Claims (shortened for demo – add more if needed)
+    const claims = [
+        {
+            claimNumber: "Slip and Fall Claim #1",
+            insured: "FreshMart Supermarkets, Inc.",
+            dateOfLoss: "2025-01-14",
+            location: "FreshMart, Philadelphia, PA",
+            claimant: "Brian Cooper",
+            injury: "Right knee sprain",
+            attorney: "N/A",
+            reportedBy: "Store Manager – Karen Hughes",
+            description: "Customer slipped on spilled milk near dairy section; no 'wet floor' signage present.",
+            witness: { name: "Olivia Adams", phone: "(215) 555-4410" }
+        },
+        {
+            claimNumber: "Restaurant Burn Claim #2",
+            insured: "Daily Grind Coffee LLC",
+            dateOfLoss: "2025-02-02",
+            location: "Daily Grind, Columbus, OH",
+            claimant: "Maria Lopez",
+            injury: "Burn on left thigh",
+            attorney: "Pending",
+            reportedBy: "Store Manager – Jonathan Reed",
+            description: "Customer spilled overheated coffee served without lid protection.",
+            witness: { name: "Eric Miller", phone: "(614) 555-3309" }
+        }
+    ];
+
+    const container = document.getElementById("claimDetails");
+
+    function renderCards(claims) {
+        let container = document.getElementById("claimDetails");
+        container.innerHTML = "";
+
+        claims.forEach((c, idx) => {
+            // row number (2 cards per row)
+            let rowNum = Math.floor(idx / 2);
+
+            // alternate row styles
+            let rowClass = (rowNum % 2 === 0)
+                ? "bg-light border-left border-primary"
+                : "bg-white border-left border-secondary";
+
+            // left/right padding for the two cards
+            let colClass = (idx % 2 === 0) ? "pr-sm-1" : "pl-sm-1";
+
+            const claimType = getQueryParam("type"); // "fnol", "estimate", etc.
+            const tenantId = "@tenantId";            // injected from route
+
+            if (!tenantId || !claimType) {
+                console.error("Missing tenantId or claim type");
+                return;
+            }
+
+            // workspace URL (optional: could open modal instead)
+            let workspaceUrl = `/${tenantId}/Claims/${c.PublicId}?type=${claimType}`;
+            let card = `
+          <div class="col-12 col-sm-6 ${colClass}">
+            <a href="${workspaceUrl}" class="text-decoration-none text-reset">
+              <div class="card shadow-sm mb-2 card-compact ${rowClass} hover-shadow">
+                <div class="card-body p-2">
+
+                  <!-- Header -->
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="mb-0 small truncate-oneline" style="max-width: 75%;">
+                          📄 ${c.Company}
+                    </h6>
+                    <span class="badge badge-light text-dark small">
+                      ${new Date(c.LossDate).toLocaleDateString()}
+                    </span>
+                  </div>
+
+                  <!-- Insured -->
+                  <p class="mb-1 font-weight-bold small truncate-oneline" title="${c.insured}">
+                        <i class="fas fa-building text-primary"></i> ${c.InsuredName}
+                  </p>
+
+                  <!-- Location -->
+                  <p class="text-muted small mb-1 truncate-oneline">
+                        <i class="fas fa-map-marker-alt text-danger"></i> ${c.LossAddress}
+                  </p>
+
+                  <!-- Claimant + Injury -->
+                  <p class="text-muted small mb-1 truncate-oneline">
+                        <i class="fas fa-user text-info"></i> ${c.PhoneNumber}
+                  </p>
+                  <p class="text-muted small mb-2 truncate-oneline">
+                        <i class="fas fa-stethoscope text-success"></i> ${c.ClaimType}
+                  </p>
+                </div>
+              </div>
+            </a>
+          </div>`;
+
+            container.insertAdjacentHTML("beforeend", card);
+        });
+    }
+
+    //const caseList = Html.Raw(claimsJson);
+
+    //renderCards(caseList);
+    
+
+    // Show details in modal with tabs
+    function showDetails(index) {
+        const c = claims[index];
+        document.getElementById("incident").innerHTML = `
+          <p><i class="fas fa-calendar-day text-primary"></i> <strong>Date of Loss:</strong> ${c.dateOfLoss}</p>
+          <p><i class="fas fa-user-tie text-dark"></i> <strong>Reported By:</strong> ${c.reportedBy}</p>
+          <p><i class="fas fa-file-alt text-secondary"></i> <strong>Description:</strong> ${c.description}</p>
+          <p><i class="fas fa-building text-primary"></i> <strong>Insured:</strong> ${c.insured}</p>
+          <p><i class="fas fa-map-marker-alt text-danger"></i> <strong>Location:</strong> ${c.location}</p>
+        `;
+        document.getElementById("claimant").innerHTML = `
+          <p><i class="fas fa-user text-info"></i> ${c.claimant}</p>
+        `;
+        document.getElementById("injury").innerHTML = `
+          <p><i class="fas fa-stethoscope text-success"></i> ${c.injury}</p>
+        `;
+        document.getElementById("witness").innerHTML = `
+          <p><i class="fas fa-eye text-warning"></i> ${c.witness.name} – ${c.witness.phone}</p>
+        `;
+        document.getElementById("attorney").innerHTML = `
+          <p><i class="fas fa-gavel text-warning"></i> ${c.attorney}</p>
+        `;
+        new bootstrap.Modal(document.getElementById('claimModal')).show();
+    }
+</script>
+
+@if (Model.ShowAIQuestions)
+{
+    <!-- Canned questions -->
+    <script>
+        // Source array
+        const tLegalQuestionsWithTitles = [
+            { emoji: "🧾", title: "Claim Count", question: "How many claims have been filed across all policyholders in the dataset?" },
+            { emoji: "🏠", title: "Loss Locations", question: "Which locations have the highest number of reported claims?" },
+            { emoji: "📅", title: "Claim Trends", question: "How many claims were reported each year from 2020 onwards?" },
+            { emoji: "💰", title: "Payout Patterns", question: "What are the most common payout amounts across claims?" },
+            { emoji: "⚠️", title: "Claim Types", question: "What types of claims (e.g., slip and fall, fire, theft) are most frequent?" },
+            { emoji: "🩹", title: "Injury Claims", question: "How many claims involve reported injuries, and what are the most common ones?" }
+        ];
+
+        const grid = document.getElementById('legalQuestionsGrid');
+
+        // 1) Hide-once helper
+        function hideWelcome() {
+            const el = document.getElementById('welcomeMessage');
+            if (!el) return;                 // already gone
+            el.classList.add('fade-out');
+            el.addEventListener('transitionend', () => el.remove(), { once: true });
+        }
+
+        function getBadgeColor(title) {
+            const lower = title.toLowerCase();
+            if (lower.includes("fee") || lower.includes("interest")) return "#D1FADF"; // green tint
+            if (lower.includes("limitation") || lower.includes("time")) return "#FDE68A"; // yellow tint
+            if (lower.includes("cause")) return "#FBCFE8"; // pink tint
+            if (lower.includes("party") || lower.includes("joinder")) return "#BFDBFE"; // blue tint
+            if (lower.includes("authorization")) return "#E9D5FF"; // purple tint
+            if (lower.includes("order")) return "#FCA5A5"; // red tint
+            if (lower.includes("document") || lower.includes("proof")) return "#FDE2E4"; // peach tint
+            if (lower.includes("denial") || lower.includes("admission")) return "#FFE4E6"; // light rose
+            if (lower.includes("agreement") || lower.includes("agreed")) return "#E0F2FE"; // sky tint
+            return "#E5E7EB"; // default gray
+        }
+
+        tLegalQuestionsWithTitles.forEach(item => {
+            const chip = document.createElement('span');
+            chip.className = 'example-chip';
+            chip.dataset.example = item.title; // optional data attribute
+            chip.title = item.question; // tooltip with full question
+            chip.innerHTML = `<span style="margin-right:4px;">${item.emoji}</span>${item.title}`;
+            chip.innerHTML = `<span class="emoji-badge">${item.emoji}</span>${item.title}`;
+            chip.innerHTML = `<span class="emoji-badge"
+                                                    style="background-color:${getBadgeColor(item.title)}">${item.emoji}</span>${item.title}`;
+
+
+            chip.addEventListener('click', () => {
+                document.getElementById('userQuestion').value = item.question;
+                document.getElementById('sendButton').click();
+            });
+
+            grid.appendChild(chip);
+        });
+    </script>
+}

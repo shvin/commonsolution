@@ -1,0 +1,6 @@
+﻿Name
+CS DEV EXT
+Tenant ID
+69c232bc-7e5c-4997-87f6-7db2c9cf1270
+Primary domain
+devcmext.onmicrosoft.com

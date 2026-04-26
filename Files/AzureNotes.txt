@@ -1,0 +1,77 @@
+
+***** WebJobSDK
+string scheduleStatus = 
+                string.Format("Status: " +
+                "Last='{0}', " +
+                "Next='{1}', " +
+                "IsPastDue={2}", 
+                timerInfo.ScheduleStatus.Last, 
+                timerInfo.ScheduleStatus.Next, 
+                timerInfo.IsPastDue);
+
+            Console.WriteLine($"scheduleStatus : {scheduleStatus}");
+
+MOVE to OpenAI notes
+https://community.openai.com/t/json-returning-with-json/584818/7
+
+
+**** Exception (throw etc.)
+Ref: https://stackoverflow.com/questions/1697216/the-difference-between-try-catch-throw-and-try-catche-throw-e
+
+**** App settings
+Ref: https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/azure-apps/?view=aspnetcore-6.0&tabs=visual-studio#override-app-configuration-using-the-azure-portal
+
+App settings in the Azure Portal permit you to set environment variables for the app.
+
+When an app setting is created or modified in the Azure Portal and the Save button is selected, 
+the Azure App is restarted. 
+The environment variable is available to the app after the service restarts.
+
+Environment variables are loaded into the app's configuration when CreateBuilder is called 
+to build the host. 
+
+**** Webjob execution context, logging
+
+Ref: https://learn.microsoft.com/en-us/azure/app-service/webjobs-sdk-how-to
+
+WebJobs lets you bind to an ExecutionContext. 
+With this binding, you can access the ExecutionContext as a parameter in your function signature. 
+
+NOTE: Before using, Call the AddExecutionContextBinding extension method 
+in the ConfigureWebJobs method
+
+**** Azure table storage, sorting
+Ref: https://learn.microsoft.com/en-us/azure/storage/tables/table-storage-design-for-query#sorting-data-in-the-table-service
+
+The Table service returns entities sorted in ascending order based on PartitionKey and then by RowKey. These keys are string values and to ensure that numeric values sort correctly, you should convert them to a fixed length and pad them with zeroes. For example, if the employee ID value you use as the RowKey is an integer value, you should convert employee ID 123 to 00000123.
+
+**** Webjob
+WITHOUT the required 2 settings mentioned in below error, below error comes up
+
+[12/04/2024 04:57:14 > b93be5: ERR ] Command 'cmd /c ""run.cmd""' was aborted due to no output nor CPU activity for 120 seconds. You can increase the SCM_COMMAND_IDLE_TIMEOUT app setting (or WEBJOBS_IDLE_TIMEOUT if this is a WebJob) if needed.
+cmd /c ""run.cmd""
+[12/04/2024 04:57:14 > b93be5: SYS INFO] Status changed to Failed
+[12/04/2024 04:57:14 > b93be5: SYS ERR ] System.AggregateException: One or more errors occurred. ---> Kudu.Core.Infrastructure.CommandLineException: Command 'cmd /c ""run.cmd""' was aborted due to no output nor CPU activity for 120 seconds. You can increase the SCM_COMMAND_IDLE_TIMEOUT app setting (or WEBJOBS_IDLE_TIMEOUT if this is a WebJob) if needed.
+cmd /c ""run.cmd""
+   at Kudu.Core.Infrastructure.IdleManager.WaitForExit(IProcess process)
+   at Kudu.Core.Infrastructure.ProcessExtensions.<Start>d__13.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess(Task task)
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at Kudu.Core.Infrastructure.Executable.<ExecuteAsync>d__31.MoveNext()
+   --- End of inner exception stack trace ---
+   at System.Threading.Tasks.Task.ThrowIfExceptional(Boolean includeTaskCanceledExceptions)
+   at System.Threading.Tasks.Task`1.GetResultCore(Boolean waitCompletionNotification)
+   at System.Threading.Tasks.Task`1.get_Result()
+   at Kudu.Core.Infrastructure.Executable.ExecuteInternal(ITracer tracer, Func`2 onWriteOutput, Func`2 onWriteError, Encoding encoding, String arguments, Object[] args)
+   at Kudu.Core.Infrastructure.Executable.ExecuteReturnExitCode(ITracer tracer, Action`1 onWriteOutput, Action`1 onWriteError, String arguments, Object[] args)
+   at Kudu.Core.Jobs.BaseJobRunner.RunJobInstance(JobBase job, IJobLogger logger, String runId, String trigger, ITracer tracer, Int32 port)
+---> (Inner Exception #0) ExitCode: -1, Output: Command 'cmd /c ""run.cmd""' was aborted due to no output nor CPU activity for 120 seconds. You can increase the SCM_COMMAND_IDLE_TIMEOUT app setting (or WEBJOBS_IDLE_TIMEOUT if this is a WebJob) if needed., Error: Command 'cmd /c ""run.cmd""' was aborted due to no output nor CPU activity for 120 seconds. You can increase the SCM_COMMAND_IDLE_TIMEOUT app setting (or WEBJOBS_IDLE_TIMEOUT if this is a WebJob) if needed., Kudu.Core.Infrastructure.CommandLineException: Command 'cmd /c ""run.cmd""' was aborted due to no output nor CPU activity for 120 seconds. You can increase the SCM_COMMAND_IDLE_TIMEOUT app setting (or WEBJOBS_IDLE_TIMEOUT if this is a WebJob) if needed.
+cmd /c ""run.cmd""
+   at Kudu.Core.Infrastructure.IdleManager.WaitForExit(IProcess process)
+   at Kudu.Core.Infrastructure.ProcessExtensions.<Start>d__13.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess(Task task)
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at Kudu.Core.Infrastructure.Executable.<ExecuteAsync>d__31.MoveNext()<---
+

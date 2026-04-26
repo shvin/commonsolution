@@ -1,0 +1,2234 @@
+﻿@using LegalCoPilot.Models
+@model CS.Base.Domain.Case.LegalCaseDto
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Home Page";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var casePublicId = ViewBag.CasePublicId;
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Highlight.js for code styling -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<style>
+    .content-wrapper-1 {
+        background-color: white !important;
+    }
+
+    .chat-container {
+        display: flex;
+        height: calc(100vh - 70px - 60px);
+    }
+
+    .chat-panel {
+        flex: 1;
+        border-right: 1px solid #e9ecef;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .chat-split {
+        display: grid;
+        grid-template-columns: 1fr; /* chat only by default */
+        height: 100%;
+        min-height: 0;
+        transition: grid-template-columns .25s ease;
+    }
+
+    /* When viewer is visible, allocate up to ~45–50% to it */
+    .chat-split.has-viewer {
+        grid-template-columns: 1fr minmax(360px, 48%);
+    }
+
+    /* Columns */
+    .chat-left, .chat-viewer {
+        min-width: 0; /* allow content to shrink properly */
+        min-height: 0; /* allow flex to fill */
+        overflow: hidden;
+    }
+
+    .chat-viewer1 {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .pdf-toolbar {
+        flex: 0 0 40px;
+    }
+
+    #pdfFrame {
+        flex: 1 1 auto;
+        height: 0;
+    }
+    /* fills the remaining height */
+
+    /* Subtle divider on desktop */
+    .chat-viewer1 {
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid rgba(0,0,0,.08);
+        transition: opacity 0.3s ease;
+    }
+
+    /* Mobile: when viewer is open, hide chat column, show viewer full width */
+    @@media (max-width: 991.98px) {
+        .chat-split.has-viewer
+        {
+            grid-template-columns: 0 1fr;
+        }
+    }
+
+    /* Make the left chat column a flex column */
+    .chat-left {
+        display: flex;
+        flex-direction: column;
+        min-height: 0; /* 🔑 allows children to shrink/grow inside grid cell */
+    }
+    
+    #btnCloseViewer {
+        border: none;
+        background-color: transparent;
+        color: #6c757d; /* subtle gray */
+        padding: 0.25rem 0.5rem;
+        font-size: 1rem;
+    }
+
+    #btnCloseViewer:focus {
+        outline: none;
+        box-shadow: none;
+    }
+
+    #btnCloseViewer:hover {
+        background-color: rgba(108, 117, 125, 0.1); /* subtle hover */
+        border-radius: 4px;
+        color: #495057; /* slightly darker on hover */
+    }
+
+    .btn-icon-only {
+        padding: 0.25rem 0.5rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    #chatViewer
+    {
+        border: 1px solid #e9ecef;
+        border-radius: .5rem;
+    }    
+
+    #viewerBox,
+    #pdfViewerBox,
+    #pdfContainer {
+        flex: 1 1 auto;
+    }
+
+    /* Outer box: fill available space; pass scrolling to inner box */
+    #viewerBox {
+        flex: 1;
+        min-height: 0; /* critical for nested flex scrolling */
+        /* border: 1px solid #e9ecef; */
+        border: 0px;
+        /* border-radius: .5rem; */
+        position: relative;
+        background: #fff;
+        display: flex; /* so child can flex */
+        flex-direction: column;
+    }
+
+    /* The viewer container itself */
+    #pdfViewerBox {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0; /* allow the inner scroller to size correctly */
+        border-radius: .5rem;
+        background: #fff;
+    }
+
+    /* Keep toolbar visible; content below it scrolls */
+    #pdfViewerBox .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: #fff;
+    }
+
+    /* Only this div scrolls */
+    #pdfViewerBox .pdfScroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 8px;
+    }
+
+    /* Canvas sizing */
+    #pdfCanvas {
+        display: block;
+        margin: 0 auto;
+        width: 100%; /* fit container width */
+        height: auto; /* keep aspect ratio */
+    }
+
+    /* Mobile: when viewer is open, hide chat column, show viewer full width */
+    @@media (max-width: 991.98px) {
+        .chat-split.has-viewer {
+            grid-template-columns: 0 1fr;
+        }
+    }
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+        min-height: 0; /* 🔑 ensures scroll works inside flex/grid */
+    }
+
+
+    /* By default, show sidebar */
+    .rightSidebar {
+        width: 40%; /* lock sidebar to 40% */
+        max-width: 40%;
+        min-width: 0; /* prevent flex overflow */
+        flex: 0 0 40%; /* important for flex layouts */
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid #e9ecef;
+        background: #fff; /* #f8f9fa; */
+        min-height: 0;
+        transition: transform 0.3s ease-in-out;
+        z-index: 1001;
+        overflow-x: hidden; /* 🔑 never allow horizontal scroll */
+        overflow-y: auto;
+    }
+
+    .pdf-header {
+        font-size: 0.9rem;
+    }
+
+    #pdfDocName {
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+
+    #pagingToolbar {
+        font-size: 0.85rem;
+    }
+
+    #pagingToolbar .btn {
+        min-width: 80px;
+    }
+
+    #prevPage,
+    #nextPage {
+        background-color: #f1f3f4; /* light grey */
+        color: #333; /* dark text */
+        border: none; /* remove border */
+        border-radius: 4px; /* subtle rounded corners */
+        padding: 4px 12px;
+        font-size: 0.9rem;
+        transition: background-color 0.2s ease;
+    }
+
+    #prevPage:hover,
+    #nextPage:hover {
+        background-color: #d6d6d6; /* medium grey on hover */
+        color: #000;
+    }
+
+    #prevPage i,
+    #nextPage i {
+        color: inherit; /* icon matches text */
+    }
+
+    .nav-btn {
+        width: 32px;
+        height: 32px;
+        background-color: #f1f3f4;
+        border: none;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .nav-btn:hover {
+        background-color: #d6d6d6;
+    }
+
+    /* Portrait mobile: make it hidden by default */
+    @@media (max-width: 767.98px) and (orientation: portrait) {
+        .rightSidebar {
+            position: fixed;
+            top: 56px; /* or your navbar height */
+            right: 0;
+            height: calc(100% - 56px);
+            width: 80%;
+            max-width: 320px;
+            transform: translateX(100%);
+            border-left: 1px solid #e9ecef;
+            box-shadow: -2px 0 6px rgba(0,0,0,0.15);
+        }
+
+            .rightSidebar.show {
+                transform: translateX(0);
+            }
+
+        .sidebar-float-btn {
+            position: absolute;
+            top: 65px;
+            right: 10px;
+            z-index: 1100;
+        }
+    }
+
+    .rightSidebar .tab-content {
+        flex: 1;
+        overflow: auto;
+        padding: 0rem;
+    }
+
+        /* Base: smooth light-gray track + darker thumb */
+        .chat-messages::-webkit-scrollbar,
+        .rightSidebar .tab-content::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track,
+        .rightSidebar .tab-content::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 8px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb,
+        .rightSidebar .tab-content::-webkit-scrollbar-thumb {
+            background-color: #0a4a63;
+            border-radius: 8px;
+            border: 2px solid #f1f1f1; /* gives thumb padding */
+        }
+
+            .chat-messages::-webkit-scrollbar-thumb:hover,
+            .rightSidebar .tab-content::-webkit-scrollbar-thumb:hover {
+                background-color: #999;
+            }
+
+    /* Optional: Firefox (not as customizable) */
+    .chat-messages,
+    .rightSidebar .tab-content {
+        scrollbar-width: thin;
+        scrollbar-color: #ccc #f1f1f1;
+    }
+
+    /* Cards */
+    .rightSidebar .card,
+    .rightSidebar #cardsContainer {
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden; /* prevent children from pushing width */
+    }
+
+    /* Tabulator Table */
+    .rightSidebar #tableView,
+    .rightSidebar #casesTable {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: auto; /* if many columns, scroll inside table only */
+    }
+
+</style>
+
+<style>
+    .card.hover-shadow:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        cursor: pointer;
+    }
+
+    .card-compact {
+        font-size: 0.7rem; /* smaller text */
+    }
+
+        .card-compact h6,
+        .card-compact p {
+            margin-bottom: .25rem; /* reduce spacing */
+            white-space: normal !important; /* allow wrapping */
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-compact .badge {
+            font-size: 0.6rem;
+            padding: 0.15em 0.3em;
+        }
+
+        .card-compact .btn-xs {
+            padding: 0.1rem 0.25rem;
+            font-size: 0.65rem;
+            border-radius: 0.2rem;
+        }
+
+            .card-compact .btn-xs i {
+                font-size: 0.65rem;
+            }
+
+        .card-compact .truncate-oneline {
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            display: block; /* or inline-block */
+        }
+
+        .card-compact h6,
+        .card-compact p,
+        .card-compact span {
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            display: block; /* ensures ellipsis works */
+        }
+</style>
+
+<style>
+    .welcome-message {
+        background: #f9fafb;
+        padding: .75rem 1rem;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+    }
+    /* === USER QUESTION BUBBLE === */
+    .question-box {
+        display: inline-block;
+        max-width: 70%;
+        margin: 4px 0 4px; /* reduce vertical margin */
+        padding: 6px 10px; /* reduce bubble padding */
+        border-radius: 6px;
+        background-color: #f4f4f4; /* Bootstrap primary */
+        color: #0d0d0d;
+        text-align: right;
+        float: right;
+        clear: both;
+        word-wrap: break-word;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        font-size: 0.9rem; /* slightly smaller font */
+        line-height: 1.2; /* tighter line spacing */
+    }
+
+        .question-box .meta {
+            font-size: 0.7rem; /* smaller timestamp */
+            margin-top: 2px; /* less gap above meta */
+            color: #dc3545;
+        }
+
+    /* === ASSISTANT RESPONSE BUBBLE === */
+    .chat-block {
+        clear: both;
+        margin: 8px 0;
+        display: flex;
+        align-items: flex-start;
+    }
+
+    /* === ASSISTANT RESPONSE (minimal, ChatGPT style) === */
+    .chat-message.assistant {
+        max-width: 95%;
+        background: none; /* no background */
+        border: none; /* no border */
+        box-shadow: none; /* no shadow */
+        color: #212529;
+        margin: 2px 0;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        white-space: normal; /* preserve line breaks */
+    }
+
+        .chat-message.assistant .message-content {
+            font-size: 0.95rem;
+            line-height: 1.4;
+        }
+
+        /* === ICON / SPINNER inside assistant message === */
+        .chat-message.assistant .streaming-text {
+            color: #6c757d;
+            /* font-style: italic; */
+            margin-left: 6px;
+        }
+
+    /* === Animated dots for "Thinking..." === */
+    .dot {
+        opacity: 0;
+        animation: blink 1.4s infinite;
+    }
+
+        .dot.one {
+            animation-delay: 0s;
+        }
+
+        .dot.two {
+            animation-delay: 0.2s;
+        }
+
+        .dot.three {
+            animation-delay: 0.4s;
+        }
+
+    @@keyframes blink {
+        0% {
+            opacity: 0;
+        }
+
+        20% {
+            opacity: 1;
+        }
+
+        100% {
+            opacity: 0;
+        }
+    }
+</style>
+
+<style>
+    :root {
+        --hf-bg: #0b0f19; /* dark header tint */
+        --hf-card: #ffffff; /* card base */
+        --hf-soft: #f5f7fb; /* page background */
+        --hf-accent: #6c63ff; /* accent (Hugging Face-ish) */
+        --hf-accent-2: #4f46e5; /* accent hover */
+        --hf-text: #0f172a; /* primary text */
+        --hf-muted: #64748b; /* muted text */
+        --hf-border: #e5e7eb; /* subtle borders */
+        --chip-bg: #eef2ff; /* example chips bg */
+        --chip-text: #4338ca; /* example chips text */
+    }
+
+    #legalQuestionsGrid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr); /* exactly 3 columns */
+        gap: 1rem;
+    }
+
+    @@media (max-width: 992px) { /* for tablets and smaller */
+        #legalQuestionsGrid {
+            grid-template-columns: repeat(2, 1fr); /* 2 columns */
+        }
+    }
+
+    @@media (max-width: 576px) { /* for mobile */
+        #legalQuestionsGrid {
+            grid-template-columns: 1fr; /* single column */
+        }
+    }
+
+    /* Example chips */
+    .examples-strip {
+        white-space: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: .25rem;
+    }
+
+    .example-chip {
+        display: flex;
+        align-items: center;
+        padding: .25rem .5rem;
+        border-radius: 999px;
+        font-size: .7rem;
+        cursor: pointer;
+        background: var(--chip-bg);
+        color: var(--chip-text);
+        border: 1px solid #e0e7ff;
+        transition: transform .06s ease-in-out;
+        line-height: 1.2;
+    }
+
+    .emoji-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-right: .4rem;
+        border-radius: 50%;
+        font-size: .9rem;
+    }
+
+    .example-chip:hover {
+        /* transform: scale(1.03); */
+    }
+
+    .example-chip:hover {
+        /* transform: translateY(-1px); */
+    }
+</style>
+
+<style>
+    .section-title {
+        font-size: 0.85rem;
+        /* font-weight: bold; */
+        border-bottom: 2px solid #007bff;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.25rem;
+    }
+
+    .info-group {
+        margin-bottom: 1rem;
+    }
+
+    .info-label {
+        font-weight: 500;
+        color: #555;
+        display: flex;
+        align-items: center;
+        margin-bottom: 0.25rem;
+    }
+
+    .info-label i {
+        margin-right: 0.5rem;
+        color: #6c757d;
+    }
+
+    .readonly-input {
+        background-color: #f0f2f5;
+        border: 1px solid #dee2e6;
+        border-radius: 0.375rem;
+        padding: 0.5rem 0.75rem;
+        min-height: 40px; /* adjust as needed */
+        /* line-height: 40px; /* vertically center text */ */ display: flex;
+        align-items: center;
+        width: 100%;
+        font-weight: 500;
+        color: #495057;
+    }
+</style>
+
+<style>
+    /* each column acts as a flex column too */
+    section.connectedSortable {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    /* your existing direct-chat tweaks (keep these) */
+    .direct-chat {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+        .direct-chat .card-body {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 0;
+            min-height: 0;
+        }
+
+            .direct-chat .card-body .tab-content {
+                display: flex;
+                flex: 1 1 auto;
+                flex-direction: column;
+                overflow: hidden;
+                padding: 0;
+                min-height: 0;
+            }
+
+    .direct-chat-messages {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 10px;
+    }
+    /* Make the row and its columns stretch to full height */
+    .row.equal-height {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+    }
+
+        .row.equal-height > [class*="col-"] {
+            display: flex;
+            min-height: 0;
+        }
+
+        /* Make cards truly fill columns and keep bodies scrollable */
+        .row.equal-height .card {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .row.equal-height .card-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto; /* scroll inside card if needed */
+        }
+</style>
+
+<style>
+
+    .card {
+        box-shadow: none !important; /* remove shadow */
+        border: 1.5px solid #dee2e6; /* keep Bootstrap’s default border */
+    }
+
+    /* allow horizontal overflow inside the right card’s content area */
+    #card-right-tabs .card-body,
+    #card-right-tabs .card-body .tab-content {
+        overflow-x: visible; /* <-- stop clipping x-scroll */
+    }
+
+    .card-header {
+        padding: .25rem .5rem; /* reduce vertical & horizontal padding */
+        min-height: unset; /* remove min-height if AdminLTE sets one */
+    }
+
+        .card-header .card-title {
+            font-size: .9rem; /* optional: smaller title text */
+            line-height: 1.2; /* tighter spacing */
+        }
+
+    .nav-tabs .nav-link {
+        padding: .25rem .75rem; /* tighter tabs */
+        font-size: 0.9rem; /* slightly smaller text */
+    }
+    /* Remove default borders */
+    .nav-tabs {
+        border-bottom: none;
+    }
+
+        .nav-tabs .nav-link {
+            border: none !important;
+            background: transparent; /* flat look */
+            color: #495057; /* normal text color */
+        }
+
+            /* Active tab: blue underline */
+            .nav-tabs .nav-link.active {
+                border: none !important;
+                border-bottom: 2px solid #007bff; /* blue underline */
+                color: #007bff; /* active text color */
+                font-weight: 600; /* optional: bold text */
+            }
+
+            /* Hover state: subtle tint */
+            .nav-tabs .nav-link:hover {
+                color: #0056b3;
+            }
+
+    #sendButton {
+        background-color: #e9ecef; /* light grey */
+        border: none; /* optional: remove bootstrap border */
+        height: 38px;
+        width: 42px;
+        border-radius: 25%; /* makes it circular */
+        transition: background-color 0.2s ease;
+    }
+
+        #sendButton:hover {
+            background-color: #bdbdbd; /* medium grey */
+        }
+
+    #legalQuestionsGrid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr); /* exactly 3 columns */
+        gap: 1rem;
+    }
+
+    @@media (max-width: 992px) { /* for tablets and smaller */
+        #legalQuestionsGrid {
+            grid-template-columns: repeat(2, 1fr); /* 2 columns */
+        }
+    }
+
+    @@media (max-width: 576px) { /* for mobile */
+        #legalQuestionsGrid {
+            grid-template-columns: 1fr; /* single column */
+        }
+    }
+    /* Example chips */
+    .examples-strip {
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: .25rem;
+    }
+
+    .example-chip {
+        display: flex;
+        align-items: center;
+        padding: .25rem .5rem;
+        border-radius: 999px;
+        font-size: .7rem;
+        cursor: pointer;
+        background: var(--chip-bg);
+        color: var(--chip-text);
+        border: 1px solid #e0e7ff;
+        transition: transform .06s ease-in-out;
+        line-height: 1.2;
+    }
+
+    .emoji-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-right: .4rem;
+        border-radius: 50%;
+        font-size: .9rem;
+    }
+
+    .example-chip:hover {
+        /* transform: scale(1.03); */
+    }
+
+    .example-chip:hover {
+        /* transform: translateY(-1px); */
+    }
+</style>
+
+<!-- Document loader css -->
+<style>
+    :root {
+        --google-blue: #1a73e8;
+        --google-blue-dark: #174ea6;
+        --google-blue-light: #4285f4;
+        --google-purple: #9c27b0;
+        --google-purple-dark: #7b1fa2;
+        --google-purple-light: #e1bee7;
+        --google-grey-900: #202124;
+        --google-grey-700: #5f6368;
+        --google-grey-200: #e8eaed;
+        --google-grey-100: #f1f3f4;
+        --google-yellow: #f9ab00;
+    }
+
+    #loading-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 50; /* ensure it's above everything else */
+        background-color: rgba(255, 255, 255, 0.8); /* optional white overlay */
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 1rem;
+    }
+
+    /* Optional style for the message text */
+    .loader-text {
+        margin-top: 1rem;
+        color: #333;
+        font-weight: 500;
+        font-size: 1rem;
+    }
+
+    .loader-message {
+        font-family: 'Google Sans', sans-serif;
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--google-blue-dark);
+        display: inline-block;
+    }
+
+    .spinner {
+        width: 80px;
+        height: 80px;
+        border: 8px solid rgba(26, 115, 232, 0.15);
+        border-top-color: var(--google-blue-dark);
+        border-right-color: var(--google-blue);
+        border-radius: 50%;
+        filter: drop-shadow(0 3px 6px rgba(26, 115, 232, 0.15));
+    }    
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+    /* Overlay spinner on attachment list */
+    .attachment-spinner-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 50;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(2px); /* ✅ background blur */
+        -webkit-backdrop-filter: blur(2px);
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: center;
+        text-align: center;
+        padding-top: 40px; /* Adjust spinner vertical position */
+        border-radius: 0.25rem;
+        pointer-events: all; /* ✅ block interaction below */
+    }
+
+    .attachment-spinner-overlay .spinner-border {
+        width: 3rem !important;
+        height: 3rem !important;
+        min-width: 3rem;
+        min-height: 3rem;
+        aspect-ratio: 1 /1;
+        border-width: 0.35rem;
+    }
+
+    #attachment-list-container{
+        min-height: 150px;
+    }
+
+    /* Loader text style */
+    .attachment-spinner-overlay .loader-text {
+        margin-top: 1rem;
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #333;
+    }
+
+    /* ✅ Fade animation for show/hide */
+    .fade-overlay {
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+
+    .fade-overlay.show {
+        display: flex !important;
+        opacity: 1;
+    }
+
+    #chatViewer.d-none {
+        display: none !important;
+    }
+</style>
+
+<style>
+    /* General Message Styles */
+    .message {
+        padding: 16px 24px;
+        margin-bottom: 12px;
+        border-radius: 8px;
+        line-height: 1.6;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        color: #333;
+    }
+
+    .bot-message {
+        background-color: #f7f7f8; /* Light gray background like ChatGPT */
+    }
+
+        /* --- Markdown Element Styling --- */
+
+        /* Headers */
+        .bot-message h1, .bot-message h2, .bot-message h3 {
+            margin-top: 24px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            color: #000;
+        }
+
+        /* Paragraphs */
+        .bot-message p {
+            margin-bottom: 16px;
+        }
+
+        /* Code Blocks (The dark box) */
+        .bot-message pre {
+            background-color: #0d1117; /* Dark background */
+            color: #e6edf3;
+            padding: 16px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.9em;
+            margin: 16px 0;
+        }
+
+        /* Inline Code (e.g. `variable`) */
+        .bot-message code {
+            background-color: rgba(175, 184, 193, 0.2);
+            padding: 0.2em 0.4em;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+
+        /* Fix: Make sure pre > code doesn't get double padding/bg */
+        .bot-message pre code {
+            background-color: transparent;
+            padding: 0;
+            border-radius: 0;
+        }
+
+        /* Tables */
+        .bot-message table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+        }
+
+        .bot-message th, .bot-message td {
+            border: 1px solid #d0d7de;
+            padding: 8px 12px;
+        }
+
+        .bot-message th {
+            background-color: #f6f8fa;
+            text-align: left;
+            font-weight: 600;
+        }
+</style>
+
+<!-- Main row -->
+<div class="row equal-height">
+    
+    <!-- Left col -->
+    <section id="sec-left" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 60%;">
+        <!-- DIRECT CHAT -->
+        <div class="card direct-chat direct-chat-primary flex-fill h-100" id="card-left">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between px-0">
+                <!-- Title dead-center -->
+                <h3 class="card-title position-absolute start-50 translate-middle-x mb-0 pl-2">
+                    🧠 Ask your Assistant
+                </h3>
+
+                <!-- RIGHT: View Mode Switch -->
+                <div class="card-tools d-flex align-items-center flex-shrink-0 ml-auto pr-5" id="viewModeToggle" style="padding: .25rem .75rem; font-size: 0.9rem;">
+                    <div class="form-check form-switch" style="visibility:hidden">
+                        <input class="form-check-input" type="checkbox" id="" checked>
+                        <label class="form-check-label" for="viewModeSwitch">
+                            Card View
+                            <i class="fas fa-info-circle ml-1 text-muted" data-toggle="tooltip" title="Toggle between Card View and Table View"></i>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <!-- /.card-header -->
+            <div class="card-body">
+                <!-- Conversations are loaded here -->
+                <div class="direct-chat-messages" id="chatMessages">
+
+                    <!-- Welcome -->
+                    <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+                        <div id="welcomeMessage" class="welcome-message text-center mb-4">
+                            <h6 class="mb-3" style="font-size: 1.1rem;">👋 Welcome to your Legal Assistant</h6>
+                            <p class="text-muted mb-0" style="font-size: .95rem;">
+                                Pick a quick question below to jump-start, or type your own and hit Send.
+                            </p>
+                        </div>
+
+                        <div id="legalQuestionsGrid" class="examples-strip w-100 mt-4">
+                            <!-- Dynamically filled -->
+                        </div>
+                    </div>
+
+                </div>
+                <!--/.direct-chat-messages-->
+            </div>
+            <!-- /.card-body -->
+            <div class="card-footer bg-white" style="flex: 0 0 auto">
+                <div class="d-flex align-items-center"> <textarea id="userQuestion" class="form-control rounded-pill flex-grow-1" rows="1" placeholder="Type your query..." style="resize: none; min-height: 38px;"></textarea> <button class="btn btn-light d-flex align-items-center justify-content-center ml-2" type="button" id="sendButton" style="height: 38px;border: none"> <i class="fas fa-paper-plane"></i> </button> </div>
+            </div>
+            <!-- /.card-footer-->
+        </div>
+        <!--/.direct-chat -->
+    </section>
+    <!-- /.Left col -->
+    <!-- right col (We are only adding the ID to make the widgets sortable)-->
+    <section id="sec-right-tabs" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 40%;">
+        <!-- DIRECT CHAT -->
+        <div class="card direct-chat direct-chat-primary flex-fill h-100" id="card-right-tabs">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between px-0">
+                <!-- LEFT: Tabs (desktop) / Dropdown (mobile) -->
+                <div class="d-flex align-items-center">
+                    <!-- Tabs for ≥ md -->
+                    <ul class="nav nav-tabs mb-0 d-none d-md-flex" id="custom-tabs-four-tab" role="tablist">
+                        <li class="nav-item">
+                            <a class="nav-link active" id="details-tab" data-toggle="tab" href="#custom-tabs-four-details" role="tab"><i class="fa-solid fa-circle-info mr-1"></i> Details</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="documents-tab" data-toggle="tab" href="#custom-tabs-four-documents" role="tab"><i class="fa-regular fa-file-lines mr-1"></i> Documents</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="diary-tab" data-toggle="tab" href="#custom-tabs-four-diary" role="tab"><i class="fa-regular fa-file-lines mr-1"></i> Diary</a>
+                        </li>
+                    </ul>
+
+                    <!-- Dropdown for < md -->
+                    <select id="tabSelectMobile" class="custom-select custom-select-sm d-md-none"
+                            style="min-width: 140px;">
+                        <option value="#custom-tabs-four-details" selected>Case</option>
+                        <option value="#custom-tabs-four-documents">Documents</option>
+                        <option value="#custom-tabs-four-diary">Diary</option>
+                    </select>
+                </div>
+
+            </div>
+            <!-- /.card-header -->
+            <div class="card-body px-0">
+                <div class="tab-content" id="custom-tabs-four-tabContent">
+                    <div class="tab-pane fade show active  direct-chat-messages px-0" id="custom-tabs-four-details" role="tabpanel" aria-labelledby="custom-tabs-four-details-tab">
+                        <!-- Conversations are loaded here -->
+                        <div style="padding-left: 15px; padding-right: 20px;">
+                            
+                            <div class="mb-3">
+                                <h4 class="section-title"><i class="fas fa-gavel" style="margin-right: 8px;"></i>Summary</h4>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-id-badge"></i> Case Number
+                                        </div>
+                                        <div class="readonly-input">@Model.CaseNumber</div>
+                                    </div>
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-layer-group"></i> Source
+                                        </div>
+                                        <div class="readonly-input">@((Model.Source != null) ? Model.Source : "Extracted")</div>
+                                    </div>
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-heading"></i> Case Title
+                                        </div>
+                                        <div class="readonly-input">@Model.CaseTitle</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-balance-scale"></i> Case Type
+                                        </div>
+                                        <div class="readonly-input">Model.CaseType</div>
+                                    </div>
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-landmark"></i> Court
+                                        </div>
+                                        <div class="readonly-input">@Model.CourtName</div>
+                                    </div>
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-user-tie"></i> Judge
+                                        </div>
+                                        <div class="readonly-input">@Model.JudgeName</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                    <h5 class="section-title"><i class="fas fa-calendar-alt" style="margin-right: 8px;"></i>Dates</h5>
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-file-alt"></i> Filing Date
+                                        </div>
+                                        <div class="readonly-input">6/3/2025 9:42:32 AM</div>
+                                    </div>
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-gavel"></i> Judgment Date
+                                        </div>
+                                        <div class="readonly-input">Model.JudgmentDate</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <h5 class="section-title"><i class="fas fa-coins" style="margin-right: 8px;"></i>Financial Information</h5>
+                                    <div class="info-group">
+                                        <div class="info-label">
+                                            <i class="fas fa-money-bill-wave"></i> Decretal Amount
+                                        </div>
+                                        <div class="readonly-input">Model.DecretalAmount</div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="info-group">
+                                                <div class="info-label">
+                                                    <i class="fas fa-percentage"></i> Interest Rate
+                                                </div>
+                                                <div class="readonly-input">Model.InterestRate</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="info-group">
+                                                <div class="info-label">
+                                                    <i class="fas fa-scale-balanced"></i> Costs Awarded
+                                                </div>
+                                                <div class="readonly-input">Model.CostsAwarded</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                                        
+                        </div>
+                        <!--/.direct-chat-messages-->
+                    </div>
+                    <div class="tab-pane  fade direct-chat-messages" id="custom-tabs-four-documents" role="tabpanel" aria-labelledby="custom-tabs-four-documents-tab">
+                        <div class="direct-chat-messages1 d-flex flex-column h-100 min-vh-0">
+                            <div id="caseAttachments">
+                                    <!-- FilePond File Input -->
+                                    <input type="file" id="attachmentUpload" />
+                                    <div id="uploadStatus"></div>
+                                    <div class="mb-3">
+                                        <h4 class="section-title"><i class="fas fa-paperclip me-2" style="margin-right: 8px;"></i>Attachments</h4>
+                                    </div>
+                                    <div id="attachment-list-container" style="position: relative;">
+                                        <!-- Spinner OVERLAY (not part of loaded content) -->
+                                        <div id="refreshSpinner" class="attachment-spinner-overlay fade-overlay" style="display: none;">
+                                            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                                <span class="sr-only">Loading...</span>
+                                            </div>
+                                            <div class="loader-text">
+                                                <span class="loader-message">Fetching case documents...</span>
+                                            </div>
+                                        </div>
+
+                                        <!-- ✅ This gets replaced by AJAX -->
+                                        <div id="attachment-list">
+                                            @await Html.PartialAsync("_AttachmentList", Model.Attachments)
+                                        </div>
+                                    </div>
+                            </div>
+                            
+                            <div id="chatViewer" class="chat-viewer d-none flex-grow-1 flex-column min-vh-0">
+                                <!-- Loading Overlay -->
+                                <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                                    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                        <span class="sr-only">Loading...</span>
+                                    </div>
+                                    <div class="loader-text">
+                                        <span class="loader-message">
+                                            Loading referenced page...
+                                        </span>
+                                    </div>
+                                </div>
+                                <!-- PDF Header -->
+                                <div class="pdf-header d-flex justify-content-between align-items-center p-2 border-bottom bg-light">                                   
+                                    <!-- Center: Doc Name -->
+                                    <div class="d-flex flex-column align-items-center text-center d-none d-md-flex">
+                                        <span id="pdfDocName" class="font-weight-bold text-truncate" style="max-width: 250px;"></span>
+                                    </div>                                    
+                                    <!-- Right: Next + Close -->
+                                    <div class="d-flex align-items-center">
+                                        <button id="btnCloseViewer" class="btn btn-sm btn-outline-danger" title="Close viewer">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>                               
+                                <div id="viewerBox" class="d-none flex-1 d-flex flex-column min-vh-0">
+                                    <div id="pdfViewerBox" class="d-flex flex-column flex-grow-1 min-vh-0">
+                                        <!-- Scrollable region that contains the iframe -->
+                                        <div class="flex-grow-1 d-flex flex-column overflow-hidden">
+                                            <div id="pdfContainer" class="flex-grow-1 d-flex">
+                                                <iframe id="pdfIframe" class="flex-grow-1" style="border:none;"></iframe>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                    <div class="tab-pane  fade direct-chat-messages" id="custom-tabs-four-diary" role="tabpanel" aria-labelledby="custom-tabs-four-diary-tab">
+                        <div class="direct-chat-messages1">
+                            <!-- 🔹 Diary Entries Area -->
+                            <div id="caseDiaryBody">
+                                <div class="text-muted">📭 No diary entries yet.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- /.card-body -->
+        </div>
+        <!--/.direct-chat -->
+    </section>
+    <!-- right col -->
+
+</div>
+
+<!-- Hidden CaseId -->
+<input type="hidden" id="casePublicId" value="@casePublicId" />
+
+<!-- 📘 Add to Diary Modal -->
+<div class="modal fade" id="diaryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="diaryForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add to Case Diary</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <textarea id="diaryContent" class="form-control" rows="6"></textarea>
+                    <input type="hidden" id="diarySource" />
+                </div>
+                <div class="modal-footer">
+                    <span id="saveStatus" class="text-muted me-auto" style="display: none;">
+                        <i class="fas fa-spinner fa-spin me-1"></i> Saving...
+                    </span>
+                    <button id="saveDiaryBtn" type="submit" class="btn btn-primary">Save Entry</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add to Diary Button -->
+<div id="addToNoteBtn"
+     style="position: absolute; display: none; z-index: 9999;"
+     class="btn btn-sm btn-primary mt-2">
+    📥 Add to Case Diary
+</div>
+
+<div aria-live="polite" aria-atomic="true" style="position: fixed; bottom: 20px; right: 20px; z-index: 1080;">
+    <div id="infoToast" class="toast" role="alert" data-delay="2500" style="min-width: 250px;">
+        <div class="toast-header bg-info text-white">
+            <strong class="mr-auto">Info</strong>
+            <button type="button" class="ml-2 mb-1 close text-white" data-dismiss="toast" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div class="toast-body"></div>
+    </div>
+</div>
+
+<!-- Progress indicator functions -->
+<script>
+
+    function showInfoToast(message) {
+        const toastEl = $('#infoToast');
+        toastEl.find('.toast-body').text(message);
+
+        toastEl.toast('show');
+    }
+
+    function showLoading() {
+        document.getElementById("loading-overlay").style.display = "flex";
+    }
+
+    function hideLoading() {
+        document.getElementById("loading-overlay").style.display = "none";
+    }
+</script>
+
+<script>
+    // Configure marked to use highlight.js
+    marked.setOptions({
+        highlight: function (code, lang) {
+            const language = highlight.getLanguage(lang) ? lang : 'plaintext';
+            return highlight.highlight(code, { language }).value;
+        },
+        langPrefix: 'hljs language-', // highlight.js css expects this
+        breaks: true,                 // Enable line breaks for newlines
+        gfm: true                     // Enable GitHub Flavored Markdown (tables, etc.)
+    });
+</script>
+
+<script>
+    
+    let selectedPdfText = "";
+
+    function attachPdfSelectionHandler() {
+        const iframe = document.getElementById("pdfIframe");
+
+        iframe.onload = function () {
+            const pdfDoc = iframe.contentDocument || iframe.contentWindow.document;
+
+            // Listen for selection inside the PDF viewer
+            pdfDoc.addEventListener("mouseup", function () {
+                const selection = iframe.contentWindow.getSelection();
+                const text = selection.toString().trim();
+
+                if (text.length > 0) {
+                    showPdfAddButton(selection);
+                } else {
+                    hidePdfAddButton();
+                }
+            });
+        };
+    }
+
+    function showPdfAddButton(selection) {
+        const rect = selection.getRangeAt(0).getBoundingClientRect();
+        const iframeRect = document.getElementById("pdfIframe").getBoundingClientRect();
+        const btn = document.getElementById("addToNoteBtn");
+
+        // Convert iframe coordinates → main page coordinates
+        const top = iframeRect.top + rect.top;
+        const left = iframeRect.left + rect.left;
+
+        btn.style.top = `${top - 40}px`;
+        btn.style.left = `${left}px`;
+        btn.style.display = 'inline-block';
+
+        selectedPdfText = selection.toString().trim();
+    }
+
+    function hidePdfAddButton() {
+        document.getElementById("addToNoteBtn").style.display = 'none';
+    }
+
+    function loadPdfInViewer(caseId, file, page) {
+
+        // 1. Build ABSOLUTE backend URL
+        const pdfUrl =
+            `${window.location.origin}/LegalAssistant/Document` +
+            `?casePublicId=${caseId}&fileName=${encodeURIComponent(file)}`;
+
+        // 2. Encode for PDF.js
+        const encodedPdfUrl = encodeURIComponent(pdfUrl);
+
+        // 3. Build viewer URL
+        let viewerUrl = `/lib/pdfjs/web/viewer.html?file=${encodedPdfUrl}`;
+
+        // 4. Add page
+        if (!isNaN(page)) {
+            viewerUrl += `#page=${page}`;
+        }
+
+        // 5. Load into iframe
+        document.getElementById("pdfIframe").src = viewerUrl;
+
+        attachPdfSelectionHandler();
+    }
+
+    window.addEventListener("pdfjs-ready", () => {
+        console.log("PdfViewer ready, instantiating…");
+
+        // make it available everywhere
+        window.viewer = new PdfViewer({
+            containerId: "pdfViewerBox",
+            canvasId: "pdfCanvas",
+            pageNumId: "pageNum",
+            pageCountId: "pageCount"
+        });
+
+        // 🔹 Hook up buttons once viewer exists
+        document.getElementById("prevPage")
+            .addEventListener("click", () => window.viewer.prevPage());
+
+        document.getElementById("nextPage")
+            .addEventListener("click", () => window.viewer.nextPage());
+    });
+</script>
+
+<!-- Diary functions -->
+<script>
+    $(document).ready(function () {
+
+        const caseId = document.body.getAttribute("data-caseid");
+
+        loadCaseDiary();
+
+        function loadCaseDiary() {
+            //const caseId = $('#casePublicId').val();            
+            const container = document.getElementById('caseDiaryBody');
+            container.innerHTML = '<div class="text-muted">⏳ Loading diary entries...</div>';
+
+            fetch(`/LegalAssistant/${caseId}/DiaryEntries`)
+                .then(res => res.json())
+                .then(entries => {
+                    if (!entries.length) {
+                        container.innerHTML = "<div class='text-muted'>📭 No entries found.</div>";
+                        return;
+                    }
+
+                    const html = entries.map(e => `
+                            <div class="mb-3 border-bottom pb-2">
+                                <div class="small text-muted">
+                                    <strong>${e.addedBy}</strong> | ${new Date(e.createdAt).toLocaleString()}
+                                </div>
+                                <div class="mt-1">${escapeDiaryHtml(e.content)}</div>
+                            </div>
+                        `).join("");
+
+                    container.innerHTML = html;
+
+                    linkifyReferences('#caseDiaryBody');
+                });
+        }
+
+        function escapeDiaryHtml(text) {
+            return $('<div/>').text(text).html().replace(/\n/g, "<br>");
+        }
+
+        function linkifyReferences_ORIGINAL(containerSelector) {
+            const container = document.querySelector(containerSelector);
+            if (!container) return;
+
+            // Match: [1] SomeDocument.pdf — Page 2
+            //const regex = /\[(\d+)\]\s*([^\n]+?)\s*—\s*Page\s*(\d+)/g;
+            // safer: stop at <br> or newline or start of next [
+            const regex = /\[(\d+)\]\s*([^<\n]+?)\s*(?:—|–|-)\s*Page\s*(\d+)/g;
+
+            container.innerHTML = container.innerHTML.replace(regex, (match, index, docName, page) => {
+                const safeDocName = docName.trim();
+                const linkHtml = `<a href="#page-${page}" class="context-link"
+                    data-file="${safeDocName}" data-page="${page}">
+                    [${index}] ${safeDocName} — Page ${page}
+                </a>`;
+
+                return linkHtml;
+            });
+        }
+
+        function linkifyReferences(containerSelector) {
+            const container = document.querySelector(containerSelector);
+            if (!container) return;
+
+            let html = container.innerHTML;
+
+            // 1️⃣ Inline / references-style citations:
+            //    [ Harvi Impex Vs Sonu Aggarwal (1) (1).pdf (Page 19) ]
+            //    Works anywhere in the text (inline or in "References" section)
+            const inlineRegex = /\[\s*([^\]]+?)\s*\(Page\s*(\d+)\)\s*\]/g;
+
+            html = html.replace(inlineRegex, (match, docName, page) => {
+                const safeDocName = docName.trim();
+                return `<a href="#page-${page}" class="context-link bg-warning px-1 rounded text-dark fw-bold"
+                        data-file="${safeDocName}" data-page="${page}">
+                        [ ${safeDocName} (Page ${page}) ]
+                    </a>`;
+            });
+
+            // 2️⃣ (Optional) Old numeric style: [1] File.pdf — Page 2
+            const numberedRegex = /\[(\d+)\]\s*([^<\n]+?)\s*(?:—|–|-)\s*Page\s*(\d+)/g;
+
+            html = html.replace(numberedRegex, (match, index, docName, page) => {
+                const safeDocName = docName.trim();
+                return `<a href="#page-${page}" class="context-link"
+                        data-file="${safeDocName}" data-page="${page}">
+                        [${index}] ${safeDocName} — Page ${page}
+                    </a>`;
+            });
+
+            container.innerHTML = html;
+        }
+
+        document.getElementById("diaryForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+
+            const content = document.getElementById("diaryContent").value;
+            const source = document.getElementById("diarySource").value;
+            const casePublicId = caseId; //'@ViewBag.CasePublicId';
+
+            const saveBtn = document.getElementById("saveDiaryBtn");
+            const status = document.getElementById("saveStatus");
+
+            // Show spinner, disable button
+            status.style.display = "inline-block";
+            saveBtn.disabled = true;
+
+            fetch(`/LegalAssistant/${casePublicId}/AddDiaryEntry`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            })
+                .then(res => {
+                    status.style.display = "none";
+                    saveBtn.disabled = false;
+
+                    if (res.ok) {
+                        //alert("✅ Note saved.");
+                        showInfoToast("Note saved to diary.");
+                        
+                        //bootstrap.Modal.getInstance(document.getElementById('diaryModal')).hide();
+                        //$('#diaryModal').modal('hide');
+                        $('#diaryModal [data-dismiss="modal"]').trigger('click');
+
+                        loadCaseDiary();
+                        
+                        window.getSelection().removeAllRanges(); // 🧠 Clear selection to prevent 'Add to Note' reappear
+                    } else {
+                        alert("❌ Failed to save note.");
+                    }
+                })
+                .catch(err => {
+                    status.style.display = "none";
+                    saveBtn.disabled = false;
+                    alert("🚫 Error saving note.");
+                    console.error(err);
+                });
+        });
+
+        let selectedText = "";
+
+        document.addEventListener("mouseup", function (e) {
+            const selection = window.getSelection();
+            const text = selection.toString().trim();
+
+            // ✅ Check if selection is inside assistant message bubble
+            const isFromAI = selection.anchorNode?.parentElement?.closest('.chat-message.assistant');
+            if (text.length > 0 && isFromAI) {
+                selectedText = text;
+
+                const rect = selection.getRangeAt(0).getBoundingClientRect();
+                const btn = document.getElementById("addToNoteBtn");
+
+                btn.style.top = `${rect.top + window.scrollY - 40}px`;
+                btn.style.left = `${rect.left + window.scrollX}px`;
+                btn.style.display = 'inline-block';
+            } else {
+                document.getElementById("addToNoteBtn").style.display = 'none';
+            }
+        });
+
+        document.getElementById("addToNoteBtn").addEventListener("click", function () {
+            //document.getElementById("addToNoteBtn").style.display = 'none';
+            //showDiaryModal(selectedText, 'LLM-Selection');
+
+            const text = selectedPdfText || selectedText || "";
+            console.log("addToNoteBtn.click: " + text);
+            if (text.length > 0) {
+                document.getElementById("addToNoteBtn").style.display = 'none';
+                showDiaryModal(text, 'LLM-Selection');
+            }
+            hidePdfAddButton();
+        });
+    });
+    
+</script>
+
+<!-- Chat questions functions -->
+<script>
+    var connection = null;
+    var aiResponseBuffer = "";
+    var currentAiMessage = null;
+
+    let currentPdfFile = null;
+    let pdfDoc = null;
+    let currentPage = 1;
+
+    // Store loaded PDFs keyed by file name
+    const pdfCache = {}; // { fileName: { pdfDoc, numPages } }
+
+    const pdfViewerBox = document.getElementById('pdfViewerBox');
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    //const ctx = pdfCanvas.getContext('2d');
+
+    function showEmptyState(show) { emptyState.style.display = show ? '' : 'none'; }
+    
+    function stripHtml(html) {
+        return $("<div>").html(html).text().trim();
+    }
+
+    $(document).ready(function () {
+
+        const casePublicId = $("#casePublicId").val();
+
+        // Setup SignalR connection
+        connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chathub")
+            .build();
+
+        connection.start()
+            .then(() => {
+                console.log("✅ Connected to SignalR hub");
+
+                const chatId = document.body.getAttribute("data-chatid");
+                const pageContext = document.body.getAttribute("data-pagecontext");
+                const caseId = document.body.getAttribute("data-caseid");
+
+                // join the chat group with context
+                return connection.invoke("JoinChat", chatId, pageContext, caseId);
+        })
+        .catch(err => console.error("SignalR error:", err.toString()));
+
+        // 🔸 Enter key submit
+        $("#userQuestion").on("keypress", function (e) {
+            if (e.which === 13 && !$("#sendButton").prop("disabled")) {
+                sendMessage();
+                return false;
+            }
+        });
+
+        // 🔸 Click handler
+        $("#sendButton").on("click", sendMessage);
+
+        // 🔸 Streaming token updates
+        connection.on("ReceiveAIResponse_BEFORE_Implementing_markdownjs", function (responseId, token) {
+            //console.log("chunk:", responseId, token);
+
+            if (token === "[DONE]") {
+                console.log("✅ AI streaming complete");
+                $("#sendButton").prop("disabled", false);
+            } else {
+                // remove spinner if present
+                var spinner = currentAiMessage.siblings(".spinner-border");
+                if (spinner.length) spinner.remove();
+
+                aiResponseBuffer += token;
+                currentAiMessage.html(formatText(aiResponseBuffer));
+                //console.log(formatText(aiResponseBuffer));
+                // scroll as chunks arrive
+                $("#chatMessages").scrollTop($("#chatMessages")[0].scrollHeight);
+            }
+        });
+
+        connection.on("ReceiveAIResponse", function (responseId, token) {
+            if (token === "[DONE]") {
+                console.log("✅ AI streaming complete");
+                $("#sendButton").prop("disabled", false);
+
+                // OPTIONAL: Re-run highlight.js on all code blocks to ensure styling sticks
+                document.querySelectorAll('pre code').forEach((block) => {
+                    highlight.highlightElement(block);
+                });
+            } else {
+                // remove spinner if present
+                var spinner = currentAiMessage.siblings(".spinner-border");
+                if (spinner.length) spinner.remove();
+
+                // 1. Accumulate the raw markdown text
+                aiResponseBuffer += token;
+
+                // 2. Convert to HTML using the Library (Handles Tables, Bold, Code, Headers)
+                let htmlOutput = marked.parse(aiResponseBuffer);
+
+                // 3. Apply your custom "Page Marker" links [1] -> <a href...>
+                // We do this AFTER markdown parsing so it doesn't break syntax
+                htmlOutput = htmlOutput.replace(/\[(\d+)\]/g, (_, index) =>
+                    `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+                );
+
+                // 4. Update UI
+                currentAiMessage.html(htmlOutput);
+
+                // scroll as chunks arrive
+                $("#chatMessages").scrollTop($("#chatMessages")[0].scrollHeight);
+            }
+        });
+
+        // 🔸 Final formatted response
+        connection.on("ReceiveAIResponseFinal_BEFORE_Implementing_markdownjs", function (responseId, finalHtml) {
+            //console.log(finalHtml);
+            const formattedHtml = finalHtml.replace(/\n/g, "<br/>");
+
+            currentAiMessage.html(formattedHtml);
+
+            // 1) Extract the References block (if present)
+            const refMatch = finalHtml.match(/<div class="references[\s\S]*$/i);
+            const referencesHtml = refMatch ? refMatch[0] : "";
+
+            // 2) Append references *after* the streamed content; DON'T overwrite
+            if (referencesHtml) {
+                currentAiMessage.parent().append(referencesHtml);
+            }
+
+            // 🔧 Fix: Re-enable send button after full response
+            $("#sendButton").prop("disabled", false);
+
+            const br = document.createElement("br");
+            currentAiMessage.parent().append(br);
+
+            // ⬇️ Inject "Add to Case Diary" button
+            const button = document.createElement("button");
+            button.className = "btn btn-sm btn-outline-primary mt-2";
+            button.innerHTML = "📥 Add to Case Diary";
+            button.onclick = function () {
+                showDiaryModal(stripHtml(finalHtml), "LLM");
+            };
+
+            // Insert the button after the streaming-text span
+            currentAiMessage.parent().append(button);
+
+            // Scroll the chat box to the bottom after the full response is received
+            $("#chatMessages").scrollTop($("#chatMessages")[0].scrollHeight);
+        });
+
+        connection.on("ReceiveAIResponseFinal", function (responseId, finalRawMarkdown) {
+            // Treat the final input as Markdown, not just plain text
+            let formattedHtml = marked.parse(finalRawMarkdown);
+
+            // Apply custom citations again
+            formattedHtml = formattedHtml.replace(/\[(\d+)\]/g, (_, index) =>
+                `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+            );
+
+            currentAiMessage.html(formattedHtml);
+
+            // 1) Extract the References block logic...
+            // (Your existing logic for references and buttons remains exactly the same here)
+            const refMatch = formattedHtml.match(/<div class="references[\s\S]*$/i);
+            // ... rest of your code ...
+
+            // Ensure code blocks are highlighted
+            document.querySelectorAll('pre code').forEach((block) => {
+                highlight.highlightElement(block);
+            });
+        });
+
+        // 🔸 Click on context reference link inside AI answer
+
+        $(document).on("click", ".context-link", function (e) {
+            e.preventDefault(); // prevent default anchor jump
+
+            const file = $(this).data("file");
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            // Option 1: Try data-page
+            const pageAttr = $(this).data("page");
+            if (pageAttr) {
+                const page = parseInt(pageAttr, 10);
+                if (!isNaN(page)) {
+                    if (file && !isNaN(page)) {
+
+                        // ✅ 1. Switch to the "Documents" tab
+                        $('#documents-tab').tab('show'); // Bootstrap method
+                        // OR fallback click:
+                        // $('#documents-tab').trigger('click');
+
+                        // ✅ 2. Update UI for viewer
+                        $('#pdfTitle').text(`${file} • Page ${page}`);
+
+                        $('#caseAttachments').addClass('d-none');
+
+                        // Reveal the viewer & activate split
+                        $('#chatViewer').removeClass('d-none').addClass('d-flex');
+                        
+                        /*
+                        pdfViewerBox.style.display = 'block';
+                        pagingToolbar.classList.add("d-flex");
+                        pagingToolbar.style.display = "flex";
+                        */
+                        const casePublicId = $("#casePublicId").val();
+                        
+                        // ✅ 3. Build and load PDF
+                        const caseId = document.body.getAttribute("data-caseid");
+                        const encodedFileName = encodeURIComponent(file);
+                        const fileUrl = `/LegalAssistant/${caseId}/Document?fileName=${encodedFileName}`;
+
+                        // Build controller URL
+                        const pdfUrl = fileUrl;
+
+                        // Load and jump to correct page
+                        //window.viewer.loadUrl(pdfUrl, page);
+
+                        $('#viewerBox')
+                            .removeClass('d-none')
+                            .addClass('d-flex flex-column flex-grow-1 min-vh-0');
+
+                        // Load viewer into div
+                        loadPdfInViewer(caseId, file, page);
+
+                    } else {
+                        console.warn("❌ Missing file or invalid page number in context link.");
+                    }
+
+                    console.log(`🧭 Navigated to page ${page} (from data-page attr)`);
+                    return;
+                }
+            }
+
+            // (keep any other logic you had for other conditions here)
+        });
+        
+        $(document).on("click", ".btn-preview", function (e) {
+            e.preventDefault();
+
+            const file = $(this).data("file");
+            const pageAttr = $(this).data("page") || 1;
+            const page = parseInt(pageAttr, 10);
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            if (file && !isNaN(page)) {
+                
+                // ✅ 1. Switch to the "Documents" tab
+                $('#documents-tab').tab('show'); // Bootstrap method
+                
+                // ✅ 2. Update UI for viewer
+                $('#pdfTitle').text(`${file} • Page ${page}`);
+
+                $('#caseAttachments').addClass('d-none');
+
+                // Reveal the viewer & activate split
+                $('#chatViewer').removeClass('d-none').addClass('d-flex');
+                
+                const caseId = document.body.getAttribute("data-caseid");
+                const encodedFileName = encodeURIComponent(file);
+                const fileUrl = `/LegalAssistant/${caseId}/Document?fileName=${encodedFileName}`;
+                
+                $('#viewerBox')
+                    .removeClass('d-none')
+                    .addClass('d-flex flex-column flex-grow-1 min-vh-0');
+
+                // Load viewer into div
+                loadPdfInViewer(caseId, file, page);
+
+            } else {
+                console.warn("❌ Missing file or invalid page number for preview.");
+            }
+        });
+
+        $(document).on("click", ".btn-download", function (e) {
+            e.preventDefault();
+
+            const file = $(this).data("file");
+
+            if (file) {
+                const caseId = document.body.getAttribute("data-caseid");
+                const encodedFileName = encodeURIComponent(file);
+
+                // Build the download URL
+                const downloadUrl = `/LegalAssistant/${caseId}/Document?fileName=${encodedFileName}`;
+
+                console.log(`⬇️ Downloading: ${file}`);
+
+                // Trigger download by creating a hidden link
+                const link = document.createElement("a");
+                link.href = downloadUrl;
+                link.download = file; // suggest filename
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } else {
+                console.warn("❌ Missing file name for download.");
+            }
+        });
+
+        // 📎 Go to a specific page
+        function goToPdfPage(pageNumber, fileName = null) {
+            if (fileName) {
+                loadPdf(fileName, pageNumber);
+            } else if (pdfDoc) {
+                renderPage(pageNumber);
+            } else {
+                console.warn("⚠️ No PDF file specified and no document loaded.");
+            }
+        }
+
+        function loadPdf(fileName, pageNumber = 1) {
+
+            const casePublicId = $("#casePublicId").val();
+            const caseId = document.body.getAttribute("data-caseid");
+            const encodedFileName = encodeURIComponent(fileName);
+            const fileUrl = `/LegalAssistant/Cases/${caseId}/Document?fileName=${encodedFileName}`;
+
+            showLoading();
+
+            console.log(`📥 Loading PDF: ${fileName}...`);
+            pdfjsLib.getDocument(fileUrl).promise
+                .then(function (pdf) {
+                    if (!pdf) {
+                        hideLoading();
+                        throw new Error("PDF load failed — document is null");
+                    }
+
+                    // Clamp page number to valid range
+                    console.log(`From ${fileUrl}, fetching ${pageNumber} out of ${pdf.numPages}`);
+                    const validPage = Math.min(Math.max(pageNumber, 1), pdf.numPages);
+                    if (validPage !== pageNumber) {
+                        console.warn(`⚠ Page ${pageNumber} is out of range, using ${validPage} instead.`);
+                        return;
+                    }
+
+                    currentPdfFile = fileName;
+                    console.log(`✅ Loaded '${fileName}' with ${pdf.numPages} pages.`);
+                    showEmptyState(false);
+                    hideLoading();
+                    renderPage(pageNumber, pdf);
+                })
+                .catch(function (error) {
+                    hideLoading();
+                    console.error(`❌ Failed to load PDF '${fileName}':`, error);
+                });
+        }
+
+        function renderPage(pageNumber, pdfDocInstance) {
+            pdfDocInstance.getPage(pageNumber).then(function (page) {
+
+                const viewport = page.getViewport({ scale: 1.5 });
+
+                // Measure the actual container width (minus padding)
+                const containerWidth = pdfViewerBox.clientWidth - 16;
+                // Get unscaled page dimensions
+                const unscaledViewport = page.getViewport({ scale: 1 });
+                // Compute scale so PDF fits container width exactly
+                const scale = containerWidth / unscaledViewport.width;
+
+                //const viewport = page.getViewport({ scale: scale });
+
+                /*const canvas = document.getElementById("pdfCanvas");
+                const context = canvas.getContext("2d");
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;*/
+                pdfCanvas.height = viewport.height;
+                pdfCanvas.width = viewport.width;
+
+                /*page.render({
+                    canvasContext: context,
+                    viewport: viewport
+                });*/
+                const renderContext = {
+                    canvasContext: ctx,
+                    viewport: viewport
+                };
+                const span = document.getElementById("pdfDocName");
+                span.textContent = currentPdfFile;
+                span.title = currentPdfFile;
+
+                const small = document.getElementById("pdfPageInfo");
+                small.textContent = pageNumber;
+
+                page.render(renderContext);
+            });
+        }
+    });
+
+    // 💬 Send message
+    function sendMessage() {
+        const question = $("#userQuestion").val().trim();
+        if (question === "") return;
+
+        const chatBox = $("#chatMessages");
+        const timestamp = getFormattedTimestamp();
+        const uid = `id${Date.now()}`;
+
+        // user bubble
+        chatBox.append(`
+            <div class="question-box text-right">
+                <div>${escapeHtml(question)}</div>
+                <div class="meta">${timestamp}</div>
+            </div>
+        `);
+
+        // assistant placeholder bubble
+        chatBox.append(`
+            <div class="chat-block">
+                <div id="${uid}-answer" class="chat-message assistant tab-content"">
+                    <div class="message-content">
+                        <span class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+                        <span class="streaming-text">
+                            <i class="fas fa-robot"></i> Thinking
+                            <span class="dot one">.</span>
+                            <span class="dot two">.</span>
+                            <span class="dot three">.</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        `);
+
+        // hook streaming target
+        currentAiMessage = $(".chat-message.assistant").last().find(".streaming-text");
+        aiResponseBuffer = "";
+
+        $("#userQuestion").val("");
+        $("#sendButton").prop("disabled", true);
+
+        // get context identifiers
+        const chatId = document.body.getAttribute("data-chatid");
+        const pageContext = document.body.getAttribute("data-pagecontext");
+        const caseId = document.body.getAttribute("data-caseid");
+
+        connection.invoke("StreamAIResponse", chatId, question, uid)
+            .catch(err => {
+                console.error("❌", err.toString());
+                $("#sendButton").prop("disabled", false);
+            });
+
+        // scroll after sending
+        chatBox.scrollTop(chatBox[0].scrollHeight);
+    }
+
+    $('#btnCloseViewer').on('click', closePdfViewer);
+    
+    // Close viewer (return to single-column chat)
+    function closePdfViewer() {
+        
+        $('#caseAttachments').removeClass('d-none');
+
+        // Hide the viewer panel and reset layout
+        $('#chatViewer').addClass('d-none');
+      
+        // Reset UI content
+        $('#pdfDocName').text('').attr('title', '');
+      
+        // Optional: show the empty state (if you toggle visibility)
+        $('#emptyState').show();
+    }
+</script>
+
+<!-- Canned questions functions -->
+<script>
+    // Source array
+    const tLegalQuestionsWithTitles = [
+      { emoji: "💰", title: "Court Fee Payment", question: "Has the court fee been correctly paid based on the suit valuation?" },
+      { emoji: "⚖️", title: "Relief Undervaluation", question: "Have the reliefs prayed been undervalued to avoid court fees?" },
+      { emoji: "⏳", title: "Limitation Period", question: "Is the case filed within the prescribed limitation period?" },
+      { emoji: "📜", title: "Cause of Action", question: "When and how did the cause of action arise?" },
+      { emoji: "👥", title: "Party Joinder Issues", question: "Is there a non-joinder or misjoinder of parties?" },
+      { emoji: "📝", title: "Plaintiff Authorization", question: "Is the plaintiff authorized to file this suit (e.g., board resolution)?" },
+      { emoji: "📢", title: "Ex Parte/Interim Order", question: "Is an ex parte or interim order relevant here?" },
+      { emoji: "📂", title: "Supporting Documents", question: "Has the plaintiff filed all supporting documents?" },
+      { emoji: "⚖️", title: "Onus of Proof", question: "Has the plaintiff discharged the onus of proof?" },
+      { emoji: "🙅‍♂️", title: "Denial of Allegations", question: "Has the defendant categorically denied the allegations?" },
+      { emoji: "✅", title: "Admissions", question: "Has the defendant made any admissions?" },
+      { emoji: "💵", title: "Pre-Suit Interest", question: "Has the plaintiff sought pre-suit interest and paid court fees on it?" }
+      /*{ emoji: "📄", title: "Agreed Interest", question: "Has interest been sought, and where is it agreed between the parties?" }*/
+    ];
+
+    const grid = document.getElementById('legalQuestionsGrid');
+
+    // 1) Hide-once helper
+    function hideWelcome() {
+        const el = document.getElementById('welcomeMessage');
+        if (!el) return;                 // already gone
+        el.classList.add('fade-out');
+        el.addEventListener('transitionend', () => el.remove(), { once: true });
+    }
+
+    function getBadgeColor(title) {
+        const lower = title.toLowerCase();
+        if (lower.includes("fee") || lower.includes("interest")) return "#D1FADF"; // green tint
+        if (lower.includes("limitation") || lower.includes("time")) return "#FDE68A"; // yellow tint
+        if (lower.includes("cause")) return "#FBCFE8"; // pink tint
+        if (lower.includes("party") || lower.includes("joinder")) return "#BFDBFE"; // blue tint
+        if (lower.includes("authorization")) return "#E9D5FF"; // purple tint
+        if (lower.includes("order")) return "#FCA5A5"; // red tint
+        if (lower.includes("document") || lower.includes("proof")) return "#FDE2E4"; // peach tint
+        if (lower.includes("denial") || lower.includes("admission")) return "#FFE4E6"; // light rose
+        if (lower.includes("agreement") || lower.includes("agreed")) return "#E0F2FE"; // sky tint
+        return "#E5E7EB"; // default gray
+    }
+
+    tLegalQuestionsWithTitles.forEach(item => {
+      const chip = document.createElement('span');
+      chip.className = 'example-chip';
+      chip.dataset.example = item.title; // optional data attribute
+      chip.title = item.question; // tooltip with full question
+      //chip.innerHTML = `<span style="margin-right:4px;">${item.emoji}</span>${item.title}`;
+      //chip.innerHTML = `<span class="emoji-badge">${item.emoji}</span>${item.title}`;
+      chip.innerHTML = `<span class="emoji-badge"
+                        style="background-color:${getBadgeColor(item.title)}">${item.emoji}</span>${item.title}`;
+
+
+      chip.addEventListener('click', () => {
+        document.getElementById('userQuestion').value = item.question;
+        document.getElementById('sendButton').click();
+      });
+
+      grid.appendChild(chip);
+    });
+</script>
+
+<!-- Diary functions -->
+<script>
+    function showDiaryModal(text, source) {
+        document.getElementById("diaryContent").value = text;
+        document.getElementById("diarySource").value = source;
+        const modal = new bootstrap.Modal(document.getElementById("diaryModal"));
+        modal.show();
+    }
+</script>
+
+<!-- Helper functions -->
+<script>
+    // helper: timestamp
+    function getFormattedTimestamp() {
+        const now = new Date();
+        return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // helper: text formatter
+    function formatText(text) {
+        text = escapeHtml(text);
+        text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+        text = text.replace(/\n/g, "<br>");
+        text = text.replace(/- (.*?)(?=<br>|$)/g, "<ul><li>$1</li></ul>");
+        text = text.replace(/<\/ul><ul>/g, "");
+        text = text.replace(/\[(\d+)\]/g, (_, index) =>
+            `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+        );
+        return text;
+    }
+
+    // helper: escape HTML
+    function escapeHtml(text) {
+        return $('<div/>').text(text).html();
+    }
+</script>
+
+<!-- Document upload functions -->
+<script>
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+    document.addEventListener("DOMContentLoaded", function () {
+        const casePublicId = $("#casePublicId").val();
+        initializeSingleFilePondUploader({
+            inputSelector: "#attachmentUpload",
+            statusAreaSelector: "#uploadStatus",
+            postUrl: `@Model.PublicId/AttachDocument`, // Your actual upload endpoint
+            acceptedFileTypes: ["application/pdf"],
+            onUploadComplete: function () {
+                // Show spinner
+                showAttachmentSpinner();
+
+                // Refresh the attachment list
+                    $("#attachment-list").load(`/LegalAssistant/Cases/@Model.PublicId/Attachments`, function () {
+                    hideAttachmentSpinner();
+                });
+            }
+        });
+    });
+</script>
+
+<script>
+    // Tiny JS to keep tabs & dropdown in sync + show tools only on 1st tab
+    // sync: dropdown -> tabs
+    $('#tabSelectMobile').on('change', function () {
+        var target = $(this).val();
+        $('#custom-tabs-four-tab a[href="' + target + '"]').tab('show'); // triggers shown.bs.tab
+    });
+
+    // sync: tabs -> dropdown, and control ViewMode visibility
+    $('#custom-tabs-four-tab a[data-toggle="pill"]').on('shown.bs.tab', function (e) {
+        var target = $(e.target).attr('href');
+        // update dropdown
+        $('#tabSelectMobile').val(target);
+        // show View Mode only for Home
+        if (target === '#custom-tabs-four-details') {
+            $('#viewModeToggle').show();
+        } else {
+            $('#viewModeToggle').hide();
+        }
+    });
+
+    // initial visibility on load
+    (function init() {
+        var active = $('#custom-tabs-four-tab a.nav-link.active').attr('href') || '#custom-tabs-four-details';
+        $('#tabSelectMobile').val(active);
+        if (active === '#custom-tabs-four-details') $('#viewModeToggle').show(); else $('#viewModeToggle').hide();
+    })();
+</script>

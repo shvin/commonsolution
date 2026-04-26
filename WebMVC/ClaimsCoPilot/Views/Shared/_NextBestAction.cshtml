@@ -1,0 +1,518 @@
+﻿@using ClaimsCoPilot.Models
+@model ClaimViewModel
+@{
+    var claimPublicId = ViewBag.claimPublicId;
+    var claim = ViewBag.ClaimDetail as CS.Services.ClaimsGenie.Entities.ClaimFNOLEntity;
+}
+
+<!-- Column Headers -->
+<div class="grid-header">
+    <div>✅ Task</div>
+    <div>📄 Description</div>
+    <div>👤 Assigned</div>
+    <div></div>
+    @* <div>🎯 Action</div> *@
+</div>
+
+<div id="task-container">
+    <div class="d-flex flex-column justify-content-center align-items-center text-muted p-4" style="min-height:200px;">
+        
+        <div class="d-flex justify-content-center align-items-center text-muted p-4">
+          <span>⚡AI has not generated any next best actions yet.</span>
+        </div>
+
+        <!-- Spinner OVERLAY (hidden initially) -->
+        <div id="NBASpinner" class="fade-overlay mt-1" style="display: none;">
+            <div class="d-flex justify-content-center align-items-center text-muted p-4">
+                <div class="spinner-border text-primary mr-2" role="status">
+                </div>
+                <div class="loader-text mt-2">
+                    <span class="loader-message text-muted">Determining Next Best Actions...</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Notes below grid -->
+<div id="notes-box" class="alert alert-info d-none"></div>
+
+<script>
+    function showNBALoader() {
+        const spinner = document.getElementById("NBASpinner");
+        //spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideNBALoader() {
+        const spinner = document.getElementById("NBASpinner");
+        //spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+    // Static emoji lookup
+    const emojiMap = {
+        "Evelyn Carter": "👩‍💼",
+        "Michael Thompson": "🕵️",
+        "Linda Nguyen": "👮",
+        "Claims Analyst": "📊",
+        "Claims Investigator": "🔍",
+        "Security Specialist": "🎥"
+    };
+
+    // Task title emoji lookup
+    const taskEmojiMap = [
+        { keyword: "Review", emoji: "📝" },
+        { keyword: "Investigate", emoji: "🔍" },
+        { keyword: "Evaluate", emoji: "🎥" },
+        { keyword: "Request", emoji: "📩" },
+        { keyword: "Analyze", emoji: "📊" }
+    ];
+
+    function getTaskEmoji(title) {
+        for (const item of taskEmojiMap) {
+            if (title.toLowerCase().includes(item.keyword.toLowerCase())) {
+                return item.emoji;
+            }
+        }
+        return "📌"; // fallback
+    }
+
+    // Map action keywords → display labels and CSS classes
+    function getActionMeta(action) {
+        switch (action) {
+            case "Add":
+                return { label: "Assign Task", css: "badge-new" };
+            case "Update":
+                return { label: "Assigned", css: "badge-updated" };
+            case "Remove":
+                return { label: "No longer valid", css: "badge-removed" };
+            default:
+                return { label: action, css: "badge-secondary" };
+        }
+    }
+
+    // Sample JSON
+    const tasks_ORIGINAL = [
+        {
+            "TaskId": "T1",
+            "Title": "Review Witness Statement for Consistency",
+            "Description": "Analyze the witness statement provided by Sarah Connors for consistency with other evidence and statements regarding the slip and fall incident.",
+            "Notes": "The witness statement suggests potential exaggeration or intentionality in the claimant's actions, which could affect the claim's validity.",
+            "AssignedTo": "Evelyn Carter",
+            "Role": "Claims Analyst",
+            "ConfidenceScore": 0.9,
+            "Action": "Add"
+        },
+        {
+            "TaskId": "T2",
+            "Title": "Investigate Claimant's Injury History",
+            "Description": "Investigate James Richardson's past injury claims and medical history to verify the consistency of his current injury claims with past incidents.",
+            "Notes": "The primary care visit summary indicates a history of similar injuries, which may be relevant to the current claim.",
+            "AssignedTo": "Michael Thompson",
+            "Role": "Claims Investigator",
+            "ConfidenceScore": 0.72,
+            "Action": "Update"
+        },
+        {
+            "TaskId": "T3",
+            "Title": "Evaluate Surveillance Footage",
+            "Description": "Request and review surveillance footage from the supermarket to verify the witness's account of the incident and the claimant's behavior before and after the fall.",
+            "Notes": "The witness mentioned the claimant's unusual behavior and apparent awareness of the cameras, which could be corroborated by footage.",
+            "AssignedTo": "Linda Nguyen",
+            "Role": "Security Specialist",
+            "ConfidenceScore": 0.55,
+            "Action": "Remove"
+        }
+    ];
+
+    function renderTasks(tasks) {
+        const container = document.getElementById("task-container");
+
+        container.innerHTML = "";
+
+        tasks.forEach(t => {
+            const { label, css } = getActionMeta(t.Action);
+
+            // Confidence style
+            let confClass = "conf-high";
+            if (t.ConfidenceScore < 0.85 && t.ConfidenceScore >= 0.6) confClass = "conf-medium";
+            if (t.ConfidenceScore < 0.6) confClass = "conf-low";
+
+            const actionBadge = `<span class="task-badge ${css} ${confClass}">
+            ${label}
+          </span>`;
+
+            // User Action mapping
+            let userAction = "";
+            /*
+            if (t.Action === "Add" || t.Action === "Update") {
+                userAction = `
+                <div class="d-flex align-items-center">
+                  <label class="switch mb-0">
+                    <input type="checkbox" name="userAction${t.TaskId}">
+                    <span class="slider"></span>
+                  </label>
+                  <span class="toggle-label">Pending</span>
+                </div>
+              `;
+            }
+            */
+
+            // Emoji for AssignedTo and Role
+            const assignedEmoji = emojiMap[t.AssignedTo] || "👤";
+            const roleEmoji = emojiMap[t.Role] || "💼";
+
+            // Shorten Task Title + Description
+            const shortTitle = t.Title.length > 30 ? t.Title.substring(0, 30) + "..." : t.Title;
+            const shortDesc = t.Description.length > 40 ? t.Description.substring(0, 40) + "..." : t.Description;
+
+            const row = document.createElement("div");
+            row.className = "task-card";
+            row.setAttribute("data-notes", t.Notes);
+
+            row.innerHTML = `
+            <div class="task-text" title="${t.Title}">${getTaskEmoji(t.Title)} ${shortTitle}</div>
+            <div class="task-text" title="${t.Description}">${shortDesc}</div>
+            <div class="task-assigned">
+              <strong>${assignedEmoji} ${t.AssignedTo}</strong>
+              <span class="task-role">${roleEmoji} ${t.Role}</span>
+            </div>
+            <div>${actionBadge}</div>
+            <div>${userAction}</div>
+          `;
+
+            // Row click → show notes
+            row.addEventListener("click", () => {
+                document.querySelectorAll(".task-card").forEach(r => r.classList.remove("active"));
+                row.classList.add("active");
+
+                const notesBox = document.getElementById("notes-box");
+                notesBox.textContent = "🗒️ Notes: " + t.Notes;
+                notesBox.classList.remove("d-none");
+            });
+
+            // Prevent toggle click from bubbling
+            row.querySelectorAll("input[type=checkbox]").forEach(cb => {
+                cb.addEventListener("click", e => e.stopPropagation());
+            });
+
+            container.appendChild(row);
+        });
+    }
+
+    //renderTasks();
+
+    // Store the current in-memory actions
+    let existingNextBestActions = [];
+
+    async function refreshNextBestActions() {
+        try {
+            //showNBALoader()
+
+            // wait 10 seconds before calling endpoint
+            await delay(10000);
+
+            const apiResponse = await fetch(`/@Model.Tenant/claims/@claimPublicId/FetchNextBestActions`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    existingNextBestActionsJson: existingNextBestActions
+                })
+            });
+
+            if (!apiResponse.ok) {
+                throw new Error(`HTTP error! Status: ${apiResponse.status}`);
+            }
+
+            let data = await apiResponse.json();
+
+            // Merge logic based on Action
+            data.forEach(task => {
+                console.log("🔎 Incoming task:", task);
+                
+                const action = task.action || task.Action; // handle both cases
+                
+                console.log(`➡️ Action=Add, TaskId=${task.TaskId}`);
+
+                if (action === "Add") {
+                    console.log(`➡️ Adding ${task.TaskId}`);
+
+                    if (!existingNextBestActions.some(t => t.TaskId === task.TaskId)) {
+                        existingNextBestActions.push(task);
+                        console.log(`✅ Added new task ${task.TaskId}`);
+                    } else {
+                        console.log(`⚠️ Task ${task.TaskId} already exists, skipping add`);
+                    }
+                }
+                else if (action === "Update") {
+                    console.log(`➡️ Updating ${task.TaskId}`);
+
+                    const index = existingNextBestActions.findIndex(t => t.TaskId === task.TaskId);
+                    if (index !== -1) {
+                        console.log(`✏️ Replacing existing task ${task.TaskId}`);
+                        existingNextBestActions[index] = task;   // 👈 replace completely
+                    } else {
+                        console.log(`⚠️ Task ${task.TaskId} not found, adding as new`);
+                        existingNextBestActions.push(task);
+                    }
+                }
+                else {
+                    console.log(`❓ Unknown action '${action}' for TaskId=${task.TaskId}`);
+                }
+            });
+
+            // After processing all tasks
+            console.log("📋 Current existingNextBestActions:", existingNextBestActions);
+
+            renderTasks(data);
+
+            $("#docStatus").text("✅ Processing complete!");
+        }
+        catch (err) {
+            console.error("❌ Failed to refresh claim metrics", err);
+            $("#docStatus").text("❌ Error processing documents");
+        }
+        finally {
+            //hideNBALoader();
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        @if (Model.ClaimType == ClaimType.Fnol)
+        {
+            @:refreshNextBestActions();
+        }
+    });
+
+</script>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+    body {
+        font-family: 'Inter', sans-serif;
+        font-weight: 400; /* base weight */
+    }
+    
+    .grid-header {
+        display: grid;
+        grid-template-columns: 3fr 3fr 2.5fr 1.5fr;
+        font-weight: 600;
+        padding: 10px 20px;
+        margin-top: 20px;
+        margin-bottom: 10px;
+        text-align: left;
+        column-gap: 20px; /* spacing between columns */
+        font-weight: 600; /* strong emphasis */
+        font-size: 0.75rem;
+        letter-spacing: 0.3px;
+        color: #444;
+    }
+
+    .task-card {
+        display: grid;
+        grid-template-columns: 3fr 3fr 2.5fr 1.5fr;
+        align-items: center;
+        background: #fff;
+        border-radius: 40px;
+        padding: 6px 22px;
+        margin: 12px 0;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        transition: transform 0.2s, background 0.3s;
+        cursor: pointer;
+        text-align: left;
+        column-gap: 20px; /* spacing between columns */
+        font-weight: 400; /* normal for readability */
+        font-size: 0.9rem;
+        color: #222;
+    }
+
+        .task-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .task-card.active {
+            background: #e9f7ff;
+        }
+
+    .task-text {
+        font-size: 0.9rem;
+        color: #222;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .task-assigned {
+        display: flex;
+        flex-direction: column;
+        font-size: 0.9rem;
+    }
+
+        .task-assigned strong {
+            font-weight: 600;
+        }
+
+    .task-role {
+        font-size: 0.8rem;
+        color: #666;
+    }
+
+    .task-badge {
+        border-radius: 10px;
+        padding: 6px 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-align: center;
+        min-width: 110px;
+        display: inline-block;
+    }
+    /* Action base colors */
+    .badge-new {
+        background: #28a745;
+        color: #fff;
+    }
+
+    .badge-updated {
+        background: #ffc107;
+        color: #212529;
+    }
+
+    .badge-removed {
+        background: #dc3545;
+        color: #fff;
+    }
+    /* Confidence shades */
+    .conf-high {
+        opacity: 1;
+    }
+
+    .conf-medium {
+        opacity: 0.85;
+    }
+    /* Low confidence → pastel background */
+    .badge-new.conf-low {
+        background: #c3e6cb;
+        color: #155724;
+    }
+
+    .badge-updated.conf-low {
+        background: #ffeeba;
+        color: #856404;
+    }
+
+    .badge-removed.conf-low {
+        background: #f5c6cb;
+        color: #721c24;
+    }
+
+    .form-check-label {
+        margin-left: 4px;
+    }
+
+    #notes-box {
+        margin-top: 20px;
+    }
+
+    /* Task title (slightly stronger) */
+    .task-text {
+        font-weight: 500; /* medium emphasis */
+        font-size: 0.72rem;
+    }
+
+    /* Assigned person name */
+    .task-assigned strong {
+        font-weight: 600; /* bold for names */
+        font-size: 0.7rem;
+    }
+
+    /* Assigned role (lighter) */
+    .task-role {
+        font-weight: 400;
+        font-size: 0.7rem;
+        color: #666;
+    }
+
+    /* Suggested Action badges */
+    .task-badge {
+        font-weight: 600; /* strong so it stands out */
+        font-size: 0.62rem;
+        letter-spacing: 0.2px;
+        text-transform: uppercase;
+    }
+
+    /* Notes box */
+    #notes-box {
+        font-weight: 400;
+        font-size: 0.9rem;
+    }
+
+    /* Toggle switch wrapper */
+    .switch {
+        position: relative;
+        display: inline-block;
+        width: 46px;
+        height: 24px;
+        margin-right: 8px;
+    }
+
+        /* Hide default checkbox */
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+    /* Slider track */
+    .slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #ccc;
+        transition: 0.4s;
+        border-radius: 34px;
+    }
+
+        /* Slider knob */
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.4s;
+            border-radius: 50%;
+        }
+
+    /* Checked state */
+    .switch input:checked + .slider {
+        background-color: #28a745;
+    }
+
+        .switch input:checked + .slider:before {
+            transform: translateX(22px);
+        }
+
+    /* Label next to toggle */
+    .toggle-label {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: #444;
+        vertical-align: middle;
+    }
+
+    .grid-header > div,
+    .task-card > div {
+        text-align: left !important;
+    }
+
+</style>

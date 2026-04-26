@@ -1,0 +1,237 @@
+﻿@{
+    ViewData["Title"] = "Invoice Upload";
+    Layout = "~/Views/Shared/_LayoutGemini.cshtml";
+}
+<style>
+    .upload-zone {
+        border: 2px dashed #dadce0;
+        border-radius: 12px;
+        padding: 4rem 2rem;
+        text-align: center;
+        background: #f8f9fa;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .upload-zone:hover { border-color: #1967d2; background-color: #e8f0fe; }
+    .upload-zone.drag-active { border-color: #1967d2; background-color: #d2e3fc; transform: scale(1.02); }
+
+    .preview-container {
+        border: 1px solid #dadce0;
+        border-radius: 12px;
+        padding: 20px;
+        background: #fff;
+    }
+    .result-card {
+        border-left: 5px solid #1967d2;
+        background: #fff;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        border-radius: 4px;
+    }
+    .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+    @@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+
+<div class="container-fluid p-4">
+    
+    <div class="text-center mb-5">
+        <h2 class="font-weight-bold">Invoice Authenticity Guard</h2>
+        <p class="text-muted">Upload an invoice to detect digital alterations via Server-Side Analysis.</p>
+    </div>
+
+    <!-- Features Grid -->
+    <div class="row justify-content-center mb-5">
+        <div class="col-md-3 text-center">
+            <div class="text-primary mb-2"><i class="fas fa-bolt fa-2x"></i></div>
+            <h6 class="font-weight-bold">Instant Analysis</h6>
+        </div>
+        <div class="col-md-3 text-center">
+            <div class="text-success mb-2"><i class="fas fa-shield-alt fa-2x"></i></div>
+            <h6 class="font-weight-bold">Fraud Detection</h6>
+        </div>
+        <div class="col-md-3 text-center">
+            <div class="text-info mb-2"><i class="fas fa-search fa-2x"></i></div>
+            <h6 class="font-weight-bold">Visual Inspection</h6>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            
+            <!-- STATE 1: UPLOAD ZONE -->
+            <!-- FIX: Removed onclick attribute, ID only -->
+            <div id="drop-area" class="upload-zone">
+                <i class="fas fa-cloud-upload-alt text-muted mb-3" style="font-size: 3rem;"></i>
+                <h5>Click to upload or drag and drop</h5>
+                <p class="text-muted small">Supports JPG, PNG (Max 5MB)</p>
+            </div>
+            
+            <!-- FIX: Input moved OUTSIDE the drop-area div -->
+            <input type="file" id="fileInput" class="d-none" accept="image/*">
+
+            <!-- STATE 2: PREVIEW -->
+            <div id="preview-area" class="preview-container d-none fade-in">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="font-weight-bold text-muted">Selected File</span>
+                    <button onclick="app.reset()" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-times mr-1"></i> Change File
+                    </button>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-5">
+                        <div class="bg-light rounded p-2 text-center border" style="height: 300px; display:flex; align-items:center; justify-content:center;">
+                            <img id="img-preview" src="" style="max-width:100%; max-height:100%; object-fit:contain;">
+                        </div>
+                        <div class="text-center mt-2 small text-truncate font-weight-bold" id="filename"></div>
+                    </div>
+
+                    <div class="col-md-7 d-flex flex-column justify-content-center">
+                        <button id="analyze-btn" onclick="app.submitToServer()" class="btn btn-primary btn-lg shadow-sm">
+                            Run Analysis <i class="fas fa-arrow-right ml-2"></i>
+                        </button>
+
+                        <button id="loading-btn" class="btn btn-primary btn-lg shadow-sm d-none" disabled>
+                            <span class="spinner-border spinner-border-sm mr-2"></span> Processing...
+                        </button>
+                        
+                        <div id="server-error" class="alert alert-danger mt-3 d-none"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STATE 3: RESULTS -->
+            <div id="result-area" class="mt-4 d-none fade-in"></div>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const app = {
+            file: null,
+
+            init: function() {
+                const dropArea = $('#drop-area');
+                const fileInput = $('#fileInput');
+
+                // FIX: Handle click logic here in JS
+                dropArea.on('click', () => {
+                    fileInput.click();
+                });
+
+                // Drag and Drop Events
+                dropArea.on('dragover', (e) => { e.preventDefault(); dropArea.addClass('drag-active'); });
+                dropArea.on('dragleave', (e) => { e.preventDefault(); dropArea.removeClass('drag-active'); });
+                
+                dropArea.on('drop', (e) => {
+                    e.preventDefault();
+                    dropArea.removeClass('drag-active');
+                    const files = e.originalEvent.dataTransfer.files;
+                    if (files.length) this.handleFile(files[0]);
+                });
+
+                // File Input Change Event
+                fileInput.on('change', (e) => {
+                    if (e.target.files.length) this.handleFile(e.target.files[0]);
+                });
+            },
+
+            handleFile: function(file) {
+                if (!file.type.startsWith('image/')) { alert('Please upload an image.'); return; }
+                
+                this.file = file;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    $('#img-preview').attr('src', e.target.result);
+                    $('#filename').text(file.name);
+                    
+                    $('#drop-area').addClass('d-none');
+                    $('#preview-area').removeClass('d-none');
+                    $('#result-area').addClass('d-none');
+                };
+                reader.readAsDataURL(file);
+            },
+
+            reset: function() {
+                this.file = null;
+                $('#fileInput').val('');
+                $('#drop-area').removeClass('d-none');
+                $('#preview-area').addClass('d-none');
+                $('#result-area').addClass('d-none');
+                $('#server-error').addClass('d-none');
+            },
+
+            submitToServer: function() {
+                if (!this.file) return;
+
+                const formData = new FormData();
+                formData.append('file', this.file);
+
+                $('#analyze-btn').addClass('d-none');
+                $('#loading-btn').removeClass('d-none');
+                $('#server-error').addClass('d-none');
+
+                $.ajax({
+                    url: '/Invoice/Analyze',
+                    type: 'POST',
+                    data: formData,
+                    processData: false, 
+                    contentType: false, 
+                    success: (response) => {
+                        this.renderResult(response);
+                    },
+                    error: (xhr) => {
+                        console.error(xhr);
+                        $('#server-error').text("Server Error: " + (xhr.responseJSON?.error || xhr.statusText)).removeClass('d-none');
+                    },
+                    complete: () => {
+                        $('#analyze-btn').removeClass('d-none');
+                        $('#loading-btn').addClass('d-none');
+                    }
+                });
+            },
+
+            renderResult: function(data) {
+                const isAuth = data.isAuthentic;
+                const colorClass = isAuth ? 'success' : 'danger';
+                const iconClass = isAuth ? 'fa-check-circle' : 'fa-exclamation-triangle';
+                
+                let redFlagsHtml = '';
+                if (data.redFlags && data.redFlags.length > 0) {
+                    redFlagsHtml = `<div class="alert alert-warning mt-3"><i class="fas fa-flag mr-1"></i> ${data.redFlags.join(', ')}</div>`;
+                }
+
+                const html = `
+                    <div class="result-card p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h4 class="mb-0 text-${colorClass}"><i class="fas ${iconClass} mr-2"></i>${isAuth ? 'Likely Authentic' : 'Potential Fraud'}</h4>
+                            <span class="badge badge-light border px-3 py-2">Score: ${data.confidenceScore}%</span>
+                        </div>
+                        <p class="lead" style="font-size: 1.1rem;">${data.summary}</p>
+                        <div class="row mt-4">
+                            <div class="col-md-6">
+                                <h6 class="text-muted font-weight-bold text-uppercase small">Extracted Data</h6>
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item px-0 py-2 d-flex justify-content-between"><span>Merchant</span> <strong>${data.extractedMerchant}</strong></li>
+                                    <li class="list-group-item px-0 py-2 d-flex justify-content-between"><span>Total</span> <strong>${data.extractedTotal}</strong></li>
+                                </ul>
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="text-muted font-weight-bold text-uppercase small">Reasoning</h6>
+                                <ul class="small text-muted pl-3">${data.detailedReasoning.map(r => `<li>${r}</li>`).join('')}</ul>
+                            </div>
+                        </div>
+                        ${redFlagsHtml}
+                    </div>`;
+
+                $('#result-area').html(html).removeClass('d-none');
+                $('html, body').animate({ scrollTop: $("#result-area").offset().top - 80 }, 500);
+            }
+        };
+
+        $(document).ready(function() {
+            app.init();
+        });
+    </script>
+}

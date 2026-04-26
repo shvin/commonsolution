@@ -1,0 +1,2002 @@
+﻿@using LegalCoPilot.Models
+@model CS.Base.Domain.Case.LegalCaseDto
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Case Assistant";
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+    var casePublicId = ViewBag.CasePublicId;
+    ViewData["PageContext"] = "CaseDetails";
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
+<!-- Highlight.js for code styling -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+
+<!-- Page Layout -->
+<style>
+    .chat-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .chat-area-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+    }
+
+    .settings-column {
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .settings-tab-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+
+    .settings-column .nav-tabs .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: #5f6368;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+    .settings-column .nav-tabs .nav-link.active {
+        border-color: #1967d2;
+        color: #1967d2;
+        background: transparent;
+    }
+
+    .chat-container {
+        padding: 20px;
+        flex: 1;
+    }
+
+    .msg-row {
+        display: flex;
+        margin-top: 20px;
+        margin-bottom: 20px;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .msg-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        margin-right: 15px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    .msg-user .msg-avatar {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+
+    .msg-ai .msg-avatar {
+        background: linear-gradient(135deg, #4285f4, #9b72cb);
+        color: #fff;
+    }
+
+    .msg-content {
+        flex: 1;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #3c4043;
+        padding-top: 3px;
+    }
+
+    .prompt-footer {
+        padding: 18px;
+        background: #fff;
+        width: 100%;
+        box-sizing: border-box;
+        border-top: 1px solid transparent;
+    }
+
+    .prompt-input-wrapper {
+        background-color: #f1f3f4;
+        border-radius: 24px;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        transition: background 0.2s;
+        width: 100%;
+    }
+
+        .prompt-input-wrapper:focus-within {
+            background-color: #fff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+
+    .prompt-input {
+        border: none;
+        background: transparent;
+        width: 100%;
+        outline: none;
+        font-size: 1rem;
+    }
+
+    .send-btn {
+        cursor: pointer;
+        color: #dadce0;
+        transition: color 0.2s;
+    }
+
+        .send-btn.active {
+            color: #1967d2;
+        }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: Chat Column takes available space (approx 60%) */
+        .chat-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* FIX: Settings Column gets fixed height (approx 40%) */
+        .settings-column {
+            width: 100%;
+            height: 40vh; /* FIXED HEIGHT prevents expansion */
+            flex: none; /* Don't grow/shrink */
+            border-left: none;
+            border-top: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Ensure inner content scrolls within the 40vh */
+        .settings-tab-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+    }
+</style>
+
+<!-- Attachments -->
+<style>
+    /* Overlay spinner on attachment list */
+    .attachment-spinner-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 50;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(2px); /* ✅ background blur */
+        -webkit-backdrop-filter: blur(2px);
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: center;
+        text-align: center;
+        padding-top: 40px; /* Adjust spinner vertical position */
+        border-radius: 0.25rem;
+        pointer-events: all; /* ✅ block interaction below */
+    }
+
+    .attachment-spinner-overlay .spinner-border {
+        width: 3rem !important;
+        height: 3rem !important;
+        min-width: 3rem;
+        min-height: 3rem;
+        aspect-ratio: 1 /1;
+        border-width: 0.35rem;
+    }
+
+    #attachment-list-container {
+        min-height: 150px;
+    }
+
+    /* Loader text style */
+    .attachment-spinner-overlay .loader-text {
+        margin-top: 1rem;
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #333;
+    }
+</style>
+
+<!-- Document Viewer -->
+<style>
+    .doc-viewer {
+        min-width: 0; /* allow content to shrink properly */
+        min-height: 0; /* allow flex to fill */
+        overflow: hidden;
+    }
+</style>
+
+<style>
+    .welcome-message {
+        background: #f9fafb;
+        padding: .75rem 1rem;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+    }
+</style>
+
+<!-- New Chat and Tokens -->
+<style>
+    /* Header specific styles to match the screenshot */
+    .header-title {
+        font-size: 1.15rem;
+        font-weight: 600;
+        color: #202124;
+    }
+
+    .header-icon-btn {
+        color: #5f6368;
+        background: transparent;
+        border: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.2s;
+        text-decoration: none;
+    }
+
+        .header-icon-btn:hover {
+            background-color: #f1f3f4;
+            color: #202124;
+        }
+
+    /* The specific "New Chat" Plus Button */
+    .btn-new-chat {
+        background-color: #f1f3f4; /* Light gray background */
+        color: #1f1f1f;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%; /* Perfect circle */
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        box-shadow: none;
+    }
+
+        .btn-new-chat:hover {
+            background-color: #e3e3e3; /* Slightly darker on hover */
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            transform: scale(1.05); /* Subtle pop effect */
+        }
+
+    .token-text {
+        font-size: 0.9rem;
+        color: #5f6368;
+        margin-left: 20px;
+    }
+</style>
+
+<!-- Canned questions -->
+<style>
+    /* --- SUGGESTION CARDS (Canned Questions) --- */
+    .suggestion-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+        width: 100%;
+        max-width: 900px;
+        margin-top: 2rem;
+    }
+
+    .suggestion-card {
+        background: #ffffff;
+        border: 1px solid #e0e0e0;
+        border-radius: 12px;
+        padding: 16px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        height: 100%;
+        text-align: left;
+    }
+
+        .suggestion-card:hover {
+            border-color: #1967d2;
+            background-color: #f8faff;
+            box-shadow: 0 4px 12px rgba(25, 103, 210, 0.1);
+            transform: translateY(-2px);
+        }
+
+    .suggestion-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 8px;
+        width: 100%;
+    }
+
+    .suggestion-emoji {
+        font-size: 1.2rem;
+        margin-right: 10px;
+        background: #f1f3f4;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+    }
+
+    .suggestion-title {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #3c4043;
+    }
+
+    .suggestion-text {
+        font-size: 0.85rem;
+        color: #5f6368;
+        line-height: 1.4;
+        margin: 0;
+        /* Truncate text after 2 lines if too long */
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+</style>
+
+<style>
+    :root {
+        --accent: #2F54EB;
+        --accent-light: #EEF2FF;
+        --accent-border: #A5B4FC;
+        --accent-hover: #2346CC;
+        --green: #0B7A5C;
+        --green-hover: #09644B;
+        --surface: #F8F7F5;
+        --border: #E4E2DD;
+        --border-md: #C9C7C0;
+        --text-primary: #1A1916;
+        --text-muted: #6B6963;
+        --text-faint: #A09D97;
+        --badge-bg: #EEF2FF;
+        --badge-text: #2F54EB;
+        --sug-bg: #F8F7F9;
+        --font-body: 'DM Sans', sans-serif;
+        --font-display: 'DM Serif Display', serif;
+        --font-mono: 'JetBrains Mono', monospace;
+        --r: 10px;
+        --r-sm: 6px;
+        --divider-width: 2px;
+    }
+    .body-grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: var(--left-width, 620px) var(--divider-width, 1px) 1fr;
+        min-height: 0; /* 👈 CRITICAL for grid scrolling */
+        overflow: hidden;
+    }
+
+    .divider-v {
+        background: var(--border);
+        cursor: col-resize;
+        width: var(--divider-width);
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background .15s;
+    }
+
+    .left-panel {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .panel-hd {
+        padding: 11px 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+    }
+
+    .panel-label {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+        color: var(--text-faint);
+    }
+
+    .right-panel {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .right-hd {
+        padding: 11px 18px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+        gap: 8px;
+        min-height: 48px;
+        overflow: hidden; /* 👈 prevents bleed-out */
+    }
+
+    .doc-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem;
+        background-color: #fff;
+    }
+
+    .action-bar {
+        /* Reduced top/bottom padding from 12px to 8px to fix the odd height */
+        padding: 8px 16px;
+        /* border-top: 1px solid var(--border); */
+        /* background: var(--surface); */
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        /* Increased gap slightly to 12px for better visual breathing room between buttons */
+        gap: 12px;
+        flex-shrink: 0;
+        /* position: sticky;
+                bottom: 0; */
+        z-index: 5;
+        /* BEAUTIFICATION ADDITIONS */
+        /* Adds a very soft shadow above the bar so it doesn't blend flatly into scrolling content */
+        /* box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.03); */
+        /* Optional: Gives it a modern 'glassmorphism' feel if your var(--surface) has slight opacity (e.g., rgba(255,255,255,0.95)) */
+        /* backdrop-filter: blur(8px); */
+        /* -webkit-backdrop-filter: blur(8px); */
+    }
+    
+    textarea:focus {
+        outline: none !important;
+        box-shadow: none !important;
+        border-color: #ced4da !important; /* default Bootstrap border color */
+    }
+</style>
+
+@section TopHeader {
+    <span class="page-title">🧠 Case Assistant</span>
+    <div class="header-spacer"></div>
+    <div class="header-actions">
+        
+    </div>
+}
+
+<div class="body-grid">
+
+    <div class="left-panel">
+
+        <!-- Scrollable Chat -->
+        <div class="doc-scroll" id="chatMessages">
+
+            <!-- Welcome Screen & Suggestions -->
+            <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center">
+                <div id="welcomeMessage" class="welcome-message text-center mb-4">
+                    <h6 class="mb-3">👋 Welcome to your Legal Assistant</h6>
+                    <p class="text-muted mb-0">
+                        Type your query below related to Case # <span class="font-weight-bold">@casePublicId</span>
+                    </p>
+                </div>
+            </div>
+
+
+            <!-- Canned Questions Grid will be injected here by JS -->
+            <div id="suggestionsPlaceholder" class="suggestion-grid"></div>
+
+        </div>
+
+        <!-- Footer Input -->
+        <div class="action-bar">
+
+            <!-- STATUS / ALERT BAR (FULL WIDTH, ABOVE INPUT) -->
+            <div id="chatStatusBar" class="chat-status-bar" style="display:none;">
+                <span id="chatStatusText"></span>
+            </div>
+
+            <!-- INPUT ROW -->
+            <div class="prompt-input-wrapper d-flex align-items-end">
+                <textarea class="prompt-input form-control"
+                          id="userQuestion"
+                          placeholder="Type your query here..."
+                          rows="1"
+                          maxlength="3500"
+                          style="resize:none; overflow-y:auto; max-height:180px;">
+            </textarea>
+
+                <!-- SEND BUTTON -->
+                <button class="btn btn-light d-flex align-items-center justify-content-center ml-2"
+                        type="button"
+                        id="sendButton"
+                        style="height: 38px; width: 38px; border: none;">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+
+                <!-- STOP BUTTON -->
+                <button id="stopButton"
+                        type="button"
+                        class="btn-stop-generation ml-2"
+                        style="display: none; height: 38px; width: 38px;">
+                    <span class="loading-ring"></span>
+                    <span class="stop-square"></span>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="divider-v"></div>
+
+    <div class="right-panel">
+
+        <div class="settings-column">
+            <!-- TAB HEADER -->
+            <div class="layout-header-height px-0 border-bottom" style="align-items: flex-end;">
+                <ul class="nav nav-tabs nav-fill w-100 border-bottom-0" id="settingsTab" role="tablist" style="margin-bottom: -1px;">
+                    <li class="nav-item" style="padding: 0px 0px;">
+                        <a class="nav-link active" id="system-tab" data-toggle="tab" href="#system" role="tab">Case Files</a>
+                    </li>
+                    <li class="nav-item" style="padding: 0px 0px;">
+                        <a class="nav-link" id="params-tab" data-toggle="tab" href="#params" role="tab">Case Notes</a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- TAB CONTENT -->
+            <!-- FIX 1: Override CSS to allow full height & disable global scroll -->
+            <div class="tab-content settings-tab-content" id="settingsTabContent"
+                 style="padding: 0 !important; overflow: hidden !important; display: flex; flex-direction: column; flex: 1;">
+
+                <!-- TAB 1: DIARY -->
+                <!-- FIX 2: Add h-100 to make tab full height -->
+                <div class="tab-pane fade h-100" id="params" role="tabpanel">
+
+                    <!-- FIX 3: Internal Scroll Wrapper (Restores the scrolling you wanted) -->
+                    <div style="height: 100%; overflow-y: auto; padding: 1rem;">
+                        <!-- 🔹 Diary Entries Area -->
+                        <div id="caseDiaryBody">
+                            <div class="text-muted">📭 No diary entries yet.</div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- TAB 2: SYSTEM / FILES -->
+                <!-- FIX 4: Add h-100 and d-flex to manage layout -->
+                <div class="tab-pane fade show active h-100" id="system" role="tabpanel">
+
+                    <!-- VIEW 1: The File List (Scrollable) -->
+                    <!-- We wrap this so it scrolls independently, just like the old form did -->
+                    <div id="caseAttachments" style="height: 100%; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column;">
+                        <!-- FilePond File Input -->
+                        <input type="file" id="attachmentUpload" />
+                        <div id="uploadStatus"></div>
+
+                        <div id="attachment-list-container" style="position: relative;">
+                            <!-- Spinner OVERLAY -->
+                            <div id="refreshSpinner" class="attachment-spinner-overlay fade-overlay" style="display: none;">
+                                <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                    <span class="sr-only">Loading...</span>
+                                </div>
+                                <div class="loader-text">
+                                    <span class="loader-message">Fetching case documents...</span>
+                                </div>
+                            </div>
+
+                            <!-- Attachment List -->
+                            <div id="attachment-list">
+                                @await Html.PartialAsync("_AttachmentList", Model.Attachments)
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 2: The Document Viewer (Fixed / Full Height) -->
+                    <!-- Because we removed parent padding, this will now touch the edges -->
+                    <div id="documentViewer" class="doc-viewer d-none flex-column h-100">
+                        <!-- Loading Overlay -->
+                        <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                <span class="sr-only">Loading...</span>
+                            </div>
+                            <div class="loader-text">
+                                <span class="loader-message">Loading referenced page...</span>
+                            </div>
+                        </div>
+
+                        <!-- PDF Header -->
+                        <div class="pdf-header d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                            <div class="d-flex flex-column align-items-center text-center d-none d-md-flex">
+                                <span id="pdfDocName" class="font-weight-bold text-truncate" style="max-width: 250px;"></span>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <button id="btnCloseViewer" class="btn btn-sm btn-outline-danger" title="Close viewer">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- PDF Body -->
+                        <div id="viewerBox" class="d-flex flex-column flex-grow-1 h-100" style="min-height: 0;">
+                            <div id="pdfViewerBox" class="d-flex flex-column flex-grow-1 h-100" style="overflow: hidden;">
+                                <div class="flex-grow-1 d-flex flex-column overflow-hidden h-100">
+                                    <div id="pdfContainer" class="flex-grow-1 d-flex h-100">
+                                        <iframe id="pdfIframe" class="flex-grow-1 h-100" style="border:none; width: 100%; height: 100%;"></iframe>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+</div>
+
+<div class="d-none REMOVE_chat-column">
+    
+    <!-- Header -->
+    <div class="d-none layout-header-height px-3 border-bottom d-flex align-items-center justify-content-between" style="display: none !important">
+
+        <!-- LEFT SIDE: Sidebar Toggle | Title | Edit Icon | Token Count -->
+        <div class="d-flex align-items-center" style="min-width: 0; flex: 1;">
+            <!-- Sidebar Toggle -->
+            <a class="nav-link p-0 mr-3 text-muted" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+
+            <!-- Title -->
+            <div class="d-flex align-items-baseline text-truncate">
+                @* <span class="header-title mr-2" id="chatTitle">Legal Assistant Chat</span> *@
+                <span class="mr-2 font-weight-bold">🧠 Case Assistant</span>
+
+                <!-- Token Count (Exactly like screenshot) -->
+                <span class="token-text" id="tokenDisplay" style="display:none;">
+                    <span id="tokenCountValue">0</span> tokens
+                </span>
+            </div>
+        </div>
+
+        <!-- RIGHT SIDE: Share | Arrows | New Chat (+) | Menu -->
+        <div class="d-flex align-items-center">
+
+            <!-- Placeholder Icons (Share / Code) to match screenshot look -->
+            @* <button class="header-icon-btn mr-1" title="Share" type="button">
+            <i class="fas fa-share-alt" style="font-size: 0.9rem;"></i>
+            </button> *@
+
+            <div class="d-flex align-items-center">
+                <span class="text-muted small mr-1 d-none d-sm-inline">
+                    Wallet Balance (Rs.):
+                </span>
+
+                <span id="quota-value"
+                      class="text-muted small mr-3 d-none d-sm-inline quota-value">
+                    <i class="fas fa-spinner fa-spin"></i>
+                </span>
+            </div>
+
+            <!-- Divider -->
+            <div class="mx-2" style="border-left: 1px solid #dadce0; height: 20px;"></div>
+
+            <!-- NEW CHAT BUTTON -->
+            <button type="button" class="btn-new-chat ml-2" id="btnNewChat" data-toggle="tooltip" data-placement="bottom" title="New chat">
+                <i class="fas fa-plus" style="font-size: 1.1rem;"></i>
+            </button>
+
+            <!-- Three dots menu -->
+            @* <button class="header-icon-btn ml-2" type="button">
+            <i class="fas fa-ellipsis-v" style="font-size: 0.9rem;"></i>
+            </button> *@
+        </div>
+    </div>
+
+    
+
+    <!-- Footer Input -->
+    <div class="prompt-footer">
+        <div class="prompt-input-wrapper">
+            <input type="text" class="prompt-input" id="userQuestion" placeholder="Type your query here...">
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2" type="button" id="sendButton" style="height: 38px;border: none"> <i class="fas fa-paper-plane"></i> </button>
+        </div>
+    </div>
+
+</div>
+
+<!-- COLUMN 2: SETTINGS UI -->
+<div class="REMOVE_settings-column">
+    
+
+    
+</div>
+
+<!-- Hidden CaseId -->
+<input type="hidden" id="casePublicId" value="@casePublicId" />
+
+<!-- 📘 Add to Diary Modal -->
+<div class="modal fade" id="diaryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="diaryForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add to Case Diary</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <textarea id="diaryContent" class="form-control" rows="6"></textarea>
+                    <input type="hidden" id="diarySource" />
+                </div>
+                <div class="modal-footer">
+                    <span id="saveStatus" class="text-muted me-auto" style="display: none;">
+                        <i class="fas fa-spinner fa-spin me-1"></i> Saving...
+                    </span>
+                    <button id="saveDiaryBtn" type="submit" class="btn btn-primary">Save Entry</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add to Diary Button -->
+<div id="addToNoteBtn"
+     style="position: absolute; display: none; z-index: 9999;"
+     class="btn btn-sm btn-primary mt-2">
+    📥 Add to Case Diary
+</div>
+
+<div aria-live="polite" aria-atomic="true" style="position: fixed; bottom: 20px; right: 20px; z-index: 1080;">
+    <div id="infoToast" class="toast" role="alert" data-delay="2500" style="min-width: 250px;">
+        <div class="toast-header bg-info text-white">
+            <strong class="mr-auto">Info</strong>
+            <button type="button" class="ml-2 mb-1 close text-white" data-dismiss="toast" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div class="toast-body"></div>
+    </div>
+</div>
+
+<!-- Progress indicator functions -->
+<script>
+
+    function showInfoToast(message) {
+        const toastEl = $('#infoToast');
+        toastEl.find('.toast-body').text(message);
+
+        toastEl.toast('show');
+    }
+
+    function showLoading() {
+        document.getElementById("loading-overlay").style.display = "flex";
+    }
+
+    function hideLoading() {
+        document.getElementById("loading-overlay").style.display = "none";
+    }
+</script>
+
+<!-- signalR -->
+<script>
+    
+    document.addEventListener("DOMContentLoaded", () => {
+        //startSignalR();
+    });
+
+    function startSignalR() {
+
+        const chatId = document.body.dataset.chatid;
+        const pageContext = document.body.dataset.pagecontext;
+        const caseId = document.body.dataset.caseid;
+
+        if (!chatId) {
+            console.warn("ChatId not yet available, retrying...");
+            setTimeout(startSignalR, 50);
+            return;
+        }
+
+        connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chathub", {
+                transport: signalR.HttpTransportType.WebSockets,
+                skipNegotiation: true
+            })
+            .withAutomaticReconnect()
+            .build();
+
+        connectionPromise = connection.start()
+            .then(() => connection.invoke("JoinChat", chatId, pageContext, caseId))
+            .catch(err => console.error("SignalR error:", err));
+    }
+</script>
+
+<script>
+    // Configure marked to use highlight.js
+    /*marked.setOptions({
+        highlight: function (code, lang) {
+            const language = highlight.getLanguage(lang) ? lang : 'plaintext';
+            return highlight.highlight(code, { language }).value;
+        },
+        langPrefix: 'hljs language-', // highlight.js css expects this
+        breaks: true,                 // Enable line breaks for newlines
+        gfm: true                     // Enable GitHub Flavored Markdown (tables, etc.)
+    });*/
+    function initMarkdown() {
+        if (!window.marked || !window.hljs) {
+            setTimeout(initMarkdown, 50);
+            return;
+        }
+
+        marked.setOptions({
+            highlight: function (code, lang) {
+                const language = hljs.getLanguage(lang) ? lang : 'plaintext';
+                return hljs.highlight(code, { language }).value;
+            },
+            langPrefix: 'hljs language-',
+            breaks: true,
+            gfm: true
+        });
+    }
+
+    initMarkdown();
+</script>
+
+<!-- PDF -->
+<script>
+    
+    let selectedPdfText = "";
+
+    function attachPdfSelectionHandler() {
+        const iframe = document.getElementById("pdfIframe");
+
+        iframe.onload = function () {
+            const pdfDoc = iframe.contentDocument || iframe.contentWindow.document;
+
+            // Listen for selection inside the PDF viewer
+            pdfDoc.addEventListener("mouseup", function () {
+                const selection = iframe.contentWindow.getSelection();
+                const text = selection.toString().trim();
+
+                if (text.length > 0) {
+                    showPdfAddButton(selection);
+                } else {
+                    hidePdfAddButton();
+                }
+            });
+        };
+    }
+
+    function showPdfAddButton(selection) {
+        const rect = selection.getRangeAt(0).getBoundingClientRect();
+        const iframeRect = document.getElementById("pdfIframe").getBoundingClientRect();
+        const btn = document.getElementById("addToNoteBtn");
+
+        // Convert iframe coordinates → main page coordinates
+        const top = iframeRect.top + rect.top;
+        const left = iframeRect.left + rect.left;
+
+        btn.style.top = `${top - 40}px`;
+        btn.style.left = `${left}px`;
+        btn.style.display = 'inline-block';
+
+        selectedPdfText = selection.toString().trim();
+    }
+
+    function hidePdfAddButton() {
+        document.getElementById("addToNoteBtn").style.display = 'none';
+    }
+
+    function loadPdfInViewer(caseId, file, page) {
+
+        // 1. Build ABSOLUTE backend URL
+        const pdfUrl =
+            `${window.location.origin}/cases/Document` +
+            `?casePublicId=${caseId}&fileName=${encodeURIComponent(file)}`;
+
+        // 2. Encode for PDF.js
+        const encodedPdfUrl = encodeURIComponent(pdfUrl);
+
+        // 3. Build viewer URL
+        let viewerUrl = `/lib/pdfjs/web/viewer.html?file=${encodedPdfUrl}`;
+
+        // 4. Add page
+        if (!isNaN(page)) {
+            viewerUrl += `#page=${page}`;
+        }
+
+        // 5. Load into iframe
+        document.getElementById("pdfIframe").src = viewerUrl;
+
+        attachPdfSelectionHandler();
+    }
+
+    window.addEventListener("pdfjs-ready", () => {
+        
+        function tryInitViewer() {
+            const canvas = document.getElementById("pdfCanvas");
+            const container = document.getElementById("pdfViewerBox");
+
+            if (!canvas || !container) {
+                // DOM not ready yet → retry shortly
+                setTimeout(tryInitViewer, 50);
+                return;
+            }
+
+            window.viewer = new PdfViewer({
+                containerId: "pdfViewerBox",
+                canvasId: "pdfCanvas",
+                pageNumId: "pageNum",
+                pageCountId: "pageCount"
+            });
+
+            document.getElementById("prevPage")
+                ?.addEventListener("click", () => window.viewer.prevPage());
+
+            document.getElementById("nextPage")
+                ?.addEventListener("click", () => window.viewer.nextPage());
+        }
+
+        tryInitViewer();
+    });
+</script>
+
+<!-- Diary functions -->
+<script>
+    $(document).ready(function () {
+
+        const caseId = document.body.getAttribute("data-caseid");
+
+        loadCaseDiary();
+
+        function loadCaseDiary() {
+            //const caseId = $('#casePublicId').val();            
+            const container = document.getElementById('caseDiaryBody');
+            container.innerHTML = '<div class="text-muted">⏳ Loading diary entries...</div>';
+
+            fetch(`/cases/${caseId}/DiaryEntries`)
+                .then(res => res.json())
+                .then(entries => {
+                    if (!entries.length) {
+                        container.innerHTML = "<div class='text-muted'>📭 No entries found.</div>";
+                        return;
+                    }
+
+                    const html = entries.map(e => `
+                            <div class="mb-3 border-bottom pb-2">
+                                <div class="small text-muted">
+                                    <strong>${e.addedBy}</strong> | ${new Date(e.createdAt).toLocaleString()}
+                                </div>
+                                <div class="mt-1">${escapeDiaryHtml(e.content)}</div>
+                            </div>
+                        `).join("");
+
+                    container.innerHTML = html;
+
+                    linkifyReferences('#caseDiaryBody');
+                });
+        }
+
+        function escapeDiaryHtml(text) {
+            return $('<div/>').text(text).html().replace(/\n/g, "<br>");
+        }
+
+        function linkifyReferences_ORIGINAL(containerSelector) {
+            const container = document.querySelector(containerSelector);
+            if (!container) return;
+
+            // Match: [1] SomeDocument.pdf — Page 2
+            //const regex = /\[(\d+)\]\s*([^\n]+?)\s*—\s*Page\s*(\d+)/g;
+            // safer: stop at <br> or newline or start of next [
+            const regex = /\[(\d+)\]\s*([^<\n]+?)\s*(?:—|–|-)\s*Page\s*(\d+)/g;
+
+            container.innerHTML = container.innerHTML.replace(regex, (match, index, docName, page) => {
+                const safeDocName = docName.trim();
+                const linkHtml = `<a href="#page-${page}" class="context-link"
+                    data-file="${safeDocName}" data-page="${page}">
+                    [${index}] ${safeDocName} — Page ${page}
+                </a>`;
+
+                return linkHtml;
+            });
+        }
+
+        function linkifyReferences(containerSelector) {
+            const container = document.querySelector(containerSelector);
+            if (!container) return;
+
+            let html = container.innerHTML;
+
+            // 1️⃣ Inline / references-style citations:
+            //    [ Harvi Impex Vs Sonu Aggarwal (1) (1).pdf (Page 19) ]
+            //    Works anywhere in the text (inline or in "References" section)
+            const inlineRegex = /\[\s*([^\]]+?)\s*\(Page\s*(\d+)\)\s*\]/g;
+
+            html = html.replace(inlineRegex, (match, docName, page) => {
+                const safeDocName = docName.trim();
+                return `<a href="#page-${page}" class="context-link bg-warning px-1 rounded text-dark fw-bold"
+                        data-file="${safeDocName}" data-page="${page}">
+                        [ ${safeDocName} (Page ${page}) ]
+                    </a>`;
+            });
+
+            // 2️⃣ (Optional) Old numeric style: [1] File.pdf — Page 2
+            const numberedRegex = /\[(\d+)\]\s*([^<\n]+?)\s*(?:—|–|-)\s*Page\s*(\d+)/g;
+
+            html = html.replace(numberedRegex, (match, index, docName, page) => {
+                const safeDocName = docName.trim();
+                return `<a href="#page-${page}" class="context-link"
+                        data-file="${safeDocName}" data-page="${page}">
+                        [${index}] ${safeDocName} — Page ${page}
+                    </a>`;
+            });
+
+            container.innerHTML = html;
+        }
+
+        document.getElementById("diaryForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+
+            const content = document.getElementById("diaryContent").value;
+            const source = document.getElementById("diarySource").value;
+            const casePublicId = caseId; //'@ViewBag.CasePublicId';
+
+            const saveBtn = document.getElementById("saveDiaryBtn");
+            const status = document.getElementById("saveStatus");
+
+            // Show spinner, disable button
+            status.style.display = "inline-block";
+            saveBtn.disabled = true;
+
+            fetch(`/cases/${casePublicId}/AddDiaryEntry`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            })
+                .then(res => {
+                    status.style.display = "none";
+                    saveBtn.disabled = false;
+
+                    if (res.ok) {
+                        //alert("✅ Note saved.");
+                        showInfoToast("Note saved to diary.");
+                        
+                        //bootstrap.Modal.getInstance(document.getElementById('diaryModal')).hide();
+                        //$('#diaryModal').modal('hide');
+                        $('#diaryModal [data-dismiss="modal"]').trigger('click');
+
+                        loadCaseDiary();
+                        
+                        window.getSelection().removeAllRanges(); // 🧠 Clear selection to prevent 'Add to Note' reappear
+                    } else {
+                        alert("❌ Failed to save note.");
+                    }
+                })
+                .catch(err => {
+                    status.style.display = "none";
+                    saveBtn.disabled = false;
+                    alert("🚫 Error saving note.");
+                    console.error(err);
+                });
+        });
+
+        let selectedText = "";
+
+        document.addEventListener("mouseup", function (e) {
+            const selection = window.getSelection();
+            const text = selection.toString().trim();
+
+            // ✅ Check if selection is inside assistant message bubble
+            const isFromAI = selection.anchorNode?.parentElement?.closest('.chat-message.assistant');
+            if (text.length > 0 && isFromAI) {
+                selectedText = text;
+
+                const rect = selection.getRangeAt(0).getBoundingClientRect();
+                const btn = document.getElementById("addToNoteBtn");
+
+                btn.style.top = `${rect.top + window.scrollY - 40}px`;
+                btn.style.left = `${rect.left + window.scrollX}px`;
+                btn.style.display = 'inline-block';
+            } else {
+                document.getElementById("addToNoteBtn").style.display = 'none';
+            }
+        });
+
+        document.getElementById("addToNoteBtn").addEventListener("click", function () {
+            //document.getElementById("addToNoteBtn").style.display = 'none';
+            //showDiaryModal(selectedText, 'LLM-Selection');
+
+            const text = selectedPdfText || selectedText || "";
+            if (text.length > 0) {
+                document.getElementById("addToNoteBtn").style.display = 'none';
+                showDiaryModal(text, 'LLM-Selection');
+            }
+            hidePdfAddButton();
+        });
+    });
+    
+</script>
+
+<!-- Chat questions functions -->
+<script>
+    var connection = null;
+    var connectionPromise = null;
+    var aiResponseBuffer = "";
+    var currentAiMessage = null;
+
+    let currentPdfFile = null;
+    let pdfDoc = null;
+    let currentPage = 1;
+
+    // Store loaded PDFs keyed by file name
+    const pdfCache = {}; // { fileName: { pdfDoc, numPages } }
+
+    const pdfViewerBox = document.getElementById('pdfViewerBox');
+    const pdfCanvas = document.getElementById('pdfCanvas');
+
+    function showEmptyState(show) { emptyState.style.display = show ? '' : 'none'; }
+    
+    function stripHtml(html) {
+        return $("<div>").html(html).text().trim();
+    }
+
+    function bindUiEvents() {
+        $("#userQuestion").on("keydown", function (e) {
+            if (e.key === "Enter" && !$("#sendButton").prop("disabled")) {
+                sendMessage();
+                e.preventDefault();
+            }
+        });
+
+        $("#sendButton").on("click", sendMessage);
+    }
+
+    $(document).ready(function () {
+
+        const casePublicId = $("#casePublicId").val();
+
+        // Setup SignalR connection
+        /*connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chathub", {
+                transport: signalR.HttpTransportType.WebSockets,
+                skipNegotiation: true
+            })
+            .withAutomaticReconnect()
+            .build();
+        
+            // 1. Store the start promise so we can await it later
+        let connectionPromise = connection.start()
+            .then(() => {
+                //console.log("✅ Connected to SignalR");
+
+                const chatId = document.body.getAttribute("data-chatid");
+                const pageContext = document.body.getAttribute("data-pagecontext");
+                const caseId = document.body.getAttribute("data-caseid");
+
+                // join the chat group with context
+                return connection.invoke("JoinChat", chatId, pageContext, caseId);
+            })
+            .catch(err => console.error("SignalR Connection Error: ", err));*/
+
+        bindUiEvents();
+
+        // 🔸 Click handler
+        $("#sendButton").on("click", sendMessage);
+
+        window.connectionReady.then(conn => {
+            if (!conn) return; // page without chat
+
+            // 🔸 Streaming token updates
+            conn.on("ReceiveAIResponse", function (responseId, token) {
+                if (token === "[DONE]") {
+                    console.log("✅ AI streaming complete");
+                    $("#sendButton").prop("disabled", false);
+
+                    // OPTIONAL: Re-run highlight.js on all code blocks to ensure styling sticks
+                    document.querySelectorAll('pre code').forEach((block) => {
+                        highlight.highlightElement(block);
+                    });
+                } else {
+                    // remove spinner if present
+                    var spinner = currentAiMessage.siblings(".spinner-border");
+                    if (spinner.length) spinner.remove();
+
+                    // 1. Accumulate the raw markdown text
+                    aiResponseBuffer += token;
+
+                    // 2. Convert to HTML using the Library (Handles Tables, Bold, Code, Headers)
+                    let htmlOutput = marked.parse(aiResponseBuffer);
+
+                    // 3. Apply your custom "Page Marker" links [1] -> <a href...>
+                    // We do this AFTER markdown parsing so it doesn't break syntax
+                    htmlOutput = htmlOutput.replace(/\[(\d+)\]/g, (_, index) =>
+                        `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+                    );
+
+                    // 4. Update UI
+                    currentAiMessage.html(htmlOutput);
+
+                    // scroll as chunks arrive
+                    $("#chatMessages").scrollTop($("#chatMessages")[0].scrollHeight);
+                }
+            });
+
+            // 🔸 Final formatted response
+            conn.on("ReceiveAIResponseFinal", function (responseId, finalRawMarkdown) {
+                // Treat the final input as Markdown, not just plain text
+                let formattedHtml = marked.parse(finalRawMarkdown);
+
+                // Apply custom citations again
+                formattedHtml = formattedHtml.replace(/\[(\d+)\]/g, (_, index) =>
+                    `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+                );
+
+                currentAiMessage.html(formattedHtml);
+
+                // 1) Extract the References block logic...
+                // (Your existing logic for references and buttons remains exactly the same here)
+                const refMatch = formattedHtml.match(/<div class="references[\s\S]*$/i);
+                // ... rest of your code ...
+
+                // Ensure code blocks are highlighted
+                document.querySelectorAll('pre code').forEach((block) => {
+                    highlight.highlightElement(block);
+                });
+
+                $("#sendButton").prop("disabled", false);
+
+                //refreshQuota();
+            });
+        });
+
+        // 🔸 Click on context reference link inside AI answer
+
+        $(document).on("click", ".context-link", function (e) {
+            e.preventDefault(); // prevent default anchor jump
+
+            const file = $(this).data("file");
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            // Option 1: Try data-page
+            const pageAttr = $(this).data("page");
+            if (pageAttr) {
+                const page = parseInt(pageAttr, 10);
+                if (!isNaN(page)) {
+                    if (file && !isNaN(page)) {
+
+                        // ✅ 1. Switch to the "Documents" tab
+                        $('#system-tab').tab('show'); // Bootstrap method
+                        // OR fallback click:
+                        // $('#documents-tab').trigger('click');
+
+                        // ✅ 2. Update UI for viewer
+                        $('#pdfTitle').text(`${file} • Page ${page}`);
+
+                        $('#caseAttachments').addClass('d-none');
+
+                        // Reveal the viewer & activate split
+                        $('#documentViewer').removeClass('d-none').addClass('d-flex');
+                        
+                        /*
+                        pdfViewerBox.style.display = 'block';
+                        pagingToolbar.classList.add("d-flex");
+                        pagingToolbar.style.display = "flex";
+                        */
+                        const casePublicId = $("#casePublicId").val();
+                        
+                        // ✅ 3. Build and load PDF
+                        const caseId = document.body.getAttribute("data-caseid");
+                        const encodedFileName = encodeURIComponent(file);
+                        const fileUrl = `/cases/${caseId}/Document?fileName=${encodedFileName}`;
+
+                        // Build controller URL
+                        const pdfUrl = fileUrl;
+
+                        // Load and jump to correct page
+                        //window.viewer.loadUrl(pdfUrl, page);
+
+                        $('#viewerBox')
+                            .removeClass('d-none')
+                            .addClass('d-flex flex-column flex-grow-1 min-vh-0');
+
+                        // Load viewer into div
+                        loadPdfInViewer(caseId, file, page);
+
+                    } else {
+                        console.warn("❌ Missing file or invalid page number in context link.");
+                    }
+
+                    //console.log(`🧭 Navigated to page ${page} (from data-page attr)`);
+                    return;
+                }
+            }
+
+            // (keep any other logic you had for other conditions here)
+        });
+        
+        $(document).on("click", ".btn-preview", function (e) {
+            e.preventDefault();
+
+            const file = $(this).data("file");
+            const pageAttr = $(this).data("page") || 1;
+            const page = parseInt(pageAttr, 10);
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            if (file && !isNaN(page)) {
+                
+                // ✅ 1. Switch to the "Documents" tab
+                $('#system-tab').tab('show'); // Bootstrap method
+                
+                // ✅ 2. Update UI for viewer
+                $('#pdfTitle').text(`${file} • Page ${page}`);
+
+                $('#caseAttachments').addClass('d-none');
+
+                // Reveal the viewer & activate split
+                $('#documentViewer').removeClass('d-none').addClass('d-flex');
+                
+                const caseId = document.body.getAttribute("data-caseid");
+                const encodedFileName = encodeURIComponent(file);
+                const fileUrl = `/cases/${caseId}/Document/${encodedFileName}`;
+                
+                $('#viewerBox')
+                    .removeClass('d-none')
+                    .addClass('d-flex flex-column flex-grow-1 min-vh-0');
+
+                // Load viewer into div
+                loadPdfInViewer(caseId, file, page);
+
+            } else {
+                console.warn("❌ Missing file or invalid page number for preview.");
+            }
+        });
+
+        $(document).on("click", ".btn-download", function (e) {
+            e.preventDefault();
+
+            const file = $(this).data("file");
+
+            if (file) {
+                const caseId = document.body.getAttribute("data-caseid");
+                const encodedFileName = encodeURIComponent(file);
+
+                // Build the download URL
+                const downloadUrl = `/cases/${caseId}/Document/${encodedFileName}`;
+
+                // Trigger download by creating a hidden link
+                const link = document.createElement("a");
+                link.href = downloadUrl;
+                link.download = file; // suggest filename
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } else {
+                console.warn("❌ Missing file name for download.");
+            }
+        });
+
+        // 📎 Go to a specific page
+        function goToPdfPage(pageNumber, fileName = null) {
+            if (fileName) {
+                loadPdf(fileName, pageNumber);
+            } else if (pdfDoc) {
+                renderPage(pageNumber);
+            } else {
+                console.warn("⚠️ No PDF file specified and no document loaded.");
+            }
+        }
+
+        function loadPdf(fileName, pageNumber = 1) {
+
+            const casePublicId = $("#casePublicId").val();
+            const caseId = document.body.getAttribute("data-caseid");
+            const encodedFileName = encodeURIComponent(fileName);
+            const fileUrl = `/cases/Cases/${caseId}/Document?fileName=${encodedFileName}`;
+
+            showLoading();
+
+            console.log(`📥 Loading PDF: ${fileName}...`);
+            pdfjsLib.getDocument(fileUrl).promise
+                .then(function (pdf) {
+                    if (!pdf) {
+                        hideLoading();
+                        throw new Error("PDF load failed — document is null");
+                    }
+
+                    // Clamp page number to valid range
+                    console.log(`From ${fileUrl}, fetching ${pageNumber} out of ${pdf.numPages}`);
+                    const validPage = Math.min(Math.max(pageNumber, 1), pdf.numPages);
+                    if (validPage !== pageNumber) {
+                        console.warn(`⚠ Page ${pageNumber} is out of range, using ${validPage} instead.`);
+                        return;
+                    }
+
+                    currentPdfFile = fileName;
+                    console.log(`✅ Loaded '${fileName}' with ${pdf.numPages} pages.`);
+                    showEmptyState(false);
+                    hideLoading();
+                    renderPage(pageNumber, pdf);
+                })
+                .catch(function (error) {
+                    hideLoading();
+                    console.error(`❌ Failed to load PDF '${fileName}':`, error);
+                });
+        }
+
+        function renderPage(pageNumber, pdfDocInstance) {
+            
+            pdfDocInstance.getPage(pageNumber).then(function (page) {
+
+                const viewport = page.getViewport({ scale: 1.5 });
+
+                // Measure the actual container width (minus padding)
+                const containerWidth = pdfViewerBox.clientWidth - 16;
+                // Get unscaled page dimensions
+                const unscaledViewport = page.getViewport({ scale: 1 });
+                // Compute scale so PDF fits container width exactly
+                const scale = containerWidth / unscaledViewport.width;
+
+                pdfCanvas.height = viewport.height;
+                pdfCanvas.width = viewport.width;
+
+                const renderContext = {
+                    canvasContext: ctx,
+                    viewport: viewport
+                };
+                const span = document.getElementById("pdfDocName");
+                span.textContent = currentPdfFile;
+                span.title = currentPdfFile;
+
+                const small = document.getElementById("pdfPageInfo");
+                small.textContent = pageNumber;
+
+                page.render(renderContext);
+            });
+        }
+    });
+
+    // 💬 Send message
+    async function sendMessage() {
+        const question = $("#userQuestion").val().trim();
+        if (question === "") return;
+
+        // Disable button visually while waiting
+        $("#sendButton").prop("disabled", true);
+
+        const chatBox = $("#chatMessages");
+        const timestamp = getFormattedTimestamp();
+        const uid = `id${Date.now()}`;
+
+        // 1️ UI updates immediately (important)
+        let userMsg = `<div class="msg-row msg-user"><div class="msg-avatar">U</div><div class="msg-content">${escapeHtml(question)}</div></div>`;
+        chatBox.append(userMsg);
+
+        let aiMsg = `<div id="${uid}-answer" class="chat-message assistant msg-row msg-ai"><div class="msg-avatar"></div><div class="msg-content"><div class="message-content"><span class="spinner-border spinner-border-sm text-secondary" role="status"></span><span class="streaming-text">&nbsp;Thinking<span class="dot one">.</span><span class="dot two">.</span><span class="dot three">.</span></span></div></div></div>`;
+        // assistant placeholder bubble
+        chatBox.append(aiMsg);
+
+        // hook streaming target
+        currentAiMessage = $(".chat-message.assistant").last().find(".streaming-text");
+        aiResponseBuffer = "";
+
+        $("#userQuestion").val("");
+
+        window.sendChatPayload({
+            question,
+            uid
+        });
+
+        // scroll after sending
+        chatBox.scrollTop(chatBox[0].scrollHeight);
+    }
+
+    async function sendPayload({ question, uid }) {
+        // 🔑 WAIT FOR SIGNALR PROPERLY
+        let conn;
+        try {
+            conn = await window.connectionReady;
+        } catch (err) {
+            console.error("SignalR not available", err);
+            $("#sendButton").prop("disabled", false);
+            return;
+        }
+
+        // get context identifiers
+        const chatId = document.body.getAttribute("data-chatid");
+        const pageContext = document.body.getAttribute("data-pagecontext");
+        const caseId = document.body.getAttribute("data-caseid");
+
+        try {
+            await conn.invoke("StreamAIResponse", chatId, question, uid);
+        } catch (err) {
+            console.error("❌ StreamAIResponse failed", err);
+            $("#sendButton").prop("disabled", false);
+        }
+    }
+
+    $('#btnCloseViewer').on('click', closePdfViewer);
+    
+    // Close viewer (return to single-column chat)
+    function closePdfViewer() {
+        
+        $('#caseAttachments').removeClass('d-none');
+
+        // Hide the viewer panel and reset layout
+        $('#documentViewer').addClass('d-none');
+      
+        // Reset UI content
+        $('#pdfDocName').text('').attr('title', '');
+      
+        // Optional: show the empty state (if you toggle visibility)
+        $('#emptyState').show();
+    }
+</script>
+
+<!-- Canned questions functions -->
+<script>
+    // Source array
+    const tLegalQuestionsWithTitles = [
+      { emoji: "💰", title: "Court Fee Payment", question: "Has the court fee been correctly paid based on the suit valuation?" },
+      { emoji: "⚖️", title: "Relief Undervaluation", question: "Have the reliefs prayed been undervalued to avoid court fees?" },
+      { emoji: "⏳", title: "Limitation Period", question: "Is the case filed within the prescribed limitation period?" },
+      { emoji: "📜", title: "Cause of Action", question: "When and how did the cause of action arise?" },
+      { emoji: "👥", title: "Party Joinder Issues", question: "Is there a non-joinder or misjoinder of parties?" },
+      { emoji: "📝", title: "Plaintiff Authorization", question: "Is the plaintiff authorized to file this suit (e.g., board resolution)?" },
+      { emoji: "📢", title: "Ex Parte/Interim Order", question: "Is an ex parte or interim order relevant here?" },
+      { emoji: "📂", title: "Supporting Documents", question: "Has the plaintiff filed all supporting documents?" },
+      { emoji: "⚖️", title: "Onus of Proof", question: "Has the plaintiff discharged the onus of proof?" },
+      { emoji: "🙅‍♂️", title: "Denial of Allegations", question: "Has the defendant categorically denied the allegations?" },
+      { emoji: "✅", title: "Admissions", question: "Has the defendant made any admissions?" },
+      { emoji: "💵", title: "Pre-Suit Interest", question: "Has the plaintiff sought pre-suit interest and paid court fees on it?" }
+      /*{ emoji: "📄", title: "Agreed Interest", question: "Has interest been sought, and where is it agreed between the parties?" }*/
+    ];
+
+    const grid = document.getElementById('legalQuestionsGrid');
+
+    // 1) Hide-once helper
+    function hideWelcome() {
+        const el = document.getElementById('welcomeMessage');
+        if (!el) return;                 // already gone
+        el.classList.add('fade-out');
+        el.addEventListener('transitionend', () => el.remove(), { once: true });
+    }
+
+    function getBadgeColor(title) {
+        const lower = title.toLowerCase();
+        if (lower.includes("fee") || lower.includes("interest")) return "#D1FADF"; // green tint
+        if (lower.includes("limitation") || lower.includes("time")) return "#FDE68A"; // yellow tint
+        if (lower.includes("cause")) return "#FBCFE8"; // pink tint
+        if (lower.includes("party") || lower.includes("joinder")) return "#BFDBFE"; // blue tint
+        if (lower.includes("authorization")) return "#E9D5FF"; // purple tint
+        if (lower.includes("order")) return "#FCA5A5"; // red tint
+        if (lower.includes("document") || lower.includes("proof")) return "#FDE2E4"; // peach tint
+        if (lower.includes("denial") || lower.includes("admission")) return "#FFE4E6"; // light rose
+        if (lower.includes("agreement") || lower.includes("agreed")) return "#E0F2FE"; // sky tint
+        return "#E5E7EB"; // default gray
+    }
+
+    tLegalQuestionsWithTitles.forEach(item => {
+      const chip = document.createElement('span');
+      chip.className = 'example-chip';
+      chip.dataset.example = item.title; // optional data attribute
+      chip.title = item.question; // tooltip with full question
+      //chip.innerHTML = `<span style="margin-right:4px;">${item.emoji}</span>${item.title}`;
+      //chip.innerHTML = `<span class="emoji-badge">${item.emoji}</span>${item.title}`;
+      chip.innerHTML = `<span class="emoji-badge"
+                        style="background-color:${getBadgeColor(item.title)}">${item.emoji}</span>${item.title}`;
+
+
+      chip.addEventListener('click', () => {
+        document.getElementById('userQuestion').value = item.question;
+        document.getElementById('sendButton').click();
+      });
+
+      //grid.appendChild(chip);
+    });
+</script>
+
+<!-- Diary functions -->
+<script>
+    function showDiaryModal(text, source) {
+        document.getElementById("diaryContent").value = text;
+        document.getElementById("diarySource").value = source;
+        const modal = new bootstrap.Modal(document.getElementById("diaryModal"));
+        modal.show();
+    }
+</script>
+
+<!-- Helper functions -->
+<script>
+    // helper: timestamp
+    function getFormattedTimestamp() {
+        const now = new Date();
+        return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // helper: text formatter
+    function formatText(text) {
+        text = escapeHtml(text);
+        text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+        text = text.replace(/\n/g, "<br>");
+        text = text.replace(/- (.*?)(?=<br>|$)/g, "<ul><li>$1</li></ul>");
+        text = text.replace(/<\/ul><ul>/g, "");
+        text = text.replace(/\[(\d+)\]/g, (_, index) =>
+            `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+        );
+        return text;
+    }
+
+    // helper: escape HTML
+    function escapeHtml(text) {
+        return $('<div/>').text(text).html();
+    }
+</script>
+
+<!-- Document upload functions -->
+<script>
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+    document.addEventListener("DOMContentLoaded", function () {
+        const casePublicId = $("#casePublicId").val();
+        initializeSingleFilePondUploader({
+            inputSelector: "#attachmentUpload",
+            statusAreaSelector: "#uploadStatus",
+            postUrl: `/cases/@Model.PublicId/AttachDocument`, // Your actual upload endpoint
+            acceptedFileTypes: ["application/pdf"],
+            onUploadComplete: function () {
+                // Show spinner
+                showAttachmentSpinner();
+
+                // Refresh the attachment list
+                    $("#attachment-list").load(`/cases/@Model.PublicId/Attachments`, function () {
+                    hideAttachmentSpinner();
+                });
+            }
+        });
+    });
+</script>
+
+<script>
+    // Tiny JS to keep tabs & dropdown in sync + show tools only on 1st tab
+    // sync: dropdown -> tabs
+    $('#tabSelectMobile').on('change', function () {
+        var target = $(this).val();
+        $('#custom-tabs-four-tab a[href="' + target + '"]').tab('show'); // triggers shown.bs.tab
+    });
+
+    // sync: tabs -> dropdown, and control ViewMode visibility
+    $('#custom-tabs-four-tab a[data-toggle="pill"]').on('shown.bs.tab', function (e) {
+        var target = $(e.target).attr('href');
+        // update dropdown
+        $('#tabSelectMobile').val(target);
+        // show View Mode only for Home
+        if (target === '#custom-tabs-four-details') {
+            $('#viewModeToggle').show();
+        } else {
+            $('#viewModeToggle').hide();
+        }
+    });
+
+    // initial visibility on load
+    (function init() {
+        var active = $('#custom-tabs-four-tab a.nav-link.active').attr('href') || '#custom-tabs-four-details';
+        $('#tabSelectMobile').val(active);
+        if (active === '#custom-tabs-four-details') $('#viewModeToggle').show(); else $('#viewModeToggle').hide();
+    })();
+</script>
+
+<!-- Canned Questions -->
+<script>
+    // ==========================================
+    // 1. DATA DEFINITIONS
+    // ==========================================
+    const tGlobalLegalQuestions_OLD = [
+        { emoji: "🔍", title: "Case Law Research", question: "Find recent landmark Supreme Court judgments regarding Right to Privacy." },
+        { emoji: "✍️", title: "Legal Drafting", question: "Draft a standard Non-Disclosure Agreement (NDA) for a software employee." },
+        { emoji: "📖", title: "Statutory Interpretation", question: "Summarize the key differences between Culpable Homicide and Murder." },
+        { emoji: "🛤️", title: "Procedural Guide", question: "What is the step-by-step procedure to file a Consumer Complaint?" },
+        { emoji: "📋", title: "Compliance Check", question: "List the mandatory compliances for a private limited company under the Companies Act." },
+        { emoji: "🛡️", title: "Risk Analysis", question: "What are the common legal risks associated with smart contracts?" }
+    ];
+
+    const tGlobalLegalQuestions = [
+        { emoji: "💰", title: "Court Fee Payment", question: "Has the court fee been correctly paid based on the suit valuation?" },
+        { emoji: "⚖️", title: "Relief Undervaluation", question: "Have the reliefs prayed been undervalued to avoid court fees?" },
+        { emoji: "⏳", title: "Limitation Period", question: "Is the case filed within the prescribed limitation period?" },
+        { emoji: "📜", title: "Cause of Action", question: "When and how did the cause of action arise?" },
+        { emoji: "👥", title: "Party Joinder Issues", question: "Is there a non-joinder or misjoinder of parties?" },
+        { emoji: "📝", title: "Plaintiff Authorization", question: "Is the plaintiff authorized to file this suit (e.g., board resolution)?" },
+        { emoji: "📢", title: "Ex Parte/Interim Order", question: "Is an ex parte or interim order relevant here?" },
+        { emoji: "📂", title: "Supporting Documents", question: "Has the plaintiff filed all supporting documents?" },
+        { emoji: "⚖️", title: "Onus of Proof", question: "Has the plaintiff discharged the onus of proof?" },
+        { emoji: "🙅‍♂️", title: "Denial of Allegations", question: "Has the defendant categorically denied the allegations?" },
+        { emoji: "✅", title: "Admissions", question: "Has the defendant made any admissions?" },
+        { emoji: "💵", title: "Pre-Suit Interest", question: "Has the plaintiff sought pre-suit interest and paid court fees on it?" }
+    ];
+
+    const tCaseQuestions = [
+        { emoji: "📊", title: "Case Volume", question: "How many cases have been filed across all courts in the dataset?" },
+        { emoji: "🏛️", title: "Court Distribution", question: "Which courts have the highest number of cases?" },
+        { emoji: "📅", title: "Filing Trends", question: "How many cases were filed each year from 2020 onwards?" },
+        { emoji: "⚖️", title: "Relief Patterns", question: "What are the most common types of reliefs sought across cases?" },
+        { emoji: "⏳", title: "Limitation Issues", question: "In how many cases were limitation period concerns raised?" },
+        { emoji: "💡", title: "Legal Issues", question: "What recurring legal issues are being contested across cases?" }
+    ];
+
+    // ==========================================
+    // 2. HELPER FUNCTIONS
+    // ==========================================
+
+    // Update Token Count in Header
+    window.updateTokenCount = function (count) {
+        if (count === null || count === undefined || count === 0) {
+            $('#tokenDisplay').hide();
+            return;
+        }
+        var formattedCount = count.toLocaleString();
+        $('#tokenCountValue').text(formattedCount);
+        $('#tokenDisplay').show();
+    };
+
+    // Render Suggestion Cards
+    function renderSuggestions() {
+        const caseId = document.body.getAttribute("data-caseid");
+        const container = $("#suggestionsPlaceholder");
+
+        if (container.length === 0) return;
+
+        // Choose data source
+        const questions = tGlobalLegalQuestions; //(!caseId || caseId === "") ? tGlobalLegalQuestions : tCaseQuestions;
+
+        container.empty();
+
+        questions.forEach(item => {
+            // Escape quotes for the onclick handler
+            const safeQuestion = item.question.replace(/'/g, "\\'");
+
+            const card = `
+                        <div class="suggestion-card" onclick="useSuggestion('${safeQuestion}')">
+                            <div class="suggestion-header">
+                                <span class="suggestion-emoji">${item.emoji}</span>
+                                <span class="suggestion-title">${item.title}</span>
+                            </div>
+                            <p class="suggestion-text">${item.question}</p>
+                        </div>
+                    `;
+            container.append(card);
+        });
+    }
+
+    // Handle Card Click
+    window.useSuggestion = function (questionText) {
+        $("#userQuestion").val(questionText);
+
+        // Auto-resize textarea
+        const textarea = document.getElementById("userQuestion");
+        textarea.style.height = 'auto';
+        textarea.style.height = textarea.scrollHeight + 'px';
+
+        // Trigger Send
+        if (typeof sendMessage === 'function') {
+            sendMessage();
+        } else {
+            $("#sendButton").click();
+        }
+        $("#chatWelcomeContainer").fadeOut(200);
+    };
+
+    // ==========================================
+    // 3. INITIALIZATION & EVENTS
+    // ==========================================
+    $(document).ready(function () {
+
+        // Init Tooltips & Suggestions
+        $('[data-toggle="tooltip"]').tooltip();
+        renderSuggestions();
+
+        // ------------------------------------------
+        // NEW CHAT BUTTON LOGIC
+        // ------------------------------------------
+        $('#btnNewChat').on('click', function () {
+            // 1. Visual Spin
+            const icon = $(this).find('i');
+            icon.addClass('fa-spin');
+            setTimeout(() => icon.removeClass('fa-spin'), 500);
+
+            // 2. Generate new ID
+            var newChatId = self.crypto && self.crypto.randomUUID
+                ? self.crypto.randomUUID()
+                : 'chat-' + Date.now();
+            document.body.setAttribute("data-chatid", newChatId);
+
+            // 3. Clear Messages
+            $("#chatMessages").empty();
+
+            // 4. Restore Welcome HTML (Must include suggestionsPlaceholder!)
+            var welcomeHtml = `
+                                <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+                <div id="welcomeMessage" class="welcome-message text-center mb-4">
+                    <h6 class="mb-3">👋 Welcome to your Case Assistant</h6>
+                    <p class="text-muted mb-0">
+                        Type your query below related to Case # <span class="font-weight-bold">@Model.CaseNumber</span>
+                    </p>
+                </div>
+            </div>
+
+                    <!-- Canned Questions Grid will be injected here by JS -->
+                    <div id="suggestionsPlaceholder" class="suggestion-grid"></div>
+
+                </div>`;
+
+            $("#chatMessages").append(welcomeHtml);
+
+            // 5. Reset Environment
+            renderSuggestions();      // Fill the grid we just added
+            window.updateTokenCount(0); // Reset tokens
+            $("#userQuestion").val("").css('height', 'auto');
+            $("#sendButton").prop("disabled", false);
+
+            console.log("🆕 New Chat Initialized:", newChatId);
+        });
+    });
+</script>
+
+<script>
+    async function refreshQuota() {
+        const $value = $('#quota-value');
+
+        // show loading spinner
+        $value.html('<i class="fas fa-spinner fa-spin"></i>');
+
+        try {
+            const res = await fetch('/api/usage/snapshot');
+            if (!res.ok) throw new Error('Failed to fetch quota');
+
+            const q = await res.json();
+
+            const credits = Number(q.creditsRemaining ?? q ?? 0);
+
+            //$value.html(`<strong>${credits.toLocaleString()}</strong>`);
+            $value.hide().html(`<strong>${credits.toLocaleString()}</strong>`).fadeIn(150);
+        }
+        catch (err) {
+            console.error('Quota fetch failed', err);
+            $value.html('<span class="text-danger">—</span>');
+        }
+    }
+
+    $(document).ready(function () {
+        //refreshQuota();
+    });
+</script>
+
+<style>
+    .quota-value {
+        display: inline-block;
+        min-width: 55px; /* adjust based on max expected value */
+        text-align: right; /* keeps numbers aligned nicely */
+    }
+</style>
+
+<style>
+    :root {
+        --hf-bg: #0b0f19; /* dark header tint */
+        --hf-card: #ffffff; /* card base */
+        --hf-soft: #f5f7fb; /* page background */
+        --hf-accent: #6c63ff; /* accent (Hugging Face-ish) */
+        --hf-accent-2: #4f46e5; /* accent hover */
+        --hf-text: #0f172a; /* primary text */
+        --hf-muted: #64748b; /* muted text */
+        --hf-border: #e5e7eb; /* subtle borders */
+        --chip-bg: #eef2ff; /* example chips bg */
+        --chip-text: #4338ca; /* example chips text */
+    }
+
+    #legalQuestionsGrid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr); /* exactly 3 columns */
+        gap: 1rem;
+    }
+
+    @@media (max-width: 992px) { /* for tablets and smaller */
+        #legalQuestionsGrid {
+            grid-template-columns: repeat(2, 1fr); /* 2 columns */
+        }
+    }
+
+    @@media (max-width: 576px) { /* for mobile */
+        #legalQuestionsGrid {
+            grid-template-columns: 1fr; /* single column */
+        }
+    }
+
+    /* Example chips */
+    .examples-strip {
+        white-space: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: .25rem;
+    }
+
+    .example-chip {
+        display: flex;
+        align-items: center;
+        padding: .25rem .5rem;
+        border-radius: 999px;
+        font-size: .7rem;
+        cursor: pointer;
+        background: var(--chip-bg);
+        color: var(--chip-text);
+        border: 1px solid #e0e7ff;
+        transition: transform .06s ease-in-out;
+        line-height: 1.2;
+    }
+
+    .emoji-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-right: .4rem;
+        border-radius: 50%;
+        font-size: .9rem;
+    }
+
+    .example-chip:hover {
+        /* transform: scale(1.03); */
+    }
+
+    .example-chip:hover {
+        /* transform: translateY(-1px); */
+    }
+</style>

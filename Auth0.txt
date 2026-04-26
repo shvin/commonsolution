@@ -1,0 +1,29 @@
+﻿exports.onExecutePostLogin = async (event, api) => {
+  console.log("🚀 PostLogin Action executed");
+
+  if (event.organization) {
+    console.log("✅ Found organization: " + event.organization.id);
+    api.idToken.setCustomClaim("tenant_id", event.organization.id);
+  } else if (event.user.app_metadata?.tenant_id) {
+    console.log("✅ Using app_metadata tenant_id: " + event.user.app_metadata.tenant_id);
+    api.idToken.setCustomClaim("tenant_id", event.user.app_metadata.tenant_id);
+  } else {
+    console.log("❌ No tenant info found");
+  }
+
+  // ✅ Add default profile picture if missing
+  if (!event.user.picture) {
+    const defaultPictureUrl = "https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y";
+    console.log(`🖼️ Setting default picture: ${defaultPictureUrl}`);
+    api.user.setAppMetadata("picture", defaultPictureUrl);
+  }
+  const user = event.user;
+  const given = user.given_name || user.user_metadata?.given_name;
+  const family = user.family_name || user.user_metadata?.family_name;
+
+  if (!given || !family) {
+    const redirectUrl = `https://localhost:7194/account/complete-profile?user_id=${encodeURIComponent(user.user_id)}`;
+    console.log("Redirecting to:", redirectUrl);
+    api.redirect.sendUserTo(redirectUrl);
+  }
+};

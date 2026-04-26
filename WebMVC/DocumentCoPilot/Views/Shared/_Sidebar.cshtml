@@ -1,0 +1,128 @@
+@using System.Security.Principal
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using Microsoft.AspNetCore.Http
+@using CS.WebMVC.Shared.UI.Helpers
+@using CoPilotAdmin.Helpers
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@inject IHttpContextAccessor HttpContextAccessor
+
+@{
+    var caseId = ViewContext.RouteData.Values["entityPublicId"]?.ToString();
+    var user   = HttpContextAccessor.HttpContext?.User;
+
+    string fName       = user?.Claims?.FirstOrDefault(x => x.Type.Equals("family_name",  StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+    string gName       = user?.Claims?.FirstOrDefault(x => x.Type.Equals("given_name",   StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+    string userName    = user?.Identity?.Name ?? "";
+    string initials    = (string.IsNullOrEmpty(fName) || string.IsNullOrEmpty(gName))
+        ? (userName.Length >= 2 ? userName[..2].ToUpper() : userName.ToUpper())
+        : $"{gName[0]}{fName[0]}".ToUpper();
+    string displayName = (!string.IsNullOrEmpty(gName) && !string.IsNullOrEmpty(fName))
+        ? $"{gName} {fName}"
+        : userName;
+}
+
+<!-- Sidebar -->
+<div class="claude-sidebar d-flex flex-column" id="sidebar">
+
+    <!-- Brand -->
+    <div class="sidebar-brand">
+        <div class="sidebar-brand-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+                 stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+            </svg>
+        </div>
+        <div class="sidebar-brand-text">
+            <span class="brand-name">DocGPT</span>
+            <span class="brand-tag">Document AI</span>
+        </div>
+    </div>
+
+    <div class="sidebar-top">
+
+        <!-- Collapse toggle -->
+        <div class="sidebar-toggle-row">
+            <button class="sidebar-item sidebar-icon-btn" id="toggleSidebar" data-label="Collapse sidebar">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24">
+                    <rect x="2" y="3" width="20" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M9 3v18" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+            </button>
+        </div>
+
+        @if (string.IsNullOrEmpty(caseId))
+        {
+            <div class="nav-section">Chats</div>
+
+            <a asp-controller="Document" asp-action="Index"
+               class="sidebar-item d-flex align-items-center gap-2 w-100 @Url.MakeActiveClass("Document", "Index,ChatDetails")"
+               data-label="All Chats">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" style="flex-shrink:0;">
+                    <rect width="20" height="14" x="2" y="7" rx="2" ry="2" stroke="currentColor" stroke-width="2"/>
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" stroke="currentColor" stroke-width="2"/>
+                </svg>
+                <span class="sidebar-label">All Chats</span>
+            </a>
+
+            <a asp-controller="Document" asp-action="New"
+               class="sidebar-item d-flex align-items-center gap-2 w-100 @Url.MakeActiveClass("Document", "New")"
+               data-label="New Chat">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" style="flex-shrink:0;">
+                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" stroke="currentColor" stroke-width="2"/>
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4M9 15h6M12 18v-6" stroke="currentColor" stroke-width="2"/>
+                </svg>
+                <span class="sidebar-label">New Chat</span>
+            </a>
+        }
+        else
+        {
+            <a class="sidebar-item d-flex align-items-center gap-2 w-100" href="/document" data-label="Back to Chats">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" style="flex-shrink:0;">
+                    <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <span class="sidebar-label">Back to Chats</span>
+            </a>
+        }
+
+    </div>
+
+    <div class="flex-grow-1"></div>
+
+    <!-- User section -->
+    <div class="sidebar-bottom">
+        @if (User.Identity is not null && User.Identity.IsAuthenticated)
+        {
+            <div class="dropdown">
+                <button class="sidebar-user-btn d-flex align-items-center gap-2 w-100 text-start dropdown-toggle"
+                        data-toggle="dropdown" aria-expanded="false" data-label="Account">
+                    <div class="user-avatar flex-shrink-0">@initials</div>
+                    <div class="overflow-hidden sidebar-user-info flex-grow-1">
+                        <div class="sidebar-user-name">@displayName</div>
+                        <div class="sidebar-user-role">@userName</div>
+                    </div>
+                    <svg class="user-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                </button>
+                <ul class="dropdown-menu claude-dropdown shadow" style="min-width:200px;">
+                    <li>
+                        <a asp-controller="Account" asp-action="Logout"
+                           class="dropdown-item d-flex align-items-center gap-2">
+                            <svg width="15" height="15" fill="none" viewBox="0 0 24 24">
+                                <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1"
+                                      stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            </svg>
+                            Sign out
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        }
+    </div>
+
+</div>
+
+<!-- Mobile overlay -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>

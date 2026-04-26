@@ -1,0 +1,311 @@
+﻿@using System.Security.Principal
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using Microsoft.AspNetCore.Http
+@inject IHttpContextAccessor HttpContextAccessor
+@{
+    ViewData["Title"] = "Welcome";
+    var chatId = ViewData["ChatId"] ?? Guid.NewGuid().ToString();
+    var pageContext = ViewData["PageContext"] ?? "Default";
+    var caseId = ViewContext.RouteData.Values["casePublicId"]?.ToString();
+    var user = HttpContextAccessor.HttpContext?.User;
+    var name = user?.Identity?.Name ?? "User";
+    var isAuthenticated = user?.Identity?.IsAuthenticated ?? false;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="x-ua-compatible" content="ie=edge" />
+
+    <title>LEXPilot | AI Assistant</title>
+    <styles>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+        <link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" integrity="sha512-..." crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+        <!-- FilePond CSS -->
+        <link href="https://unpkg.com/filepond/dist/filepond.css" rel="stylesheet">
+        <link href="https://unpkg.com/filepond@4.32.7/dist/filepond.css" rel="stylesheet" />
+
+        <link href="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css" rel="stylesheet">
+
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf_viewer.min.css" integrity="sha512-5cOE2Zw/F4SlIUHR/xLTyFLSAR0ezXsra+8azx47gJyQCilATjazEE2hLQmMY7xeAv/RxxZhs8w8zEL7dTsvnA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" integrity="sha384-xOolHFLEh07PJGoPkLv1IbcEPTNtaed2xpHsD9ESMhqIYd0nLMwNLD69Npy4HI+N" crossorigin="anonymous">
+
+        <link href="https://unpkg.com/tabulator-tables@5.4.4/dist/css/tabulator_bootstrap3.min.css" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css?family=Montserrat" rel="stylesheet">
+
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/admin-lte/3.2.0/css/adminlte.min.css" integrity="sha512-IuO+tczf4J43RzbCMEFggCWW5JuX78IrCJRFFBoQEXNvGI6gkUw4OjuwMidiS4Lm9Q2lILzpJwZuMWuSEeT9UQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+        <link rel="stylesheet" href="~/css/adminlte.min.css">
+        <link rel="stylesheet" href="~/css/adminlte-compact-azure.css">
+        @* <link rel="stylesheet" href="~/css/application.css"> *@
+        <!-- AI Progress Agent CSS -->
+        @* <link rel="stylesheet" href="~/css/ai-progress-agent.css"> *@
+    </styles>
+    <style>
+        /* 🔹 Soft OpenAI-style hover */
+        .signin-btn {
+            transition: all 0.25s ease-in-out;
+            background: linear-gradient(90deg, #3399ff 0%, #66b3ff 100%);
+            border: none;
+            line-height: 1.3;
+        }
+
+            .signin-btn:hover {
+                background: linear-gradient(360deg, #3399ff 100%, #66b3ff 100%);
+            }
+        /* --- Dropdown tweaks --- */
+        .dropdown-menu {
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+
+        /* --- Sign-out option --- */
+        .signout-item {
+            font-weight: 500;
+            color: #444;
+            padding: 0.6rem 1rem;
+            transition: all 0.2s ease-in-out;
+        }
+
+            .signout-item i {
+                color: #6c757d;
+                font-size: 0.95rem;
+            }
+
+            .signout-item:hover {
+                background: #f5f8ff;
+                color: #0056b3;
+                border-radius: 8px;
+            }
+
+                .signout-item:hover i {
+                    color: #0056b3;
+                }
+
+        .dropdown-menu {
+            font-size: 0.95rem;
+        }
+
+        .dropdown-item .emoji {
+            min-width: 1.5rem;
+            text-align: center;
+            line-height: 1;
+        }
+
+        .navbar-nav .nav-link {
+            font-weight: 500;
+            font-size: 1.05rem;
+            padding: 0.5rem 1rem;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+            .navbar-nav .nav-link:hover {
+                background-color: rgba(255, 255, 255, 0.15);
+                border-radius: 8px;
+                transform: translateY(-1px);
+            }
+
+        .navbar-nav .nav-item.active .nav-link {
+            background-color: rgba(255, 255, 255, 0.25);
+            border-radius: 8px;
+        }
+
+    </style>
+</head>
+<body data-chatid="@chatId"
+      data-pagecontext="@pageContext"
+      data-caseid="@caseId"
+      class="hold-transition layout-top-nav layout-navbar-fixed layout-footer-fixed">
+    <div class="wrapper">
+
+        <!-- Navbar -->
+        <nav class="main-header navbar navbar-expand-sm navbar-light navbar-white">
+            <div class="container-fluid">
+                <a href="#" class="navbar-brand">
+                    <img src="~/img/copilot_oval_white_v1.png" alt="" class="brand-image">
+                    <span style="color:white;font-weight:600;">LEX</span>
+                    <span style="color:white;">Pilot</span>
+                </a>
+
+                <button class="navbar-toggler order-1" type="button" data-toggle="collapse" data-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <div class="collapse navbar-collapse order-3" id="navbarCollapse">
+                    <!-- Left navbar links -->
+                    <ul class="navbar-nav ml-3">
+                        <li class="nav-item mx-2">
+                            <a asp-controller="Home" asp-action="Index" class="nav-link text-white d-flex align-items-center">
+                                <i class="fas fa-home mr-1"></i> Home
+                            </a>
+                        </li>
+                        <li class="nav-item mx-2">
+                            <a asp-controller="LegalAssistant" asp-action="Index" class="nav-link text-white d-flex align-items-center">
+                                <i class="fas fa-briefcase mr-1"></i> My Cases
+                            </a>
+                        </li>
+                        <li class="nav-item dropdown mx-2">
+                            <a id="dropdownSubMenu1" href="#" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="nav-link dropdown-toggle text-white d-flex align-items-center">
+                                <i class="fas fa-plus-circle mr-1"></i> New Case
+                            </a>
+                            <ul aria-labelledby="dropdownSubMenu1" class="dropdown-menu border-0 shadow">
+
+                                <li>
+                                    <a asp-controller="LegalAssistant" asp-action="NewCase" class="dropdown-item d-flex align-items-center">
+                                        <span class="mr-2">📝</span> Setup Manually
+                                    </a>
+                                </li>
+
+                                <li class="dropdown-divider"></li>
+
+                                <li>
+                                    <a asp-controller="LegalAssistant" asp-action="Upload" class="dropdown-item d-flex align-items-center">
+                                        <span class="mr-2">🧠</span> Upload Document
+                                    </a>
+                                </li>
+
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Right navbar links -->
+                <ul class="order-1 order-md-3 navbar-nav navbar-no-expand ml-auto align-items-center">
+                    @if (User.Identity is not null && User.Identity.IsAuthenticated)
+                    {
+                        <li class="nav-item dropdown">
+                            <a class="nav-link d-flex align-items-center text-primary" href="#" id="userMenu"
+                               role="button" data-toggle="dropdown" aria-expanded="false" style="font-size: 1.5rem;">
+                                <i class="fas fa-user-circle"></i>
+                                <i class="fas fa-caret-down ms-1" style="font-size: 1rem;"></i>
+                            </a>
+
+                            <ul class="dropdown-menu dropdown-menu-right shadow-sm border-0"
+                                aria-labelledby="userMenu"
+                                style="min-width: 230px; border-radius: 12px;">
+
+                                <!-- User info -->
+                                <li class="px-3 py-2 border-bottom">
+                                    <div class="fw-semibold text-muted small">@User.Identity.Name</div>
+                                </li>
+                                <!-- Account -->
+                                @*  <li>
+                            <a asp-controller="Account" asp-action="Index"
+                            class="dropdown-item d-flex align-items-center py-2">
+                            <span class="emoji" style="font-size: 1.0rem; margin-right: 8px;">👤</span>
+                            <span>Account</span>
+                            </a>
+                            </li> *@
+                                <!-- Billing -->
+                                @* <li>
+                            <a asp-controller="Payments" asp-action="Index"
+                            class="dropdown-item d-flex align-items-center py-2">
+                            <span class="emoji" style="font-size: 1.0rem; margin-right: 8px;">💰</span>
+                            <span>Billing</span>
+                            </a>
+                            </li> *@
+
+                                <!-- Sign out -->
+                                <li>
+                                    <a asp-controller="Account" asp-action="Logout"
+                                       class="dropdown-item d-flex align-items-center py-2">
+                                        <span class="emoji" style="font-size: 1.0rem; margin-right: 8px;">🔓</span>
+                                        <span>Sign out</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="nav-item d-flex align-items-center">
+                            <a asp-controller="Account" asp-action="Login"
+                               class="btn btn-primary btn-sm rounded-pill d-flex align-items-center text-white signin-btn">
+                                <i class="bi bi-box-arrow-in-right pr-2"></i>
+                                Sign In
+                            </a>
+                        </li>
+                    }
+                </ul>
+
+            </div>
+        </nav>
+        <!-- /.navbar -->
+        <!-- Content Wrapper. Contains page content -->
+        <div class="content-wrapper">
+            <div class="content" style="background-color:#f8f9fc">
+                <div class="container-fluid">
+                    @RenderBody()
+                </div>
+            </div>
+        </div>
+        <!-- /.content-wrapper -->
+        <!-- Control Sidebar -->
+        <aside class="control-sidebar control-sidebar-dark">
+            <!-- Control sidebar content goes here -->
+        </aside>
+        <!-- /.control-sidebar -->
+        <!-- Main Footer -->
+        <footer class="main-footer">
+            <!-- To the right -->
+            <div class="float-right d-none d-sm-inline">
+                Legal Case Processing using AI
+            </div>
+            <!-- Default to the left -->
+            @* <strong>Copyright &copy; <a href="#">SimfaniDigital</a>.</strong> All rights reserved. *@
+        </footer>
+
+    </div>
+
+    <!-- ✅ jQuery must load FIRST -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- ✅ Then Popper (Bootstrap needs it) -->
+    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+
+    <!-- ✅ Then Bootstrap (depends on jQuery + Popper) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+
+    <!-- ✅ Then AdminLTE (depends on jQuery + Bootstrap) -->
+    <script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+
+    <!-- ✅ Then Tabulator (independent, but required before your code that uses it) -->
+    <script src="https://unpkg.com/tabulator-tables@5.4.4/dist/js/tabulator.min.js"></script>
+
+    <!-- ✅ Then other libraries -->
+    <!-- FilePond -->
+    <script src="https://unpkg.com/filepond@4.32.7/dist/filepond.js"></script>
+    <script src="https://unpkg.com/filepond-plugin-file-validate-type/dist/filepond-plugin-file-validate-type.js"></script>
+    <script src="https://unpkg.com/filepond-plugin-file-validate-size/dist/filepond-plugin-file-validate-size.js"></script>
+
+    <!-- SignalR -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+
+    <script src="https://cdn.jsdelivr.net/gh/JDMcKinstry/JavaScriptDateFormat@master/dateFormat.min.js"></script>
+
+    <!-- ✅ Then custom scripts -->
+    <!-- Reusable uploader -->
+    <script src="~/js/filepond-uploader.js"></script>
+
+    <!-- Pdf.js viewer setup -->
+
+    <script type="module" src="~/js/pdf-bootstrap.js"></script>
+    @* <script src="~/js/ai-progress-agent.js"></script> *@
+
+    <!-- ✅ Finally, Allow pages/partials to inject page-specific scripts (e.g. the Pdf partial's init) -->
+    @RenderSection("Scripts", required: false)
+
+    @await Html.PartialAsync("_PublicFooter")
+</body>
+</html>

@@ -1,0 +1,1073 @@
+﻿@using CS.Base.Domain.SaaS
+@using CS.Base.Domain.Case
+@model List<CS.Base.Domain.DocumentAI.DocumentChatAttachmentDto>
+@{
+    ViewData["Title"] = "Drafting";
+    Layout = "_2ColumnLayout";
+    var docChatPublicId = ViewBag.DocChatPublicId;
+    ViewBag.ChatEnabled = true;
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Highlight.js for code styling -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+@section HeaderContent {
+    <span class="mr-2 font-weight-bold">Drafting</span>
+}
+
+@section MainColumn {
+    <!-- Scrollable Chat -->
+    <div class="chat-area-wrapper" id="chatMessages">
+
+        <!-- Welcome Screen & Suggestions -->
+        <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+
+            <div id="welcomeMessage" class="welcome-message text-center mb-2">
+                <h5 class="mb-2">👋 Hello!, I am your Document Assistant</h5>
+                <p class="text-muted mb-0">
+                    Upload your document(s), ask your questions below and I will answer them.
+                </p>
+            </div>
+
+            <!-- Canned Questions Grid will be injected here by JS -->
+            <div id="suggestionsPlaceholder" class="suggestion-grid"></div>
+
+        </div>
+
+    </div>
+
+    <!-- Canned Questions Grid will be injected here by JS -->
+    <div id="suggestionsPlaceholder" class="suggestion-grid"></div>
+}
+
+@section MainFooter {
+    <!-- Footer Input -->
+    <div class="prompt-footer">
+
+        <!-- STATUS / ALERT BAR (FULL WIDTH, ABOVE INPUT) -->
+        <div id="chatStatusBar" class="chat-status-bar" style="display:none;">
+            <span id="chatStatusText"></span>
+        </div>
+
+        <!-- INPUT ROW -->
+        <div class="prompt-input-wrapper d-flex align-items-end">
+
+            <textarea class="prompt-input form-control"
+                      id="userQuestion"
+                      placeholder="Type your query here..."
+                      rows="1"
+                      maxlength="3500"
+                      style="resize:none; overflow-y:auto; max-height:180px;"></textarea>
+
+            <!-- SEND BUTTON -->
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2"
+                    type="button"
+                    id="sendButton"
+                    style="height: 38px; width: 38px; border: none;">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+
+            <!-- STOP BUTTON -->
+            <button id="stopButton"
+                    type="button"
+                    class="btn-stop-generation ml-2"
+                    style="display: none; height: 32px; width: 32px; position: relative; padding: 0;">
+                <span class="loading-ring"></span>
+                <span class="stop-square"></span>
+            </button>
+        </div>
+    </div>
+}
+
+@section RightColumn {
+    <!-- TAB HEADER -->
+    <div class="main-column-header">
+        <div class="d-flex align-items-left">
+            <span class="mr-2 font-weight-bold">Chat Files</span>
+        </div>
+    </div>
+    <!-- TAB CONTENT -->
+    <!-- FIX 1: Override CSS to allow full height & disable global scroll -->
+    <div class="tab-content settings-tab-content" id="settingsTabContent"
+         style="padding: 0 !important; overflow: hidden !important; display: flex; flex-direction: column; flex: 1;">
+
+        <!-- FilePond File Input -->
+        <div style="padding: 1rem;">
+            <input type="file" id="attachmentUpload" />
+            <div id="uploadStatus" class="d-none"></div>
+        </div>
+
+        <!-- VIEW 1: The File List (Scrollable) -->
+        <!-- We wrap this so it scrolls independently, just like the old form did -->
+        <div id="caseAttachments" style="height: 100%; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column;">
+
+
+            <div id="attachment-list-container" style="position: relative;">
+                <!-- Spinner OVERLAY -->
+                <div id="refreshSpinner" class="attachment-spinner-overlay fade-overlay" style="display: none;">
+                    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                        <span class="sr-only">Loading...</span>
+                    </div>
+                    <div class="loader-text">
+                        <span class="loader-message">Refreshing attachments...</span>
+                    </div>
+                </div>
+
+                <!-- Attachment List -->
+                <div id="attachment-list">
+                    @await Html.PartialAsync("_Attachments", Model)
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: The Document Viewer (Fixed / Full Height) -->
+        <!-- Because we removed parent padding, this will now touch the edges -->
+        <div id="documentViewer" class="doc-viewer d-none flex-column h-100">
+            <!-- Loading Overlay -->
+            <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                    <span class="sr-only">Loading...</span>
+                </div>
+                <div class="loader-text">
+                    <span class="loader-message">Loading referenced page...</span>
+                </div>
+            </div>
+
+            <!-- PDF Header -->
+            <div class="pdf-header d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                <div class="d-flex flex-column align-items-center text-center d-none d-md-flex">
+                    <span id="pdfDocName" class="font-weight-bold text-truncate" style="max-width: 250px;"></span>
+                </div>
+                <div class="d-flex align-items-center">
+                    <button id="btnCloseViewer" class="btn btn-sm btn-outline-danger" title="Close viewer">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PDF Body -->
+            <div id="viewerBox" class="d-flex flex-column flex-grow-1 h-100" style="min-height: 0;">
+                <div id="pdfViewerBox" class="d-flex flex-column flex-grow-1 h-100" style="overflow: hidden;">
+                    <div class="flex-grow-1 d-flex flex-column overflow-hidden h-100">
+                        <div id="pdfContainer" class="flex-grow-1 d-flex h-100">
+                            <iframe id="pdfIframe" class="flex-grow-1 h-100" style="border:none; width: 100%; height: 100%;"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+}
+
+
+
+<!-- Page Layout -->
+<style>
+    .main-column-wrapper {
+        padding: 0px 0px 0px 0px;
+    }
+
+    .chat-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .chat-area-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+    }
+
+    .settings-column {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .settings-tab-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+
+    .settings-column .nav-tabs .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: #5f6368;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+        .settings-column .nav-tabs .nav-link.active {
+            border-color: #1967d2;
+            color: #1967d2;
+            background: transparent;
+        }
+
+    .chat-container {
+        padding: 20px;
+        flex: 1;
+    }
+
+    .msg-row {
+        display: flex;
+        margin-bottom: 20px;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .msg-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        margin-right: 15px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    /* 1. Shared Label Styles (applies to both User and AI) */
+    .msg-label {
+        display: flex;
+        align-items: center; /* Vertically center text and icons */
+        gap: 10px; /* Space between Assistant, Time, and Status */
+
+        font-size: 0.75rem;
+        color: #888;
+        margin-bottom: 4px;
+        font-weight: 500;
+    }
+
+    /* Specific style for the timestamp */
+    .msg-time {
+        font-weight: 400;
+        color: #aaa; /* Lighter grey for the time */
+        font-size: 0.75rem;
+    }
+
+    /* 2. AI Specific Layout (Left Aligned) */
+    .msg-row.msg-ai {
+        display: flex;
+        flex-direction: column; /* Stacks label on top */
+        align-items: flex-start;
+        margin-bottom: 15px;
+    }
+
+    /* 3. User Specific Layout (Right Aligned - from previous step) */
+    .msg-row.msg-user {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        margin-bottom: 15px;
+    }
+
+    /* Container for the status line */
+    .ai-status-indicator {
+        /* Reset block styles if you had them */
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        /* Style */
+        color: #e67e22; /* Orange/Gold for active status looks nice */
+        font-family: monospace;
+        font-weight: normal;
+        /* Animation */
+        transition: opacity 0.5s ease;
+    }
+
+    .author-name {
+        display: flex;
+        align-items: center; /* Vertically center text and icons */
+        gap: 10px; /* Space between Assistant, Time, and Status */
+
+        font-size: 0.75rem;
+        color: #888;
+        margin-bottom: 4px;
+        font-weight: 500;
+    }
+
+    /* Optional: Animation for the entering text */
+    .ai-status-indicator span {
+        animation: fadeIn 0.3s ease-in-out;
+    }
+
+    @@keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(-2px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* The Fade Out class added by JS */
+    .ai-status-indicator.fade-out {
+        opacity: 0.5; /* Dim it while answering, or use 0 to hide completely */
+    }
+
+    .msg-user .msg-avatar {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+
+    .msg-ai .msg-avatar {
+        background: linear-gradient(135deg, #4285f4, #9b72cb);
+        color: #fff;
+    }
+
+    .msg-content {
+        flex: 1;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #3c4043;
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+
+    .prompt-footer {
+        padding: 18px;
+        background: #fff;
+        width: 100%;
+        box-sizing: border-box;
+        border-top: 1px solid transparent;
+    }
+
+    .prompt-input-wrapper {
+        background-color: #f1f3f4;
+        border-radius: 24px;
+        padding: 12px 20px;
+        display: flex;
+        align-items: flex-end;
+        transition: background 0.2s;
+        width: 100%;
+    }
+
+    .prompt-input-wrapper:focus-within {
+        background-color: #f1f3f4;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+
+    .prompt-input {
+        border: none;
+        background-color: #f1f3f4;
+        width: 100%;
+        outline: none;
+        font-size: 1rem;
+    }
+
+    .prompt-input,
+    .prompt-input:focus {
+        background-color: #f1f3f4 !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    .input-icon-btn {
+        height: 38px;
+        width: 38px;
+        border: none;
+        flex-shrink: 0;
+    }
+
+    .send-btn {
+        cursor: pointer;
+        color: #dadce0;
+        transition: color 0.2s;
+    }
+
+        .send-btn.active {
+            color: #1967d2;
+        }
+
+    .chat-message {
+        white-space: pre-wrap;
+    }
+
+    /* ADD THIS: Remove default browser margin from the last paragraph
+           generated by marked.js to prevent double spacing at the bottom */
+    .msg-content p:last-child {
+        margin-bottom: 0;
+    }
+
+    /* OPTIONAL: Ensure consistent spacing for paragraphs inside the bubble */
+    .msg-content p {
+        margin-top: 0;
+        margin-bottom: 1rem;
+    }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: Chat Column takes available space (approx 60%) */
+        .chat-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* FIX: Settings Column gets fixed height (approx 40%) */
+        .settings-column {
+            width: 100%;
+            height: 40vh; /* FIXED HEIGHT prevents expansion */
+            flex: none; /* Don't grow/shrink */
+            border-left: none;
+            border-top: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Ensure inner content scrolls within the 40vh */
+        .settings-tab-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+    }
+</style>
+
+<style>
+    .welcome-message {
+        background: #f9fafb;
+        padding: .75rem 1rem;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+    }
+</style>
+
+<!-- Prompt -->
+<style>
+    .prompt-input {
+        resize: none; /* Prevents manual resizing */
+        height: auto; /* Allows it to grow if you use JS to auto-expand */
+        padding-top: 5px; /* Adjusts text alignment */
+    }
+
+    textarea:focus {
+        outline: none !important;
+        box-shadow: none !important;
+        border-color: transparent !important;
+        border: none !important;
+    }
+</style>
+
+<!-- Canned questions -->
+<style>
+    /* --- SUGGESTION CARDS (Canned Questions) --- */
+    .suggestion-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+        width: 100%;
+        max-width: 900px;
+        margin-top: 2rem;
+    }
+
+    .suggestion-card {
+        background: #ffffff;
+        border: 1px solid #e0e0e0;
+        border-radius: 12px;
+        padding: 16px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        height: 100%;
+        text-align: left;
+    }
+
+        .suggestion-card:hover {
+            border-color: #1967d2;
+            background-color: #f8faff;
+            box-shadow: 0 4px 12px rgba(25, 103, 210, 0.1);
+            transform: translateY(-2px);
+        }
+
+    .suggestion-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 8px;
+        width: 100%;
+    }
+
+    .suggestion-emoji {
+        font-size: 1.2rem;
+        margin-right: 10px;
+        background: #f1f3f4;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+    }
+
+    .suggestion-title {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #3c4043;
+    }
+
+    .suggestion-text {
+        font-size: 0.85rem;
+        color: #5f6368;
+        line-height: 1.4;
+        margin: 0;
+        /* Truncate text after 2 lines if too long */
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+</style>
+
+<style>
+    /* 1. Reset the base font and line-height */
+    .streaming-text {
+        font-family: sans-serif; /* or your UI font */
+        line-height: 1.5; /* Prevents lines from being too far apart */
+        font-size: 14px; /* Adjust as needed */
+        color: #333;
+    }
+
+        /* 2. Tighten Paragraphs */
+        /* By default, browsers give <p> tags 16px margins. Let's reduce that. */
+        .streaming-text p {
+            margin-top: 0;
+            margin-bottom: 0.5em; /* Small gap between paragraphs */
+        }
+
+        /* 3. Fix the "White Space in Lists" issue */
+        /* This is the most common cause of huge gaps in LLM responses */
+        .streaming-text ul,
+        .streaming-text ol {
+            margin-top: 0;
+            margin-bottom: 0.5em;
+            padding-left: 20px; /* Keep indentation */
+        }
+
+        .streaming-text li {
+            margin-bottom: 0.2em;
+        }
+
+            /* 4. FORCE list items to be compact */
+            /* If the LLM output creates <p> inside <li>, this kills the extra space */
+            .streaming-text li > p {
+                margin: 0;
+                display: inline; /* Optional: forces text to flow tightly */
+            }
+
+        /* 5. Tame the Headings */
+        .streaming-text h1,
+        .streaming-text h2,
+        .streaming-text h3 {
+            margin-top: 1em;
+            margin-bottom: 0.5em;
+            line-height: 1.2;
+        }
+</style>
+
+<!-- New Chat and Tokens -->
+<style>
+    /* Header specific styles to match the screenshot */
+    .header-title {
+        font-size: 1.15rem;
+        font-weight: 600;
+        color: #202124;
+    }
+
+    .header-icon-btn {
+        color: #5f6368;
+        background: transparent;
+        border: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.2s;
+        text-decoration: none;
+    }
+
+        .header-icon-btn:hover {
+            background-color: #f1f3f4;
+            color: #202124;
+        }
+
+    /* The specific "New Chat" Plus Button */
+    .btn-new-chat {
+        background-color: #f1f3f4; /* Light gray background */
+        color: #1f1f1f;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%; /* Perfect circle */
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        box-shadow: none;
+    }
+
+        .btn-new-chat:hover {
+            background-color: #e3e3e3; /* Slightly darker on hover */
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            transform: scale(1.05); /* Subtle pop effect */
+        }
+
+    .token-text {
+        font-size: 0.9rem;
+        color: #5f6368;
+        margin-left: 20px;
+    }
+</style>
+
+<style>
+    .fade-in {
+        animation: fadeIn 180ms ease-out;
+    }
+
+    .fade-out {
+        animation: fadeOut 300ms ease-in forwards;
+    }
+
+    @@keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(2px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @@keyframes fadeOut {
+        from {
+            opacity: 1;
+        }
+
+        to {
+            opacity: 0;
+            height: 0;
+            margin: 0;
+            padding: 0;
+        }
+    }
+
+    .msg-status {
+        transition: opacity 0.3s ease;
+    }
+
+    .msg-user .user-status {
+        margin-top: 4px;
+        line-height: 1.2;
+    }
+
+    .msg-user .user-question {
+        font-weight: 500;
+    }
+
+    .user-status.fade-out {
+        opacity: 0;
+        transition: opacity 0.25s ease;
+    }
+
+    /* Container for the stop button */
+    .btn-stop-generation {
+        position: relative;
+        background: transparent; /* Or match your btn-light background */
+        border: none;
+        cursor: pointer;
+        display: flex; /* Flex is set in JS usually, but good to have base */
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border-radius: 4px; /* Optional: matches bootstrap btn shape */
+    }
+
+    /* The Square Icon (Center) */
+    .stop-square {
+        width: 10px;
+        height: 10px;
+        background-color: #555; /* Dark grey */
+        border-radius: 1px;
+        z-index: 2;
+        transition: background-color 0.2s;
+    }
+
+    /* The Spinning Ring */
+    .loading-ring {
+        position: absolute;
+        top: 2px; /* Slight offset to fit inside the 38px button */
+        left: 2px;
+        width: calc(100% - 4px);
+        height: calc(100% - 4px);
+        border-radius: 50%;
+        border: 3px solid #e9ecef; /* Light grey ring track */
+        border-top-color: #555; /* Dark active spinning part */
+        animation: spin 1s linear infinite;
+        z-index: 1;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Hover effect */
+    .btn-stop-generation:hover .stop-square {
+        background-color: #000;
+    }
+
+    .btn-stop-generation:hover .loading-ring {
+        border-top-color: #000;
+    }
+</style>
+
+<style>
+    .chat-status-bar {
+        font-size: 13px;
+        padding: 6px 10px;
+        margin: 6px 0;
+        border-radius: 6px;
+        background: #f5f7fa;
+        color: #333;
+    }
+
+        .chat-status-bar.text-warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .chat-status-bar.text-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+</style>
+
+<style>
+    #sendButton.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+</style>
+
+<style>
+    .chat-status-bar {
+        margin-bottom: 6px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        background: #f5f7fa;
+    }
+
+    .chat-status-bar.text-warning {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .chat-status-bar.text-error {
+        background: #f8d7da;
+        color: #721c24;
+    }
+</style>
+
+<style>
+    .progress-btn {
+        position: relative;
+        height: 38px;
+        width: 38px;
+        border: none;
+    }
+
+    .progress-btn canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+    }
+
+    .progress-icon,
+    .progress-check {
+        position: relative;
+        z-index: 2;
+    }
+
+    .progress-check {
+        display: none;
+        color: #28a745;
+    }
+</style>
+
+<style>
+    .grid-cell {
+        width: 100%;
+        box-sizing: border-box;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .tabulator-tableholder {
+        overflow-x: hidden !important;
+    }
+
+    /*Theme the Tabulator element*/
+    #example-table-theme {
+        /*background-color: #ccc;
+                    border: 1px solid #333;
+                    border-radius: 10px;*/
+        font-size: 0.75rem;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji;
+        /* Montserrat,sans-serif !important; */
+    }
+
+    #example-table-theme .tabulator-table {
+        padding-top: 0px;
+        padding-bottom: 0px;
+        font-size: 0.75rem;
+    }
+
+    /*Theme the header*/
+    #example-table-theme .tabulator-header {
+        /* padding: 5px 10px 5px 20px; */
+        line-height: 2.5;
+        font-weight: 600;
+        font-size: 13px;
+        color: #1c4e80 !important;
+        /*border-bottom: 2px solid #ced4da;*/
+    }
+
+    /*Allow column header names to wrap lines*/
+    #example-table-theme .tabulator-header .tabulator-col,
+    #example-table-theme .tabulator-header .tabulator-col-row-handle {
+        white-space: normal;
+    }
+
+    /*Color the table rows*/
+    #example-table-theme .tabulator-row {
+        /* padding: 5px 10px 5px 20px; */
+        line-height: 2.5;
+    }
+    /*Color the table rows*/
+    #example-table-theme .tabulator-tableHolder .tabulator-table .tabulator-row {
+        color: #fff;
+        font-size: 0.75rem;
+        background-color: #666;
+    }
+
+    /*Color even rows*/
+    #example-table-theme .tabulator-tableHolder .tabulator-table .tabulator-row:nth-child(even) {
+        background-color: #444;
+    }
+</style>
+
+    <!-- === SCOPED STYLES === -->
+<style>
+    /* 1. Mobile & Layout Fixes */
+    /* Ensure the container takes available space and allows scrolling */
+    .attachments-wrapper {
+        display: flex;
+        flex-direction: column;
+        height: 100%; /* Important: Takes height of parent (modal/sidebar) */
+        overflow: hidden; /* Prevents double scrollbars */
+    }
+
+    /* 2. Slimmer FilePond on Mobile */
+    @@media (max-width: 576px) {
+        .filepond--panel-root {
+            min-height: 60px !important; /* Shrink the drop area on mobile */
+        }
+        .filepond--drop-label {
+            min-height: 40px !important;
+            transform: translate3d(0px, 10px, 0px) !important;
+        }
+    }
+
+    /* 3. Slim List Item Styles */
+    .file-item {
+        padding: 0.5rem 0.75rem !important; /* Drastically reduced padding */
+        border: none;
+        border-bottom: 1px solid #e9ecef; /* Clean separator instead of full borders */
+        background-color: #fff;
+        transition: background-color 0.2s ease;
+    }
+
+    .file-item:last-child {
+        border-bottom: none;
+    }
+
+    .file-item:hover {
+        background-color: var(--accent-blue-soft); /* Light blue hover effect */
+    }
+    
+    .file-item-slim:hover {
+        background-color: #f8f9fa;
+    }
+
+    /* Icon Container */
+    .file-icon-box {
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #eef4ff; /* Light blue bg */
+        color: #007bff;
+        border-radius: 6px;
+        font-size: 0.9rem;
+    }
+
+    /* Typography */
+    .file-name-text {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #343a40;
+        line-height: 1.2;
+    }
+    
+    .file-date-text {
+        font-size: 0.7rem;
+        color: #868e96;
+    }
+
+    /* Action Buttons (Ghost style) */
+    .btn-slim-action {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        background: transparent;
+        color: #adb5bd;
+        transition: color 0.2s;
+    }
+
+    .btn-slim-action:hover {
+        color: #007bff;
+    }
+
+    * --- Typography --- */
+    .file-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+        line-height: 1.2;
+        margin-bottom: 2px;
+    }
+
+    .file-sub {
+        font-size: 0.7rem; /* Very small date */
+        color: var(--ink-muted);
+        line-height: 1;
+    }
+</style>
+
+<!-- Document upload functions -->
+<script>
+
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const docChatPublicId = "@docChatPublicId";
+
+        initializeSingleFilePondUploader2Storage({
+
+            // File input
+            inputSelector: "#attachmentUpload",
+
+            // Optional status area
+            statusAreaSelector: "#uploadStatus",
+
+            postUrl: "",
+
+            // Allowed types
+            acceptedFileTypes: [
+                "application/pdf",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".docx"
+            ],
+
+            fileValidateTypeLabelExpectedTypes: "Allowed files: PDF, DOCX",
+
+            // ✅ Called ONLY when upload starts
+            // Generates fresh SAS every time
+            getUploadUrl: async function (file) {
+
+                const response = await fetch(
+                    `/Document/CreateUploadSas?fileName=${encodeURIComponent(file.name)}&docChatPublicId=${docChatPublicId}`,
+                    { method: "GET" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to create upload SAS");
+                }
+
+                return await response.text();
+            },
+
+            // ✅ Called AFTER Azure upload succeeds
+            onPostUpload: async function (uploadResult, file) {
+
+                await fetch(`/Document/${docChatPublicId}/AttachDocument?fileName=${encodeURIComponent(uploadResult.fileName)}`, {
+                    method: "GET"
+                });
+            },
+
+            // ✅ UI refresh or additional actions
+            onUploadComplete: function () {
+
+                showAttachmentSpinner();
+
+                $("#attachment-list").load(
+                    `@docChatPublicId/Attachments`,
+                    function () {
+                        hideAttachmentSpinner();
+                    }
+                );
+            }
+        });
+
+    });
+
+</script>

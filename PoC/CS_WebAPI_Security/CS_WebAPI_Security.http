@@ -1,0 +1,6 @@
+@CS_WebAPI_Security_HostAddress = http://localhost:5239
+
+GET {{CS_WebAPI_Security_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,434 @@
+﻿@model GeminiFNOL.Models.ClaimRecord
+@{
+    ViewData["Title"] = "Claim Analysis";
+    // 1. Trigger the Layout logic we just added
+    ViewData["IsFullWidth"] = true; 
+}
+
+<!-- External Icons -->
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
+<style>
+    :root {
+        --primary-color: #0ea5e9;
+        --secondary-color: #0f172a;
+        --bg-light: #f8fafc;
+        --border-color: #e2e8f0;
+    }
+
+    /* 2. Simplified Wrapper: No negative margins needed anymore */
+    .dashboard-wrapper {
+        display: flex;
+        flex: 1;
+        /* Calculate height: 100vh minus the 70px Navbar + 1px Border */
+        height: calc(100vh - 71px); 
+        overflow: hidden;
+        background-color: white;
+    }
+
+    /* Workspace (Split Columns) */
+    .workspace {
+        flex: 1;
+        display: flex;
+        flex-direction: row;
+        background-color: #fff;
+        overflow: hidden;
+    }
+
+    /* Left Column: Chat/Work Area */
+    .work-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        position: relative;
+        background-color: #f8fafc;
+    }
+
+    .chat-area {
+        flex: 1;
+        overflow-y: auto;
+        padding: 40px;
+        display: flex;
+        flex-direction: column;
+        max-width: 900px;
+        margin: 0 auto;
+        width: 100%;
+    }
+
+    /* ... Keep the rest of your CSS (msg-row, info-column, etc) exactly as it was ... */
+    
+    /* (Paste the rest of the style block here) */
+    .msg-row { display: flex; margin-bottom: 24px; animation: fadeIn 0.3s ease; }
+    .msg-avatar { width: 36px; height: 36px; border-radius: 8px; margin-right: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+    .msg-ai .msg-avatar { background-color: white; color: var(--primary-color); border: 1px solid #e2e8f0; }
+    .msg-user .msg-avatar { background-color: var(--secondary-color); color: white; }
+    .msg-content { flex: 1; font-size: 0.95rem; line-height: 1.6; }
+    .card-snippet { background: white; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; margin-top: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+    .card-snippet-header { background: #f1f5f9; padding: 10px 15px; border-bottom: 1px solid var(--border-color); font-size: 0.85rem; font-weight: 700; display: flex; justify-content: space-between; color: #475569; }
+    .info-column { width: 420px; border-left: 1px solid var(--border-color); display: flex; flex-direction: column; background-color: #fff; flex-shrink: 0; }
+    .custom-tabs { height: 50px; border-bottom: 1px solid var(--border-color); display: flex; align-items: flex-end; }
+    .custom-tabs .nav-link { border: none; border-bottom: 2px solid transparent; color: #64748b; font-weight: 500; padding: 12px 20px; margin-bottom: -1px; border-radius: 0; }
+    .custom-tabs .nav-link.active { color: var(--primary-color); border-bottom: 2px solid var(--primary-color); background: transparent; }
+    .tab-content-scroll { flex: 1; overflow-y: auto; padding: 25px; }
+    .badge-score { padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; }
+    .field-label { font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 5px; margin-top: 15px; }
+    .field-value { font-weight: 500; margin-bottom: 5px; font-size: 0.95rem; color: #1e293b; }
+    @@keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+
+<!-- ... HTML Body follows ... -->
+
+<div class="dashboard-wrapper">
+    <main class="workspace">
+        
+        <!-- COLUMN 1: AI Chat / Work Area -->
+        <div class="work-column">
+            
+            <div class="chat-area">
+                <!-- 1. System/User Prompt -->
+                <div class="msg-row msg-user">
+                    <div class="msg-avatar">
+                        <i data-lucide="user"></i>
+                    </div>
+                    <div class="msg-content">
+                        <div class="fw-bold mb-1">Adjuster Request</div>
+                        <p class="mb-0 text-muted">
+                            Analyze the uploaded FNOL document. Extract the policy number, claimant details, incident date, and estimate the loss. Assess for potential fraud indicators.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 2. AI Response -->
+                <div class="msg-row msg-ai">
+                    <div class="msg-avatar">
+                        <i data-lucide="sparkles"></i>
+                    </div>
+                    <div class="msg-content">
+                        <div class="fw-bold mb-2">ClaimsCoPilot Analysis</div>
+                        <p>I have analyzed the document. Here is the extracted data and risk assessment:</p>
+                        
+                        <div class="alert @(Model.RiskLevel == "LOW" ? "alert-success" : "alert-danger") d-inline-flex align-items-center py-2 px-3 mt-1">
+                            <i data-lucide="@(Model.RiskLevel == "LOW" ? "check-circle" : "alert-triangle")" class="me-2" style="width:18px"></i>
+                            <strong>Verdict: @Model.RiskLevel RISK</strong>
+                        </div>
+
+                        <p class="mt-3">@Model.Reasoning</p>
+
+                        <!-- Structured Data Card -->
+                        <div class="card-snippet">
+                            <div class="card-snippet-header">
+                                <span><i class="fas fa-file-invoice-dollar me-2"></i>Extraction Summary</span>
+                                <span class="badge bg-light text-dark border">Confidence: @Model.ConfidenceScore%</span>
+                            </div>
+                            <div class="p-3">
+                                <div class="row g-3">
+                                    <div class="col-md-6 border-end">
+                                        <div class="small text-muted text-uppercase fw-bold">Estimated Loss</div>
+                                        <div class="fs-4 fw-bold text-dark">@Model.EstimatedLoss</div>
+                                    </div>
+                                    <div class="col-md-6 ps-4">
+                                        <div class="small text-muted text-uppercase fw-bold">Incident Date</div>
+                                        <div class="fs-5 fw-bold text-dark">@Model.IncidentDate</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            @if(Model.RiskFactors != null && Model.RiskFactors.Any())
+                            {
+                                <div class="bg-warning bg-opacity-10 p-3 border-top border-warning border-opacity-25">
+                                    <div class="small fw-bold text-warning-emphasis mb-2">RISK FACTORS DETECTED:</div>
+                                    <ul class="mb-0 small ps-3">
+                                        @foreach(var factor in Model.RiskFactors)
+                                        {
+                                            <li>@factor</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Input Footer (Visual Only) -->
+            <div class="p-3 border-top bg-white">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i data-lucide="plus-circle" class="text-muted" style="width:18px"></i></span>
+                    <input type="text" class="form-control bg-light border-start-0" placeholder="Ask follow up questions about this claim..." disabled>
+                    <button class="btn btn-primary"><i data-lucide="send-horizontal" style="width:18px"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- COLUMN 2: Info/Tabs (Internal Scroll) -->
+        <div class="info-column">
+            <!-- Tab Header -->
+            <ul class="nav nav-tabs custom-tabs nav-fill" id="claimTabs" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#details">Details</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#policy">Policy</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#docs">Docs</button>
+                </li>
+            </ul>
+
+            <!-- Tab Content (Scrollable) -->
+            <div class="tab-content tab-content-scroll">
+                
+                <!-- Tab 1: Details -->
+                <div class="tab-pane fade show active" id="details">
+                    <div class="alert alert-light border d-flex align-items-center mb-4">
+                        @if(Model.RiskLevel == "LOW") {
+                             <i data-lucide="shield-check" class="text-success me-2"></i>
+                             <div>
+                                <div class="small fw-bold">Fraud Risk: Low</div>
+                                <div class="small text-muted">Data consistent with history.</div>
+                            </div>
+                            <span class="badge-score bg-success bg-opacity-10 text-success ms-auto">@Model.ConfidenceScore/100</span>
+                        } else {
+                            <i data-lucide="alert-triangle" class="text-danger me-2"></i>
+                            <div>
+                                <div class="small fw-bold">Fraud Risk: High</div>
+                                <div class="small text-muted">Anomalies detected in report.</div>
+                            </div>
+                            <span class="badge-score bg-danger bg-opacity-10 text-danger ms-auto">@Model.ConfidenceScore/100</span>
+                        }
+                    </div>
+
+                    <div class="field-label">Claimant Name</div>
+                    <div class="field-value">@Model.ClaimantName</div>
+
+                    <div class="field-label">Date of Loss</div>
+                    <div class="field-value">@Model.IncidentDate</div>
+
+                    <div class="field-label">Incident Description</div>
+                    <div class="field-value text-muted small p-2 bg-light rounded border">
+                        @Model.IncidentDescription
+                    </div>
+
+                    <div class="field-label">Reserves Set (Auto-Calc)</div>
+                    <div class="field-value">@Model.EstimatedLoss</div>
+                    
+                    <div class="field-label">Processing Status</div>
+                    <div class="field-value"><span class="badge bg-secondary">@Model.Status</span></div>
+                </div>
+
+                <!-- Tab 2: Policy -->
+                <div class="tab-pane fade" id="policy">
+                    <div class="card bg-light border-0 mb-3">
+                        <div class="card-body p-3">
+                            <h6 class="fw-bold text-primary mb-1">Active Policy</h6>
+                            <small>@Model.PolicyNumber</small>
+                        </div>
+                    </div>
+
+                    <div class="field-label">Coverage Type</div>
+                    <div class="field-value">Comprehensive & Collision</div>
+
+                    <div class="field-label">Deductible</div>
+                    <div class="field-value">$500.00</div>
+
+                    <div class="field-label">Rental Reimbursement</div>
+                    <div class="field-value"><i class="fas fa-check-circle text-success"></i> Included ($30/day)</div>
+
+                    <div class="field-label">Policy Start Date</div>
+                    <div class="field-value">Jan 01, 2023</div>
+                </div>
+
+                <!-- Tab 3: Docs -->
+                <div class="tab-pane fade" id="docs">
+                    <button class="btn btn-outline-primary w-100 btn-sm mb-3">
+                        <i class="fas fa-upload me-1"></i> Upload Additional Doc
+                    </button>
+                    
+                    <div class="d-none list-group list-group-flush" id="file-list">
+
+                        <!-- Analyzed File -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <!-- File Type Icon -->
+                            <div class="me-3 text-primary">
+                                <i class="fas fa-file-image fa-lg"></i>
+                            </div>
+                            
+                            <!-- File Info -->
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">FNOL_Upload_@(Model.Id.Substring(0,4)).jpg</div>
+                                <div class="text-muted" style="font-size:11px;">
+                                    <span class="badge bg-success text-white me-1">Processed</span>
+                                    @Model.Timestamp.ToShortTimeString()
+                                </div>
+                            </div>
+
+                            <!-- Right Side: Status & Actions -->
+                            <div class="ms-3 d-flex align-items-center">
+                                <div class="action-buttons">
+                                    <a href="#" class="text-secondary me-3" title="Preview">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="#" class="text-secondary" title="Download">
+                                        <i class="fas fa-download"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Static Example File 2 -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-danger">
+                                <i class="fas fa-file-pdf fa-lg"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Police_Report_Pending.pdf</div>
+                                <div class="text-muted" style="font-size:11px;">Requested from DMV</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <span class="badge bg-light text-muted border">Missing</span>
+                            </div>
+                        </div>
+
+                    </div>
+                    
+                    <div class="list-group list-group-flush">
+                        <!-- Item 1: PDF -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <!-- File Icon -->
+                            <div class="me-3 text-danger"><i class="fas fa-file-pdf fa-lg"></i></div>
+
+                            <!-- File Info (Grow to fill space) -->
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Police_Report.pdf</div>
+                                <div class="text-muted" style="font-size:11px;">Added today by Copilot</div>
+                            </div>
+
+                            <!-- Action Icons -->
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="#" class="text-secondary" title="Download">
+                                    <i class="fas fa-download"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Item 2: Image -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-primary"><i class="fas fa-file-image fa-lg"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Damage_Photo_01.jpg</div>
+                                <div class="text-muted" style="font-size:11px;">Uploaded via Mobile App</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview"><i class="fas fa-eye"></i></a>
+                                <a href="#" class="text-secondary" title="Download"><i class="fas fa-download"></i></a>
+                            </div>
+                        </div>
+
+                        <!-- Item 3: Image -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-primary"><i class="fas fa-file-image fa-lg"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Damage_Photo_02.jpg</div>
+                                <div class="text-muted" style="font-size:11px;">Uploaded via Mobile App</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview"><i class="fas fa-eye"></i></a>
+                                <a href="#" class="text-secondary" title="Download"><i class="fas fa-download"></i></a>
+                            </div>
+                        </div>
+
+                        <!-- Item 4: PDF -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-danger"><i class="fas fa-file-pdf fa-lg"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Police_Report.pdf</div>
+                                <div class="text-muted" style="font-size:11px;">Added today by Copilot</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview"><i class="fas fa-eye"></i></a>
+                                <a href="#" class="text-secondary" title="Download"><i class="fas fa-download"></i></a>
+                            </div>
+                        </div>
+
+                        <!-- Item 5: Image -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-primary"><i class="fas fa-file-image fa-lg"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Damage_Photo_01.jpg</div>
+                                <div class="text-muted" style="font-size:11px;">Uploaded via Mobile App</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview"><i class="fas fa-eye"></i></a>
+                                <a href="#" class="text-secondary" title="Download"><i class="fas fa-download"></i></a>
+                            </div>
+                        </div>
+
+                        <!-- Item 6: Image -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-primary"><i class="fas fa-file-image fa-lg"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Damage_Photo_02.jpg</div>
+                                <div class="text-muted" style="font-size:11px;">Uploaded via Mobile App</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview"><i class="fas fa-eye"></i></a>
+                                <a href="#" class="text-secondary" title="Download"><i class="fas fa-download"></i></a>
+                            </div>
+                        </div>
+
+                        <!-- Item 7: PDF -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-danger"><i class="fas fa-file-pdf fa-lg"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Police_Report.pdf</div>
+                                <div class="text-muted" style="font-size:11px;">Added today by Copilot</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview"><i class="fas fa-eye"></i></a>
+                                <a href="#" class="text-secondary" title="Download"><i class="fas fa-download"></i></a>
+                            </div>
+                        </div>
+
+                        <!-- Item 8: Image -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-primary"><i class="fas fa-file-image fa-lg"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Damage_Photo_01.jpg</div>
+                                <div class="text-muted" style="font-size:11px;">Uploaded via Mobile App</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview"><i class="fas fa-eye"></i></a>
+                                <a href="#" class="text-secondary" title="Download"><i class="fas fa-download"></i></a>
+                            </div>
+                        </div>
+
+                        <!-- Item 9: Image -->
+                        <div class="list-group-item d-flex align-items-center px-0">
+                            <div class="me-3 text-primary"><i class="fas fa-file-image fa-lg"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small">Damage_Photo_02.jpg</div>
+                                <div class="text-muted" style="font-size:11px;">Uploaded via Mobile App</div>
+                            </div>
+                            <div class="ms-3 d-flex align-items-center">
+                                <a href="#" class="text-secondary me-3" title="Preview"><i class="fas fa-eye"></i></a>
+                                <a href="#" class="text-secondary" title="Download"><i class="fas fa-download"></i></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    // Initialize Icons
+    lucide.createIcons();
+</script>

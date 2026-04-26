@@ -1,0 +1,131 @@
+﻿using CS.Base.Domain.OpenXML;
+using CS.Base.Interfaces.OpenXML;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace CS.Infra.OpenXML
+{
+    public class OpenXmlDocumentParser : IDocumentParser
+    {
+        public List<DocumentNode> Parse(string filePath)
+        {
+            using var wordDoc = WordprocessingDocument.Open(filePath, false);
+
+            var body = wordDoc.MainDocumentPart.Document.Body;
+
+            var nodes = new List<DocumentNode>();
+            var stack = new Stack<DocumentNode>();
+
+            int orderIndex = 0;
+
+            foreach (var element in body.Elements())
+            {
+                if (element is Paragraph paragraph)
+                {
+                    ProcessParagraph(paragraph, stack, nodes, ref orderIndex);
+                }
+                else if (element is Table table)
+                {
+                    ProcessTable(table, stack, nodes, ref orderIndex);
+                }
+            }
+
+            return nodes;
+        }
+        private void ProcessParagraph(Paragraph paragraph, Stack<DocumentNode> stack, List<DocumentNode> rootNodes, ref int orderIndex)
+        {
+            var text = paragraph.InnerText?.Trim();
+
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+
+            var level = DetectLevel(paragraph, text, stack);
+            var nodeNumber = ExtractNodeNumber(text);
+            var heading = ExtractHeadingText(text);
+
+            var node = new DocumentNode
+            {
+                Level = level,
+                NodeNumber = nodeNumber,
+                Heading = heading,
+                PlainText = text,
+                Element = paragraph.CloneNode(true),
+                OrderIndex = orderIndex++
+            };
+
+            // Maintain hierarchy stack
+            while (stack.Count > 0 && stack.Peek().Level >= level)
+                stack.Pop();
+
+            if (stack.Count > 0)
+            {
+                node.ParentId = stack.Peek().Id;
+                stack.Peek().Children.Add(node);
+            }
+            else
+            {
+                rootNodes.Add(node);
+            }
+
+            stack.Push(node);
+        }
+        private int DetectLevel(Paragraph paragraph, string text, Stack<DocumentNode> stack)
+        {
+            // 1️⃣ Heading style detection
+            var styleId = paragraph.ParagraphProperties?
+                .ParagraphStyleId?.Val?.Value;
+
+            if (styleId?.StartsWith("Heading") == true)
+            {
+                if (int.TryParse(styleId.Replace("Heading", ""), out int headingLevel))
+                    return headingLevel;
+            }
+
+            // 2️⃣ Number pattern detection (1., 1.1, 1.1.1)
+            var match = Regex.Match(text, @"^(\d+(\.\d+)*)");
+
+            if (match.Success)
+            {
+                var dotCount = match.Value.Count(c => c == '.');
+                return dotCount + 1;
+            }
+
+            // 3️⃣ Bullet detection
+            if (paragraph.ParagraphProperties?.NumberingProperties != null)
+            {
+                return stack.Count > 0 ? stack.Peek().Level + 1 : 1;
+            }
+
+            // Default: same level as parent
+            return stack.Count > 0 ? stack.Peek().Level : 1;
+        }
+        private string ExtractNodeNumber(string text)
+        {
+            var match = Regex.Match(text, @"^(\d+(\.\d+)*)");
+            return match.Success ? match.Value : null;
+        }
+        private string ExtractHeadingText(string text)
+        {
+            var match = Regex.Match(text, @"^(\d+(\.\d+)*)\s+(.+)");
+            return match.Success ? match.Groups[3].Value : text;
+        }
+        private void ProcessTable(Table table, Stack<DocumentNode> stack, List<DocumentNode> rootNodes, ref int orderIndex)
+        {
+            var node = new DocumentNode
+            {
+                Level = stack.Count > 0 ? stack.Peek().Level + 1 : 1,
+                PlainText = table.InnerText,
+                Element = table.CloneNode(true),
+                OrderIndex = orderIndex++
+            };
+
+            if (stack.Count > 0)
+                stack.Peek().Children.Add(node);
+            else
+                rootNodes.Add(node);
+        }
+
+    }
+}

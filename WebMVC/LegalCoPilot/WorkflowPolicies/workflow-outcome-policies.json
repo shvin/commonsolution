@@ -1,0 +1,139 @@
+{
+  "policies": [
+    {
+      "workflowType": "CreateCaseFromDocument",
+      "rules": [
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "Failed",
+            "failedStep": "QUEUE_PROCESSOR"
+          },
+          "title": "Internal configuration error",
+          "description": "An internal issue prevented the document from being processed.",
+          "nextSteps": [
+            {
+              "code": "CONTACT_SUPPORT",
+              "action": "None",
+              "actionDescription": "Upload document again"
+            },
+            {
+              "code": "CONTACT_SUPPORT",
+              "action": "None",
+              "actionDescription": "Upload document again"
+            }
+          ]
+        },
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "NeedsReview",
+            "failedStep": "CreateCase"
+          },
+          "title": "Manual review required.",
+          "description": "Some workflow steps require review.",
+          "nextSteps": [
+            {
+              "code": "CONTACT_SUPPORT",
+              "action": "None",
+              "actionDescription": "Open case and attach document"
+            }
+          ]
+        },
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "NeedsReview",
+            "failedStep": "DocumentAnalysis"
+          },
+          "title": "Upload clearer document",
+          "description": "The document could not be analyzed with sufficient confidence.",
+          "nextSteps": [
+            {
+              "code": "UPLOAD_CLEARER_DOC",
+              "severity": "Warning",
+              "action": "UploadAdditionalDocument"
+            },
+            {
+              "code": "CREATE_MANUALLY",
+              "severity": "Info",
+              "action": "EditCaseManually"
+            }
+          ]
+        },
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "NeedsReview",
+            "failedStep": "DocumentExtraction"
+          },
+          "title": "Review extracted case data",
+          "description": "Some case fields could not be confidently extracted.",
+          "nextSteps": [
+            {
+              "code": "REVIEW_EXTRACTED_FIELDS",
+              "severity": "Warning",
+              "action": "ManualReview"
+            },
+            {
+              "code": "UPLOAD_CLEARER_DOC",
+              "severity": "Info",
+              "action": "UploadAdditionalDocument"
+            }
+          ]
+        },
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "Failed",
+            "failedStep": "IndexDocument"
+          },
+          "title": "Retry indexing",
+          "description": "Document analysis succeeded but indexing failed.",
+          "nextSteps": [
+            {
+              "code": "RETRY_INDEXING",
+              "severity": "Blocking",
+              "action": "RetryWorkflow"
+            }
+          ]
+        },
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "Failed",
+            "failedStep": "DocumentAnalysis"
+          },
+          "title": "Upload a new document",
+          "description": "The uploaded document could not be processed.",
+          "nextSteps": [
+            {
+              "code": "UPLOAD_NEW_DOC",
+              "severity": "Blocking",
+              "action": "UploadAdditionalDocument"
+            },
+            {
+              "code": "CREATE_MANUALLY",
+              "severity": "Warning",
+              "action": "EditCaseManually"
+            }
+          ]
+        },
+        {
+          "when": {
+            "caseSetupWorkflowStatus": "Failed",
+            "failedStep": "CreateCase"
+          },
+          "title": "Upload a new document",
+          "description": "The uploaded document could not be processed.",
+          "nextSteps": [
+            {
+              "code": "UPLOAD_NEW_DOC",
+              "severity": "Blocking",
+              "action": "UploadAdditionalDocument"
+            },
+            {
+              "code": "CREATE_MANUALLY",
+              "severity": "Warning",
+              "action": "EditCaseManually"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

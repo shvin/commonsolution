@@ -1,0 +1,586 @@
+﻿@using CS.Services.LegalGenie.Entities;
+@using Newtonsoft.Json;
+@model CaseViewModel
+
+@{
+    var casesJson = JsonConvert.SerializeObject(Model.casesList);
+    // Razor generates a strongly typed property named Model (capital M)
+    // based on the @model directive at the top.
+}
+
+<!-- Include Tabulator CSS/JS -->
+<link href="https://unpkg.com/tabulator-tables/dist/css/tabulator_bootstrap5.min.css" rel="stylesheet">
+<script type="text/javascript" src="https://unpkg.com/tabulator-tables/dist/js/tabulator.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+
+<!-- Diary Feed -->
+<div id="diary-feed">
+    <!-- HTML will be injested here through javascript -->
+</div>
+
+<script>
+    function formatDate(cell, formatterParams) {
+        if (!cell.getValue()) return "";
+
+        const row = cell.getRow().getData();
+
+        const rawFiledOn = row.FilingDate;
+        const rawJudgementOn = row.JudgmentDate;
+
+        // Parse and format without milliseconds and 'T'
+        const formattedFiledOn = rawFiledOn
+            .replace('T', ' ')                  // Replace 'T' with a space
+            .replace(/\.\d+Z$/, '')            // Remove milliseconds and 'Z'
+
+        // Parse and format without milliseconds and 'T'
+        const formattedJudgementOn = rawJudgementOn
+            .replace('T', ' ')                  // Replace 'T' with a space
+            .replace(/\.\d+Z$/, '')            // Remove milliseconds and 'Z'
+
+        return `
+                <div style="line-height:1.4;">
+                    <div style="font-weight: 600 !important;"><strong1>${formattedFiledOn || ""}</strong1></div>
+                <div class="text-muted1" style="font-size:0.875em; margin-top:1px; color:#64748b !important;">
+                    ${formattedJudgementOn || ""}
+                </div>
+                </div>
+            `;
+    }
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return "";
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    // Helper: Format Date nicely (e.g., Dec 11, 2025)
+    function cleanDate(dateString) {
+        if (!dateString) return "-";
+        try {
+            const date = new Date(dateString);
+            return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+        } catch (e) {
+            return dateString;
+        }
+    }
+
+    // --- 1. CARD FORMATTER (THE UI MAGIC) ---
+
+    var cardFormatter = function (cell, formatterParams, onRendered) {
+
+        const d = cell.getData();
+        
+        const caseLifecycleStatus = d.caseLifecycleStatus; // rename for clarity
+        const isSetupPhase = caseLifecycleStatus === 1;
+
+        // ----------------------------
+        // Date
+        // ----------------------------
+        const dateStr = d.createdOn && d.createdOn !== "0001-01-01T00:00:00"
+            ? moment(d.createdOn).format("D MMM YYYY, HH:mm")
+            : "—";
+
+        // ----------------------------
+        // Title
+        // ----------------------------
+        let titleText = resolvetitle(d);
+
+        // ----------------------------
+        // Status label
+        // ----------------------------
+        const statusLabel = isSetupPhase
+            ? d.caseSetupWorkflowStatusLabel
+            : d.caseLifecycleStatusLabel;
+
+        // ----------------------------
+        // Badge class
+        // ----------------------------
+        const badgeClass = isSetupPhase
+            ? resolveCaseSetupBadgeClass(d.caseSetupWorkflowStatusLabel)
+            : resolveLifecycleBadgeClass(d.caseLifecycleStatusLabel);
+
+        // ----------------------------
+        // Sub content
+        // ----------------------------
+        let subContentHtml = "";
+
+        const setupSourceHtml = renderSetupSource(d);
+        
+        const showProgress = shouldShowProgress(d);
+        
+        if (isSetupPhase && d.setupWorkflow) {
+
+            const wf = d.setupWorkflow;
+            const percent = Math.max(0, Math.min(100, wf.progressPercent ?? 0));
+            const completed = wf.completedSteps ?? 0;
+            const total = wf.totalSteps ?? 0;
+
+            subContentHtml = `
+                <div class="d-flex align-items-center">
+
+                    <span class="mr-1 ${badgeClass}">
+                        ${statusLabel}
+                    </span>
+                    ${setupSourceHtml}
+                    ${showProgress ? `
+                        <div class="d-flex align-items-center flex-grow-1 gap-2">
+
+                            <div class="progress"
+                                 style="height: 18px; min-width: 260px; flex-grow: 1;">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                     style="width: ${percent}%">
+                                    ${percent}%
+                                </div>
+                            </div>
+
+                            <span class="text-muted small"
+                                  style="white-space: nowrap;">
+                                (${completed}/${total})
+                            </span>
+
+                        </div>
+                    ` : ``}
+                    
+                </div>
+            `;
+
+        } else {
+
+            subContentHtml = `
+                <div class="d-flex align-items-center gap-2">
+                    <span class="${badgeClass}">
+                        ${statusLabel} 
+                    </span>
+                    ${setupSourceHtml}
+                    ${!showProgress ? `
+                        <span class="data-card-sub-text">
+                            ${d.caseNumber && d.caseNumber.trim()
+                                ? escapeHtml(d.caseNumber)
+                                : ""
+                            }
+                        </span>
+                    ` : ``}
+
+                </div>
+            `;
+        }
+
+        // ----------------------------
+        // Render
+        // ----------------------------
+        return `
+            <div class="data-card" data-public-id="${d.publicId}">
+
+                <div class="data-card-header">
+                    <div class="data-card-header-left">
+                        <span class="data-card-title-main"
+                              title="${escapeHtml(titleText)}">
+                            ${escapeHtml(titleText)}
+                        </span>
+                    </div>
+
+                    <div class="diary-date ms-auto">
+                        <i class="far fa-clock me-1"></i>&nbsp;
+                        <span class="js-relative-time"
+                                data-timestamp="${dateStr}"
+                                title="${dateStr}">
+                                ${dateStr}
+                        </span>
+                    </div>
+                </div>
+
+
+                <div class="case-sub-text mt-1">
+                    ${subContentHtml}
+                </div>
+            </div>
+        `;
+    };
+
+    // --- 2. INIT TABLE ---
+    document.addEventListener("DOMContentLoaded", function () {
+
+        // 🔐 Normalize data coming from server
+        let processingCount = 0;
+
+        const diaryLoaderHtml = `
+                <div class="cs-spinner-card">
+                    <div class="spinner-border text-primary"
+                         role="status"
+                         style="width: 2.5rem; height: 2.5rem;">
+                    </div>
+                    <div class="cs-spinner-text">
+                        Loading diary entries...
+                    </div>
+                </div>
+            `;
+
+        table = new Tabulator("#diary-feed", {
+            //data: diaryData,
+            ajaxURL: `/List`,
+            ajaxConfig: "GET",
+            dataLoader: false,
+            layout: "fitColumns",
+            virtualDom: false,
+            pagination: false,
+
+            /*
+            ajaxResponse: function (url, params, response) {
+                const normalized = response.map(normalizeDiaryRow);
+
+                // ✅ Update shared state here
+                processingCount = normalized.filter(r => r.isProcessing).length;
+
+                console.log("[Diary] Processing count:", processingCount);
+
+                return normalized;
+            },*/
+
+            columns: [
+                { field: "content", formatter: cardFormatter, headerSort: false }
+            ],
+        });
+
+        table.on("dataLoading", function () {
+            SpinnerService.showOverlay("#diary-feed", "Fetching cases...");
+            //document.querySelector("#cs-global-spinner")?.classList.add("sticky");
+        });
+
+        table.on("dataLoaded", function () {
+            SpinnerService.hideOverlay();
+            //document.querySelector("#cs-global-spinner")?.classList.remove("sticky");
+        });
+
+        const handleRowClick = function (id) {
+            if (id) {
+                window.location.href = "/cases/" + id;
+            }
+        };
+    });
+
+    function resolvetitle(row) {
+        
+        if (row.source == 2) // Manual
+            return row.caseTitle === "" ? row.causeTitle : row.caseTitle;
+
+        if (row.caseLifecycleStatus == 2) // Active
+            return "Failed to setup the case. But you can go query the case document.";
+
+        if (row.caseLifecycleStatus == 4) // Active
+            return row.causeTitle;
+        
+        if (row.caseSetupWorkflowStatus == 5) // Setup Failed
+            return "Failed to setup the case. Try uploading the document again.";
+
+    }
+
+    function resolveStatusBadgeClass(isSetupPhase, label) {
+
+        if (isSetupPhase) {
+            switch (label) {
+                case "Awaiting Setup":
+                    return "badge-custom badge-warning";
+
+                case "Setup InProgress":
+                    return "badge-custom badge-primary text-white";
+
+                case "Setup Complete":
+                    return "badge-custom badge-extracted";
+
+                case "Setup Failed":
+                    return "badge-danger text-white";
+
+                case "Partially Setup":
+                    return "badge-custom badge-partial";
+
+                case "NA":
+                default:
+                    return "badge-custom badge-default";
+            }
+        }
+
+        // Normal processing lifecycle
+        switch (label) {
+            case "Being setup":
+                return "badge-custom badge-primary text-white";
+
+            case "Missing core info":
+                return "badge-custom badge-warning text-dark";
+
+            case "Human Verification":
+                return "badge-custom badge-warning text-dark";
+
+            case "Active":
+                return "badge-custom badge-extracted";
+
+            case "Paused":
+                return "badge-custom badge-secondary text-white";
+
+            case "Disposed":
+            case "Closed":
+                return "badge-custom badge-dark text-white";
+
+            case "Archived":
+                return "badge-custom badge-default";
+
+            default:
+                return "badge-custom badge-default";
+        }
+    }
+
+    function normalizeDiaryRow(row) {
+        return {
+            publicId: row.publicId,
+            content: row.content,
+            title: row.causeTitle,
+            caseNumber: row.caseNumber,
+            processingStatusLabel: row.processingStatusLabel,
+            category: row.category,
+            isUrgent: row.isUrgent === true,
+            isProcessing: row.isProcessing === true,
+            createdOn: row.createdOn,
+            createdBy: row.createdBy,
+            nextActionDate: row.nextActionDate,
+            proceduralStage: row.proceduralStage,
+            keyLegalImplication: row.keyLegalImplication,
+            riskLevel: row.riskLevel,
+            recommendedActions: row.recommendedActions,
+            deadlineOrNextDate: row.deadlineOrNextDate,
+            confidenceLevel: row.confidenceLevel
+        };
+    }
+
+    function resolveLifecycleBadgeClass(label) {
+        switch (label) {
+            case "Being setup":
+                return "badge-custom badge-primary text-white";
+            case "Missing core info":
+            case "Human Verification":
+                return "badge-custom badge-partial text-dark";
+            case "Active":
+                return "badge-custom badge-extracted";
+            case "Paused":
+                return "badge-custom badge-secondary text-white";
+            case "Disposed":
+            case "Closed":
+                return "badge-custom badge-dark text-white";
+            case "Archived":
+            default:
+                return "badge-custom badge-default";
+        }
+    }
+
+    function resolveCaseSetupBadgeClass(label) {
+        switch (label) {
+            case "Awaiting Setup":
+                return "badge-custom badge-warning";
+            case "Setup InProgress":
+                return "badge-custom badge-primary text-white";
+            case "Setup Complete":
+                return "badge-custom badge-extracted";
+            case "Setup Failed":
+                return "badge-custom badge-danger text-white";
+            case "Partially Setup":
+                return "badge-custom badge-warning text-dark";
+            case "NA":
+            default:
+                return "badge-custom badge-default";
+        }
+    }
+
+    function shouldShowProgress(row) {
+        if (row.caseSetupWorkflowStatus == 4) // Active
+            return true;
+
+        if (row.caseLifecycleStatus == 4) // Active
+            return false;
+
+        if (row.caseSetupWorkflowStatus == 5) // Setup Failed
+            return false;
+    }
+
+    function renderSetupSource(d) {
+        
+        if (!d.source) return "";
+
+        if (d.source === 2) {
+            
+            return `
+              <span class="ml-1 badge-custom badge-manual">
+                <i class="fas fa-user-edit mr-1"></i> Manual
+              </span>`;
+        }
+
+        if (d.source === 1) {
+            
+            return `
+              <span class="ml-1 badge-custom badge-created">
+                <i class="fas fa-file-alt mr-1"></i> AI • Document
+              </span>
+              <span class="data-card-sub-text ml-1"
+                    title="${escapeHtml(d.sourceDocument)}">
+                ${escapeHtml(d.sourceDocument)}
+              </span>`;
+        }
+
+        return "";
+    }
+
+</script>
+
+<!-- Tabulator styles -->
+<style>
+    #diary-feed {
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    /* --- TABULATOR MODERN THEME --- */
+    .tabulator {
+        font-family: 'Inter', sans-serif;
+        border: none !important;
+        background-color: #fff;
+        width: 100%; /* Ensure container fits width */
+    }
+
+    /* FIX: Hides the "ghost" horizontal scrollbar in fitColumns mode */
+    .tabulator-tableholder {
+        overflow-x: hidden !important;
+    }
+
+    .tabulator-row {
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+    }
+
+    /* Kill ALL default Tabulator row hover effects */
+    #diary-feed .tabulator-row:hover {
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .tabulator-cell {
+        padding: 2px 4px !important;
+    }
+
+    #diary-feed .tabulator-header {
+        display: none !important;
+    }
+
+    .diary-card {
+        transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #diary-feed .tabulator-row:hover .diary-card {
+        background-color: #f6f7f9;
+    }
+</style>
+
+<!-- Data Card -->
+<style>
+    .data-card {
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        border: 1px solid #e5e7eb; /* e6ebf2 */
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 12px;
+        margin-bottom: 12px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        /* LAYOUT FIX */
+        display: flex; /* Enable Flexbox */
+        justify-content: space-between; /* Push Left and Right to edges */
+        align-items: flex-start; /* Align items to the top */
+        width: 100%; /* Ensure it fills the grid cell */
+        width: 100%; /* Fill the available space */
+        max-width: 100%; /* Never exceed the parent */
+        box-sizing: border-box; /* Include padding in the width calculation */
+    }
+    /* --- ROW 1: HEADER (Badge + Title ..... Date) --- */
+    .data-card-header {
+        display: flex;
+        justify-content: space-between; /* Pushes Date to right */
+        align-items: center;
+        width: 100%;
+        margin-bottom: 6px; /* Space between header and summary */
+        gap: 4px;
+    }
+
+    /* Left side of Header: Badge + Title */
+    .data-card-header-left {
+        display: flex;
+        align-items: center;
+        overflow: hidden; /* Vital for text truncation */
+        padding-right: 10px; /* Space before date */
+    }
+    /* Case Title Styling */
+    .data-card-title-main {
+        font-weight: 600;
+        color: #1a73e8;
+        margin-bottom: -1.5px;
+        display: block;
+        line-height: 1.4;
+        padding-left: 5px;
+    }
+
+    .data-card-sub-text {
+        font-weight: 600;
+        font-size:10px;
+        color: #80868b;
+        padding-left: 5px;
+
+        /* WRAPPING FIXES - CRITICAL */
+        white-space: normal !important; /* 1. Overrides Tabulator's default "nowrap" */
+        overflow-wrap: break-word; /* 2. Breaks long words if they don't fit */
+        word-wrap: break-word; /* 3. Legacy support for #2 */
+        min-width: 0; /* 4. Flexbox hack to allow shrinking */
+    }
+
+</style>
+
+<!-- Custom Badges -->
+<style>    
+    .badge-custom {
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 10px;
+        letter-spacing: 0.3px;
+    }
+
+    .badge-partial {
+        color: black;
+        background-color: #ffc107;
+    }
+    /* Yellow */
+
+    .badge-extracted {
+        background-color: #e6f4ea;
+        color: #137333;
+    }
+    /* Green */
+
+    .badge-created {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+    /* Blue */
+
+    .badge-manual {
+        background-color: #fef7e0;
+        color: #b06000;
+    }
+    /* Orange */
+
+    .badge-default {
+        background-color: #f1f3f4;
+        color: #5f6368;
+    }
+    /* Grey */
+</style>

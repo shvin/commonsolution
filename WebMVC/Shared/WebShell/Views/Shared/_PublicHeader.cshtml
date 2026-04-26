@@ -1,0 +1,59 @@
+﻿@using WebShell.Services
+@inject IWebShellContext ShellContext
+
+<div class="main-column-header" style="padding-left:2.5rem; padding-right:2.5rem;">
+
+    <!-- LEFT: Branding -->
+    <div class="d-flex align-items-center">
+
+        @if (IsSectionDefined("Branding"))
+        {
+            @RenderSection("Branding")
+        }
+        else
+        {
+            @await Html.PartialAsync("_DefaultBranding")
+        }
+
+    </div>
+
+    <!-- RIGHT: Auth -->
+
+    <div class="d-flex align-items-center">
+
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a asp-controller="Account" asp-action="Logout"
+               class="btn btn-outline-secondary btn-sm rounded-pill">
+                Sign Out
+            </a>
+        }
+        else
+        {
+            <a asp-controller="Account" asp-action="Login"
+               class="btn btn-primary btn-sm rounded-pill d-flex align-items-center text-white signin-btn">
+                <i class="bi bi-box-arrow-in-right pr-2"></i>
+                Sign In
+            </a>
+        }
+
+    </div>
+
+</div>
+
+<style>
+    .brand-icon-box {
+        width: 36px;
+        height: 36px;
+        background-color: #1967d2;
+        border-radius: 8px;
+        box-shadow: 0 6px 16px rgba(25,103,210,0.25);
+    }
+
+    .brand-title {
+        font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+        color: #0f172a;
+    }
+</style>

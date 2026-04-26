@@ -1,0 +1,40 @@
+﻿@{
+    Layout = "_LayoutApplication";
+}
+
+<div class="main-column">
+
+    <!-- MANDATORY HEADER -->
+    <div class="main-column-header">
+        <div class="d-flex align-items-center">
+            <a class="nav-link p-0 mr-3 text-muted"
+               data-widget="pushmenu" href="#">
+                <i class="fas fa-bars"></i>
+            </a>
+
+            <!-- OPTIONAL PAGE HEADER CONTENT -->
+            @RenderSection("HeaderContent", required: false)
+        </div>
+
+        <!-- OPTIONAL RIGHT SIDE HEADER CONTENT -->
+        <div class="d-flex align-items-center">
+            @RenderSection("HeaderActions", required: false)
+        </div>
+    </div>
+
+    <!-- MAIN BODY -->
+    <div class="main-column-wrapper">
+        @RenderSection("MainColumn", required: false)
+        @RenderBody()
+    </div>
+
+    <!-- OPTIONAL FOOTER -->
+    @RenderSection("MainFooter", required: false)
+
+</div>
+
+<div class="right-column">
+
+    @RenderSection("RightColumn", required: false)
+
+</div>

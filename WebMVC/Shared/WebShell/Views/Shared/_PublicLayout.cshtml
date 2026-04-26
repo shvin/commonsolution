@@ -1,0 +1,93 @@
+﻿@using Microsoft.Extensions.Options
+@using WebShell.Options
+@using WebShell.Services
+@inject IWebShellContext ShellContext
+@inject IOptions<WebShellOptions> ShellOptions
+
+@{
+    var pageTitle = ViewData["Title"]?.ToString();
+    var fullTitle = ShellContext.GetFullTitle(pageTitle);
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    @await Html.PartialAsync("_Head", fullTitle)
+    <style>
+        .content-wrapper {
+            margin-left: 8px !important;
+        }
+    </style>
+</head>
+<body class="hold-transition layout-fixed">
+
+    <div class="wrapper">
+
+        <div class="content-wrapper">
+
+            <div class="main-column">
+
+                <div class="main-column-header">
+
+                    <!-- LEFT: Branding -->
+                    <div class="d-flex align-items-center">
+
+                        @if (IsSectionDefined("Branding"))
+                        {
+                            @RenderSection("Branding")
+                        }
+                        else
+                        {
+                            @await Html.PartialAsync("_DefaultBranding")
+                        }
+
+                    </div>
+                    <!-- RIGHT: Auth -->
+
+                    <div class="d-flex align-items-center">
+
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <a asp-controller="Account" asp-action="Logout"
+                               class="btn btn-outline-secondary btn-sm rounded-pill">
+                                Sign Out
+                            </a>
+                        }
+                        else
+                        {
+                            <a asp-controller="Account" asp-action="Login"
+                               class="btn btn-primary btn-sm rounded-pill d-flex align-items-center text-white signin-btn">
+                                <i class="bi bi-box-arrow-in-right pr-2"></i>
+                                Sign In
+                            </a>
+                        }
+
+                    </div>
+
+                </div>
+
+                <!-- PAGE CONTENT -->
+                <div class="main-column-wrapper">
+                    @RenderBody()
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="cookie-notice">
+        This website uses cookies to ensure the site functions properly.
+        By using this site you agree to our
+        <a href="/Home/privacy">Privacy Policy</a>.
+    </div>
+
+    @await Html.PartialAsync("_Scripts.UI")
+    @await Html.PartialAsync("_Scripts.Core")
+
+    @RenderSection("Scripts", required: false)
+
+</body>
+
+</html>

@@ -1,0 +1,2049 @@
+﻿@using CS.Base.Domain.Case;
+@using Newtonsoft.Json;
+@model List<LegalCaseDiaryEntryDto>
+
+@{
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+    ViewData["Title"] = "Case Diary";
+    var casePublicId = ViewBag.CasePublicId;
+    ViewData["PageContext"] = "CaseDetails";
+}
+@{
+    var tenantId = (ViewContext.RouteData.Values["tenantId"] ?? "").ToString();
+    var diaryJson = JsonConvert.SerializeObject(Model);
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<!-- Include Tabulator CSS/JS -->
+<link href="https://unpkg.com/tabulator-tables/dist/css/tabulator_bootstrap5.min.css" rel="stylesheet">
+<script type="text/javascript" src="https://unpkg.com/tabulator-tables/dist/js/tabulator.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"></script>
+
+<!-- Page Layout -->
+<style>
+    :root {
+        --ink-primary: #1f2937; /* main text */
+        --ink-muted: #6b7280; /* secondary */
+        --accent-blue: #1967d2; /* authority */
+        --accent-blue-soft: #eef4ff; /* soft highlight */
+        --accent-green-soft: #e6f4ea;
+        --accent-amber-soft: #fef7e0;
+    }
+
+    .main-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .main-column-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px 20px 0px 20px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+        /* position: relative;
+        min-height: 0;
+        width: 100%; */
+    }
+
+    .settings-column_OLD {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .settings-column {
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .settings-tab-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+
+    .settings-column .nav-tabs .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: #5f6368;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+    .settings-column .nav-tabs .nav-link.active {
+        border-color: #1967d2;
+        color: #1967d2;
+        background: transparent;
+    }
+
+    .OLDlayout-header-height {
+        height: 60px;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid #dadce0;
+        box-sizing: border-box;
+        background-color: #fff;
+        width: 100%;
+        flex-shrink: 0;
+    }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: main Column takes available space (approx 60%) */
+        .main-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* FIX: Settings Column gets fixed height (approx 40%) */
+        .settings-column {
+            width: 100%;
+            height: 40vh; /* FIXED HEIGHT prevents expansion */
+            flex: none; /* Don't grow/shrink */
+            border-left: none;
+            border-top: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Ensure inner content scrolls within the 40vh */
+        .settings-tab-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+    }
+    
+</style>
+
+<style>
+
+    .diary-card {
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        border: 1px solid #e5e7eb; /* e6ebf2 */
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 12px;
+        margin-bottom: 12px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        /* LAYOUT FIX */
+        display: flex; /* Enable Flexbox */
+        justify-content: space-between; /* Push Left and Right to edges */
+        align-items: flex-start; /* Align items to the top */
+        width: 100%; /* Ensure it fills the grid cell */
+        width: 100%; /* Fill the available space */
+        max-width: 100%; /* Never exceed the parent */
+        box-sizing: border-box; /* Include padding in the width calculation */
+    }
+
+    .diary-card-actions {
+        margin-top: 8px;
+    }
+
+    /* --- ROW 1: HEADER (Badge + Title ..... Date) --- */
+    .diary-header {
+        display: flex;
+        justify-content: space-between; /* Pushes Date to right */
+        align-items: center;
+        width: 100%;
+        margin-bottom: 6px; /* Space between header and summary */
+        gap: 4px;
+    }
+
+    /* Left side of Header: Badge + Title */
+    .diary-header-left {
+        display: flex;
+        align-items: center;
+        overflow: hidden; /* Vital for text truncation */
+        padding-right: 10px; /* Space before date */
+    }
+
+    /* Case Title Styling */
+    .case-title-main {
+        font-weight: 600;
+        color: #1a73e8;
+        margin-bottom: 2px;
+        display: block;
+        line-height: 1.4;
+        padding-left: 5px;
+    }
+
+    /* Right side of Header: Date */
+    .diary-date {
+        flex-shrink: 0; /* Never squash the date */
+        font-size: 10px;
+        color: #6b7a90; /* Muted gray */
+        white-space: nowrap;
+        /* display: flex; */
+        align-items: center;
+    }
+
+    .case-sub-text {
+        font-size: 0.85em;
+        color: #80868b;
+        /* WRAPPING FIXES - CRITICAL */
+        white-space: normal !important; /* 1. Overrides Tabulator's default "nowrap" */
+        overflow-wrap: break-word; /* 2. Breaks long words if they don't fit */
+        word-wrap: break-word; /* 3. Legacy support for #2 */
+        min-width: 0; /* 4. Flexbox hack to allow shrinking */
+    }
+
+    /* Custom Badges */
+    .badge-custom {
+        padding: 3px 7px;
+        border-radius: 6px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+    }
+
+    .badge-extracted {
+        background-color: #e6f4ea;
+        color: #137333;
+    }/* Green */
+    
+    .badge-created {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }/* Blue */
+    
+    .badge-manual {
+        background-color: #fef7e0;
+        color: #b06000;
+    }/* Orange */
+    
+    .badge-default {
+        background-color: #f1f3f4;
+        color: #5f6368;
+    }/* Grey */
+</style>
+
+<style>
+    #diary-feed {
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    /* --- TABULATOR MODERN THEME --- */
+    .tabulator {
+        font-family: 'Inter', sans-serif;
+        border: none !important;
+        background-color: #fff;
+        width: 100%; /* Ensure container fits width */
+    }
+
+    /* FIX: Hides the "ghost" horizontal scrollbar in fitColumns mode */
+    .tabulator-tableholder {
+        overflow-x: hidden !important;
+    }
+
+    .tabulator-row {
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+    }
+
+    /* Kill ALL default Tabulator row hover effects */
+    #diary-feed .tabulator-row:hover {
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .tabulator-cell {
+        padding: 2px 4px !important;
+    }
+
+    #diary-feed .tabulator-header {
+        display: none !important;
+    }
+
+    .diary-card {
+        transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #diary-feed .tabulator-row:hover .diary-card {
+        background-color: #f6f7f9;
+    }
+</style>
+
+<style>
+    /* Full-width sticky container */
+    .diary-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .diary-toolbar {
+        border-bottom: none;
+    }
+
+    .diary-toolbar-inner {
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    /* Inner constrained content (matches cards) */
+    .diary-toolbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 0;
+        margin: 0 20px; /* 🔑 SAME as .main-column-wrapper side padding */
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    /* Title */
+    .diary-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 1rem;
+        font-weight: 600;
+        color: #1f2937;
+    }
+
+    .diary-title svg {
+        width: 20px; /* ⬅ key change */
+        height: 20px;
+        stroke-width: 1.6; /* slightly lighter */
+        margin-right: 6px;
+        color: #1967d2;
+        opacity: 0.85;
+        vertical-align: -2px; /* aligns with text baseline */
+    }
+
+    .diary-title i {
+        color: #6b7280;
+    }
+
+    /* Add button */
+    .diary-add-btn {
+        font-size: 0.85rem;
+        font-weight: 500;
+        border-radius: 6px;
+        padding: 6px 10px;
+    }
+
+    .btn-new-diary {
+        background-color: #f1f3f4; /* Light gray background */
+        color: #1f1f1f;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%; /* Perfect circle */
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        box-shadow: none;
+    }
+
+</style>
+
+<style>
+    .diary-detail-panel {
+        padding: 16px;
+        font-size: 14px;
+        color: #1f2937;
+    }
+
+    /* Section blocks */
+    .detail-section {
+        margin-bottom: 20px;
+        font-size: 0.72rem;
+    }
+
+    /* Headers */
+    .detail-header {
+        font-weight: 600;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        color: var(--accent-blue);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    /* Entry details */
+    .entry-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        margin-bottom: 6px;
+        color: #0f172a;
+    }
+
+    .entry-meta .badge {
+        background: var(--accent-blue-soft);
+        color: var(--accent-blue);
+        font-weight: 500;
+    }
+
+    .entry-meta {
+        font-size: 0.8rem;
+        margin-bottom: 10px;
+    }
+
+    .entry-summary {
+        line-height: 1.55;
+        background: #fafbfc;
+        padding: 10px 12px;
+        border-radius: 8px;
+        color: #334155;
+    }
+
+    /* Insights */
+    .insight-row {
+        margin-bottom: 14px;
+    }
+
+    .insight-row .label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+        margin-bottom: 3px;
+        text-transform: uppercase;
+    }
+
+    /* Lucide icons in labels */
+    .insight-row .label i {
+        width: 10px;
+        height: 10px;
+        stroke-width: 1.8;
+        margin-right: 6px;
+        color: #1967d2; /* authority blue */
+        opacity: 0.9;
+        vertical-align: -2px;
+    }
+
+    /* Lucide icons – text-sized & subtle */
+    .insight-row .label svg {
+        width: 14px; /* ⬅ key change */
+        height: 14px;
+        stroke-width: 1.6; /* slightly lighter */
+        margin-right: 6px;
+        color: #1967d2;
+        opacity: 0.85;
+        vertical-align: -2px; /* aligns with text baseline */
+    }
+
+    .insight-row .value {
+        line-height: 1.55;
+        color: #1f2937;
+    }
+
+    /* Actions list */
+    .action-list {
+        padding-left: 18px;
+        margin: 6px 0 0 0;
+    }
+
+    .action-list li {
+        margin-bottom: 8px;
+        line-height: 1.45;
+        color: #334155;
+    }
+
+    /* Risk badge tweaks */
+    .badge-success {
+        background: var(--accent-green-soft);
+        color: #137333;
+        font-weight: 600;
+        padding: 4px 8px;
+        border-radius: 6px;
+    }
+
+    /* Risk row spacing */
+    .risk-row {
+        margin-top: 2px;
+    }
+
+    /* Risk chip base */
+    .risk-chip {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    /* Risk states */
+    .risk-low {
+        background: #e6f4ea;
+        color: #137333;
+    }
+
+    .risk-medium {
+        background: #fef7e0;
+        color: #b06000;
+    }
+
+    .risk-high {
+        background: #fdecea;
+        color: #b3261e;
+    }
+
+    /* Action row */
+    .actions-row {
+        background: #fafbfc;
+        padding: 10px 12px;
+        border-radius: 8px;
+    }
+
+    /* Action list */
+    .action-list {
+        list-style: none;
+        padding-left: 0;
+        margin: 8px 0 0 0;
+    }
+
+    .action-list li {
+        position: relative;
+        padding-left: 18px;
+        margin-bottom: 8px;
+        line-height: 1.45;
+        color: #334155;
+    }
+
+    /* Soft check indicator */
+    .action-list li::before {
+        content: "•";
+        position: absolute;
+        left: 0;
+        top: 0;
+        color: #1967d2;
+        font-weight: bold;
+    }
+
+    /* Label icons – subtle cue */
+    .insight-row .label i {
+        margin-right: 6px;
+        font-size: 0.75rem;
+        color: #1967d2; /* authority blue */
+        opacity: 0.85;
+    }
+
+    /* Procedural stage chip */
+    .stage-chip {
+        display: inline-block;
+        background: #eef4ff;
+        color: #1967d2;
+        font-weight: 600;
+        font-size: 0.8rem;
+        padding: 4px 10px;
+        border-radius: 999px;
+    }
+
+    /* Implication box */
+    .implication-box {
+        background: #fafbfc;
+        padding: 10px 12px;
+        border-radius: 8px;
+        line-height: 1.55;
+        color: #1f2937;
+    }
+
+    .deadline-chip {
+        display: inline-block;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 0.75rem;
+        font-weight: 500;
+        padding: 4px 10px;
+        border-radius: 8px;
+    }
+
+    .deadline-active {
+        background: #eef4ff;
+        color: #1967d2;
+        font-weight: 600;
+    }
+
+    .confidence-chip {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+    }
+
+    /* Confidence levels */
+    .confidence-high {
+        background: #e6f4ea;
+        color: #137333;
+    }
+
+    .confidence-medium {
+        background: #fef7e0;
+        color: #b06000;
+    }
+
+    .confidence-low {
+        background: #fdecea;
+        color: #b3261e;
+    }
+
+</style>
+
+<style>
+    .right-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #dadce0;
+        background: #fff;
+        gap: 16px;
+    }
+
+    /* Tabs */
+    .right-header-tabs {
+        display: flex;
+        gap: 6px;
+    }
+
+    .tab-btn {
+        background: transparent;
+        border: none;
+        padding: 6px 12px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: #5f6368;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+
+        .tab-btn.active {
+            background: #eef4ff;
+            color: #1967d2;
+            font-weight: 600;
+        }
+
+    /* Context */
+    .right-header-context {
+        text-align: right;
+        min-width: 0;
+    }
+
+    .right-header-context .detail-header {
+        margin-bottom: 2px;
+    }
+
+    .right-header-context .entry-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .right-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+    }
+
+    /* Icon */
+    .header-icon {
+        font-size: 0.9rem;
+        color: #1967d2;
+    }
+
+    /* Label */
+    .header-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: #1967d2;
+        letter-spacing: 0.3px;
+    }
+
+    /* Separator */
+    .header-separator {
+        color: #9aa0a6;
+        font-size: 0.75rem;
+    }
+
+    /* Title */
+    .header-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #0f172a;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+</style>
+
+<style>
+    .diary-empty-state {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 2rem;
+        color: #6b7280; /* gray-500 */
+    }
+
+    .diary-empty-state .empty-icon {
+        font-size: 32px;
+        margin-bottom: 12px;
+        opacity: 0.6;
+    }
+
+    .diary-empty-state .empty-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #374151; /* gray-700 */
+    }
+
+    .diary-empty-state .empty-subtext {
+        margin-top: 6px;
+        font-size: 0.95rem;
+        max-width: 320px;
+    }
+</style>
+
+<style>
+    .diary-full-text {
+        background-color: #ffffff;
+        font-size: 0.75rem;
+        line-height: 1.65;
+        color: #1f2937; /* gray-800 */
+    }
+
+    /* Paragraph spacing (for AI text blocks) */
+    .diary-full-text p {
+        margin-bottom: 0.75rem;
+    }
+
+    /* Quotes / Notes inside diary */
+    .diary-full-text blockquote {
+        margin: 12px 0;
+        padding: 10px 14px;
+        background-color: #f9fafb; /* gray-50 */
+        border-left: 4px solid #d1d5db; /* gray-300 */
+        color: #374151;
+    }
+
+    /* Headings inside AI-generated content */
+    .diary-full-text h4,
+    .diary-full-text strong {
+        color: #111827;
+        font-weight: 600;
+    }
+
+    /* Citations / references */
+    .diary-full-text em {
+        color: #4b5563;
+        font-style: italic;
+    }
+
+    /* Scroll handling for very long entries */
+    .diary-full-text.scrollable {
+        max-height: 320px;
+        overflow-y: auto;
+    }
+
+    .diary-full-text.focused {
+        background-color: #fdfefe;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+</style>
+
+<style>
+    .diary-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(255,255,255,0.85);
+        z-index: 10;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding-top: 40px;
+    }
+
+    .diary-overlay-card {
+        width: 100%;
+        max-width: 720px;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 16px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    .overlay-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        margin-bottom: 12px;
+        color: #1f2937;
+    }
+
+    .overlay-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #6b7280;
+        margin-bottom: 4px;
+    }
+
+    .overlay-label.required::after {
+        content: " *";
+        color: #dc2626;
+    }
+
+    .overlay-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 12px;
+    }
+</style>
+
+<style>
+    .btn-new-diary {
+        border-radius: 6px;
+        padding: 4px 6px;
+    }
+
+    .btn-new-diary:hover {
+        background: #f1f3f5;
+    }
+</style>
+
+<!-- Document Viewer -->
+<style>
+    .doc-viewer {
+        min-width: 0; /* allow content to shrink properly */
+        min-height: 0; /* allow flex to fill */
+        overflow: hidden;
+    }
+</style>
+
+<style>
+    :root {
+        --accent: #2F54EB;
+        --accent-light: #EEF2FF;
+        --accent-border: #A5B4FC;
+        --accent-hover: #2346CC;
+        --green: #0B7A5C;
+        --green-hover: #09644B;
+        --surface: #F8F7F5;
+        --border: #E4E2DD;
+        --border-md: #C9C7C0;
+        --text-primary: #1A1916;
+        --text-muted: #6B6963;
+        --text-faint: #A09D97;
+        --badge-bg: #EEF2FF;
+        --badge-text: #2F54EB;
+        --sug-bg: #F8F7F9;
+        --font-body: 'DM Sans', sans-serif;
+        --font-display: 'DM Serif Display', serif;
+        --font-mono: 'JetBrains Mono', monospace;
+        --r: 10px;
+        --r-sm: 6px;
+        --divider-width: 2px;
+    }
+
+    .body-grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: var(--left-width, 620px) var(--divider-width, 1px) 1fr;
+        min-height: 0; /* 👈 CRITICAL for grid scrolling */
+        overflow: hidden;
+    }
+
+    .divider-v {
+        background: var(--border);
+        cursor: col-resize;
+        width: var(--divider-width);
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background .15s;
+    }
+
+    .left-panel {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .panel-hd {
+        padding: 11px 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+    }
+
+    .panel-label {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+        color: var(--text-faint);
+    }
+
+    .right-panel {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .right-hd {
+        padding: 11px 18px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+        gap: 8px;
+        min-height: 48px;
+        overflow: hidden; /* 👈 prevents bleed-out */
+    }
+
+    .doc-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem;
+        background-color: #fff;
+    }
+
+    .action-bar {
+        /* Reduced top/bottom padding from 12px to 8px to fix the odd height */
+        padding: 8px 16px;
+        /* border-top: 1px solid var(--border); */
+        /* background: var(--surface); */
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        /* Increased gap slightly to 12px for better visual breathing room between buttons */
+        gap: 12px;
+        flex-shrink: 0;
+        /* position: sticky;
+                    bottom: 0; */
+        z-index: 5;
+        /* BEAUTIFICATION ADDITIONS */
+        /* Adds a very soft shadow above the bar so it doesn't blend flatly into scrolling content */
+        /* box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.03); */
+        /* Optional: Gives it a modern 'glassmorphism' feel if your var(--surface) has slight opacity (e.g., rgba(255,255,255,0.95)) */
+        /* backdrop-filter: blur(8px); */
+        /* -webkit-backdrop-filter: blur(8px); */
+    }
+
+    textarea:focus {
+        outline: none !important;
+        box-shadow: none !important;
+        border-color: #ced4da !important; /* default Bootstrap border color */
+    }
+</style>
+
+@section TopHeader {
+    <span class="page-title_REMOVED">
+        <div class="diary-title">
+            <i data-lucide="book-open-text"></i>
+            <span>Case Notes</span>
+        </div>
+    </span>
+    <div class="header-spacer"></div>
+    <div class="header-actions">
+    </div>
+}
+
+<div class="body-grid">
+
+    <div class="left-panel">
+
+        <!-- Diary Header -->
+        <div class="diary-toolbar" id="diary-toolbar">
+            <div class="diary-toolbar-inner">
+                <div class="diary-title">
+                    <span>Note Entries</span>
+                </div>
+
+                <div class="d-flex align-items-center">
+                    <!-- Divider -->
+                    <div class="mx-2" style="border-left: 1px solid #dadce0; height: 20px;"></div>
+
+                    <!-- New Diary Entry -->
+                    <button type="button"
+                            class="btn-new-diary ml-2"
+                            id="btnNewDiaryEntry"
+                            data-toggle="tooltip"
+                            data-placement="bottom"
+                            title="New Case Note">
+                        <i class="fas fa-plus" style="font-size: 1.1rem;"></i>
+                    </button>
+
+                    <!-- Refresh Diary -->
+                    <button type="button"
+                            class="btn-new-diary ml-2"
+                            id="btnRefreshDiary"
+                            data-toggle="tooltip"
+                            data-placement="bottom"
+                            title="Refresh Diary">
+                        <i class="fas fa-rotate-right" style="font-size: 1.05rem;"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Diary Feed -->
+        <div id="diary-feed"></div>
+
+        <!-- Inline New Diary Overlay -->
+        <div id="newDiaryOverlay" class="diary-overlay d-none">
+
+            <div class="diary-overlay-card">
+
+                <div class="overlay-header">
+                    <i class="fa-regular fa-file-lines"></i>
+                    <span>New Case Note</span>
+                </div>
+
+                <!-- Title (Optional) -->
+                <div class="form-group">
+                    <label class="overlay-label">Title (optional)</label>
+                    <input type="text"
+                           id="newDiaryTitle"
+                           class="form-control form-control-sm"
+                           placeholder="Let AI generate if left blank">
+                </div>
+
+                <!-- Category (Optional) -->
+                <div class="form-group">
+                    <label class="overlay-label">Category (optional)</label>
+                    <select id="newDiaryCategory"
+                            class="form-control form-control-sm">
+                        <option value="">Let AI decide</option>
+                        <option>Document Filing</option>
+                        <option>Court Hearing</option>
+                        <option>Client Communication</option>
+                        <option>Internal Note</option>
+                        <option>Financial</option>
+                        <option>Settlement</option>
+                        <option>Compliance</option>
+                        <option>Other</option>
+                    </select>
+                </div>
+
+                <!-- Content (Required) -->
+                <div class="form-group">
+                    <label class="overlay-label required">Diary Content</label>
+                    <textarea id="newDiaryContent"
+                              class="form-control"
+                              rows="4"
+                              placeholder="Enter diary notes here..."
+                              required></textarea>
+                </div>
+
+                <!-- Actions -->
+                <div class="overlay-actions">
+                    <button class="btn btn-sm btn-light"
+                            onclick="closeNewDiaryOverlay()">
+                        Cancel
+                    </button>
+
+                    <button class="btn btn-sm btn-primary"
+                            onclick="saveNewDiaryFromOverlay()">
+                        Save Note
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <div class="divider-v"></div>
+
+    <div class="right-panel">
+
+        <div class="settings-column">
+
+            <!-- Diary Empty State -->
+            <div id="diary-empty-state" class="diary-empty-state">
+                <div class="empty-icon">
+                    <i data-lucide="book-open"></i>
+                </div>
+
+                <div class="empty-title">
+                    Select a note
+                </div>
+
+                <div class="empty-subtext">
+                    Choose an entry from the left to view details, AI insights, and next actions.
+                </div>
+            </div>
+
+            <!-- TAB HEADER -->
+            <div class="layout-header-height px-0 border-bottom" style="align-items: flex-end;">
+                <ul class="nav nav-tabs nav-fill w-100 border-bottom-0" id="settingsTab" role="tablist" style="margin-bottom: -1px;">
+                    <li class="nav-item">
+                        <a class="nav-link active" id="params-tab" data-toggle="tab" href="#params" role="tab">
+                            <i class="fa-regular fa-file-lines mr-1"></i> Note
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="system-tab" data-toggle="tab" href="#system" role="tab">
+                            <i class="fa-regular fa-lightbulb mr-1"></i> Insights
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- TAB CONTENT -->
+            <!-- FIX 1: Override CSS to allow full height & disable global scroll -->
+            <div class="tab-content settings-tab-content" id="settingsTabContent"
+                 style="padding: 0 !important; overflow: hidden !important; display: flex; flex-direction: column; flex: 1;">
+
+                <!-- TAB 1: DIARY -->
+                <!-- FIX 2: Add h-100 to make tab full height -->
+                <div class="tab-pane fade show active h-100" id="params" role="tabpanel">
+
+                    <!-- FIX 3: Internal Scroll Wrapper (Restores the scrolling you wanted) -->
+                    <div style="height: 100%; overflow-y: auto; padding: 1rem;">
+                        <!-- 🔹 Diary Entries Area -->
+                        <div id="caseDiaryBody" class="diary-full-text">
+                            <!-- Full diary content Injected here -->
+                        </div>
+                        <div id="documentViewer" class="doc-viewer d-none flex-column h-100">
+                            <!-- Loading Overlay -->
+                            <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                                <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                    <span class="sr-only">Loading...</span>
+                                </div>
+                                <div class="loader-text">
+                                    <span class="loader-message">Loading referenced page...</span>
+                                </div>
+                            </div>
+
+                            <!-- PDF Header -->
+                            <div class="pdf-header d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                                <div class="d-flex flex-column align-items-center text-center d-none d-md-flex">
+                                    <span id="pdfDocName" class="font-weight-bold text-truncate" style="max-width: 250px;"></span>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <button id="btnCloseViewer" class="btn btn-sm btn-outline-danger" title="Close viewer">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- PDF Body -->
+                            <div id="viewerBox" class="d-flex flex-column flex-grow-1 h-100" style="min-height: 0;">
+                                <div id="pdfViewerBox" class="d-flex flex-column flex-grow-1 h-100" style="overflow: hidden;">
+                                    <div class="flex-grow-1 d-flex flex-column overflow-hidden h-100">
+                                        <div id="pdfContainer" class="flex-grow-1 d-flex h-100">
+                                            <iframe id="pdfIframe" class="flex-grow-1 h-100" style="border:none; width: 100%; height: 100%;"></iframe>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- TAB 2: SYSTEM / FILES -->
+                <!-- FIX 4: Add h-100 and d-flex to manage layout -->
+                <div class="tab-pane fade h-100" id="system" role="tabpanel">
+
+                    <div style="height: 100%; overflow-y: auto; padding: 1rem;">
+
+                        <div class="diary-detail-panel">
+
+                            <!-- ================= ENTRY DETAILS ================= -->
+                            <div class="detail-section">
+
+                                <div class="detail-header">
+                                    <i class="fas fa-book"></i>
+                                    <span id="detail-entry-title">—</span>
+                                </div>
+
+                                <div class="entry-meta">
+                                    <span id="detail-category" class="badge-custom badge-default"></span>
+                                    <span id="detail-urgency" class="text-muted ml-2"></span>
+                                </div>
+
+                                <div id="detail-summary" class="entry-summary"></div>
+                            </div>
+
+                            <!-- ================= AI INSIGHTS ================= -->
+                            <div class="detail-section">
+                                <div class="detail-header">
+                                    <i class="fas fa-robot"></i>
+                                    <span>AI Procedural Insights</span>
+                                </div>
+
+                                <!-- Procedural Stage -->
+                                <div class="insight-row stage-row">
+                                    <div class="label">
+                                        <i data-lucide="git-branch"></i>
+                                        Procedural Stage
+                                        <span id="detail-stage" class="value stage-chip"></span>
+                                    </div>
+                                </div>
+
+                                <!-- Why this matters -->
+                                <div class="insight-row implication-row">
+                                    <div class="label">
+                                        <i data-lucide="info"></i>
+                                        Why this matters
+                                    </div>
+                                    <div id="detail-implication" class="value implication-box"></div>
+                                </div>
+
+                                <!-- Risk -->
+                                <div class="insight-row risk-row">
+                                    <div class="label">
+                                        <i data-lucide="alert-triangle"></i>
+                                        Risk Level
+                                        <span id="detail-risk" class="value risk-chip"></span>
+                                    </div>
+                                </div>
+
+                                <!-- Actions -->
+                                <div class="insight-row actions-row">
+                                    <div class="label">Recommended Actions</div>
+                                    <ul id="detail-actions" class="value action-list"></ul>
+                                </div>
+
+                                <!-- Deadline -->
+                                <div class="insight-row deadline-row">
+                                    <div class="label">
+                                        <i data-lucide="calendar"></i>
+                                        Deadline / Next Date
+                                    </div>
+                                    <div id="detail-deadline" class="value deadline-chip"></div>
+                                </div>
+
+                                <!-- Confidence -->
+                                <div class="insight-row confidence-row">
+                                    <div class="label">
+                                        <i data-lucide="shield-check"></i>
+                                        AI Confidence
+                                    </div>
+                                    <div id="detail-confidence" class="value confidence-chip"></div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    var table;
+    
+    const diaryData = @Html.Raw(diaryJson);
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return "";
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    // --- 1. CARD FORMATTER (THE UI MAGIC) ---
+    var cardFormatter = function (cell, formatterParams, onRendered) {
+        console.log(cell.getData());
+        // 🔹 Normalize once
+        const d = cell.getData();
+        console.log(d);
+        // 1️⃣ Format Date
+        const dateStr = d.createdOn
+            ? moment(d.createdOn).format("D MMM YYYY, HH:mm")
+            : "—";
+
+        // 2️⃣ Badge style by category
+        let badgeClass = "badge-custom badge-default";
+        switch (d.category) {
+            case "Financial":
+                badgeClass = "badge-custom badge-extracted";
+                break;
+            case "Urgent":
+                badgeClass = "badge-danger text-white";
+                break;
+            case "Call":
+                badgeClass = "badge-primary text-white";
+                break;
+            case "Internal Note":
+                badgeClass = "badge-custom badge-created";
+                break;
+            case "Note":
+            default:
+                badgeClass = "badge-custom badge-default";
+                break;
+        }
+
+        // 3️⃣ Body content logic
+        let bodyContent = "";
+
+        if (d.isProcessing) {
+            bodyContent = `
+                <span class="text-muted">
+                    <i class="fas fa-circle-notch fa-spin me-1"></i>
+                    Processing...
+                </span>`;
+        }
+        else if (d.aiSummary) {
+            bodyContent = `
+                <span class="ai-highlight">
+                    <i class="fas fa-magic me-1"></i>
+                    ${escapeHtml(d.aiSummary)}
+                </span>`;
+        }
+        else {
+            const text = (d.content ?? "").toString();
+
+            const truncated = text.length > 200
+                ? text.substring(0, 200) + "..."
+                : text;
+
+            bodyContent = escapeHtml(truncated);
+        }
+
+        // 4️⃣ Render card
+        return `
+            <div class="diary-card" data-public-id="${d.publicId}">
+
+                <!-- ROW 1: Header -->
+                <div class="diary-header">
+                    <div class="diary-header-left">
+                        <span class="${badgeClass}">${escapeHtml(d.category)}</span>
+                        <span class="case-title-main"
+                              title="${escapeHtml(d.title)}">
+                            ${escapeHtml(d.title)}
+                        </span>
+                    </div>
+
+                    <div class="diary-date ms-auto">
+                        <i class="far fa-clock me-1"></i>&nbsp;
+                        <span class="js-relative-time"
+                                data-timestamp="${dateStr}"
+                                title="${dateStr}">
+                                ${dateStr}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- ROW 2: Summary -->
+                <div class="case-sub-text">
+                    ${bodyContent}
+                </div>
+            </div>
+        `;
+    };
+
+    const handleRowClick = function (id) {
+        if (id) {
+            window.location.href = "/cases/" + id;
+        }
+    };
+
+    // --- 2. INIT TABLE ---
+    document.addEventListener("DOMContentLoaded", function () {
+
+        // 🔐 Normalize data coming from server
+        let processingCount = 0;
+
+        const diaryLoaderHtml = `
+            <div class="cs-spinner-card">
+                <div class="spinner-border text-primary"
+                     role="status"
+                     style="width: 2.5rem; height: 2.5rem;">
+                </div>
+                <div class="cs-spinner-text">
+                    Loading notes...
+                </div>
+            </div>
+        `;
+
+        table = new Tabulator("#diary-feed", {
+            //data: diaryData,
+            ajaxURL: `/cases/@casePublicId/Diary/List`,
+            ajaxConfig: "GET",
+            dataLoader: false,
+            layout: "fitColumns",
+            virtualDom: false,
+            pagination: false,
+            // Intercept the data coming back from the server before it is displayed
+            ajaxResponse: function (url, params, response) {
+                // 1. Transform the data
+                // Input row sent to normalizeDiaryRow function through the JavaScript .map() method
+                const normalized = response.map(normalizeDiaryRow);
+                
+                // 2. Update global/shared shared state
+                processingCount = normalized.filter(r => r.isProcessing).length;
+
+                // 3. Send the cleaned data to the table
+                // Tabulator’s internal engine is "waiting" for that ajaxResponse function to finish.
+                return normalized;
+
+                /* Tabulator automatically runs these steps in order:
+                1 Column Mapping: It looks at your columns array. It sees you want the content field.
+                2 Formatting (The Visual Trigger): It sees formatter: cardFormatter. It loops through every item in your normalized array and passes the data into your cardFormatter function.
+                3 DOM Injection: It converts the results of the formatter into HTML elements and injects them into the #diary-feed div.
+                */
+            },
+
+            columns: [
+                { field: "content", formatter: cardFormatter, headerSort: false }
+            ],
+        });
+
+        document.getElementById("btnRefreshDiary")?.addEventListener("click", function () {
+
+            if (!window.table) {
+                console.warn("[Diary] Table not initialized");
+                return;
+            }
+
+            console.log("[Diary] Manual refresh triggered");
+
+            table.replaceData(); // Uses ajaxURL
+        });
+
+        table.on("dataLoading", function () {
+            SpinnerService.showOverlay("#diary-feed", "Loading notes...");
+            //document.querySelector("#cs-global-spinner")?.classList.add("sticky");
+        });
+
+        table.on("dataLoaded", function () {
+            SpinnerService.hideOverlay();
+            //document.querySelector("#cs-global-spinner")?.classList.remove("sticky");
+        });
+
+        // Handle Edit Button Click inside the grid
+        table.on("tableBuilt", function () {
+
+            console.log("[Diary] Table built. Attaching card click handler.");
+
+            const container = document.getElementById("diary-feed");
+
+            container.addEventListener("click", function (e) {
+
+                console.log("[Diary] Click detected");
+                console.log("[Diary] Click target:", e.target);
+
+                // ---- EDIT BUTTON CLICK ----
+                const editBtn = e.target.closest(".btn-edit");
+                if (editBtn) {
+                    console.log("[Diary] Edit button clicked");
+
+                    e.stopPropagation();
+
+                    const publicId = editBtn.dataset.publicId;
+                    console.log("[Diary] Edit PublicId:", publicId);
+
+                    const rawRow = table.getData().find(r => r.PublicId === publicId);
+
+                    if (!rawRow) {
+                        console.warn("[Diary] Row not found:", publicId);
+                        return;
+                    }
+
+                    const rowData = normalizeDiaryRow(rawRow);
+
+                    console.log("[Diary] Opening edit modal for:", rowData);
+                    openDiaryModal(rowData);
+                    return;
+                }
+
+                // ---- CARD CLICK ----
+                const card = e.target.closest(".diary-card");
+                if (!card) {
+                    console.log("[Diary] Click outside diary card. Ignored.");
+                    return;
+                }
+
+                console.log("[Diary] Diary card clicked:", card);
+
+                // ⚠️ IMPORTANT: dataset keys are ALWAYS lowercase
+                const publicId = card.dataset.publicId;
+                console.log("[Diary] Card PublicId:", publicId);
+
+                if (!publicId) {
+                    console.warn("[Diary] Card has no data-public-id attribute");
+                    return;
+                }
+
+                const rowData = table.getData().find(r => r.publicId === publicId);
+
+                if (!rowData) {
+                    console.warn("[Diary] Row data NOT FOUND for card:", publicId);
+                    return;
+                }
+
+                console.log("[Diary] Row data resolved:", rowData);
+
+                // ---- RENDER DETAILS ----
+                console.log("[Diary] Rendering AI summary");
+
+                closePdfViewer();
+
+                renderDiaryDetails(rowData);
+
+                // ---- FULL VIEW ----
+                if (!rowData.isProcessing) {
+                    console.log("[Diary] Showing full content view");
+                } else {
+                    console.log("[Diary] Entry still processing. Full view skipped.");
+                }
+            });
+        });
+
+        // Auto-Refresh Polling (Check for updates if items are processing)
+        /*
+        setInterval(function () {
+            var hasProcessing = table.getData().some(row => row.isProcessing);
+            if (hasProcessing) {
+                table.replaceData(); // Silent refresh
+            }
+        }, 5000); // Check every 5 seconds
+        */
+    });
+
+    function mapRiskClass(level) {
+        switch ((level || "").toLowerCase()) {
+            case "high": return "risk-high";
+            case "medium": return "risk-medium";
+            default: return "risk-low";
+        }
+    }
+
+    function mapConfidenceClass(level) {
+        switch ((level || "").toLowerCase()) {
+            case "low": return "confidence-low";
+            case "medium": return "confidence-medium";
+            default: return "confidence-high";
+        }
+    }
+
+    function renderDiaryDetails(dto) {
+
+        console.log("[DiaryDetails] renderDiaryDetails called");
+
+        if (!dto) {
+            console.warn("[DiaryDetails] DTO is null or undefined");
+            return;
+        }
+
+        console.log("[DiaryDetails] DTO received:", dto);
+
+        hideDiaryEmptyState();
+
+        const diaryContent = document.getElementById('caseDiaryBody');
+        const diaryContenthtml = escapeDiaryHtml(dto.content)
+        diaryContent.innerHTML = diaryContenthtml;
+        linkifyReferences('#caseDiaryBody');
+
+        // -------- Entry basics --------
+        const title = dto.title || "Diary Entry";
+        const summary = dto.aiSummary || "—";
+
+        console.log("[DiaryDetails] Title:", title);
+        console.log("[DiaryDetails] Summary:", summary);
+
+        document.getElementById("detail-entry-title").innerText = title;
+        document.getElementById("detail-summary").innerText = summary;
+
+        // Category
+        const category = dto.category || "Other";
+        console.log("[DiaryDetails] Category:", category);
+
+        const categoryEl = document.getElementById("detail-category");
+        categoryEl.innerText = category;
+
+        // Urgency
+        const isUrgent = dto.isUrgent === true;
+        console.log("[DiaryDetails] IsUrgent:", isUrgent);
+
+        const urgencyEl = document.getElementById("detail-urgency");
+        urgencyEl.innerText = isUrgent ? "• Urgent" : "• Not urgent";
+
+        // Procedural stage
+        const stage = dto.proceduralStage || "Not specified";
+        console.log("[DiaryDetails] ProceduralStage:", stage);
+
+        document.getElementById("detail-stage").innerText = stage;
+
+        // Why this matters
+        const implication = dto.keyLegalImplication || "—";
+        console.log("[DiaryDetails] KeyLegalImplication:", implication);
+
+        document.getElementById("detail-implication").innerText = implication;
+
+        // Risk
+        const risk = dto.riskLevel || "—";
+        console.log("[DiaryDetails] RiskLevel:", risk);
+
+        const riskEl = document.getElementById("detail-risk");
+        riskEl.innerText = risk;
+        riskEl.className = "value risk-chip " + mapRiskClass(risk);
+
+        // Actions
+        const actions = dto.recommendedActions || [];
+        console.log("[DiaryDetails] RecommendedActions:", actions);
+
+        const actionsEl = document.getElementById("detail-actions");
+        actionsEl.innerHTML = "";
+
+        if (actions.length === 0) {
+            console.log("[DiaryDetails] No recommended actions");
+        }
+
+        actions.forEach((a, idx) => {
+            console.log(`[DiaryDetails] Action ${idx + 1}:`, a);
+            const li = document.createElement("li");
+            li.innerText = a;
+            actionsEl.appendChild(li);
+        });
+
+        // Deadline
+        const deadline = dto.deadlineOrNextDate || "Not specified";
+        console.log("[DiaryDetails] Deadline:", deadline);
+
+        document.getElementById("detail-deadline").innerText = deadline;
+
+        // Confidence
+        const confidence = dto.confidenceLevel || "—";
+        console.log("[DiaryDetails] ConfidenceLevel:", confidence);
+
+        const confEl = document.getElementById("detail-confidence");
+        confEl.innerText = confidence;
+        confEl.className =
+            "value confidence-chip " + mapConfidenceClass(confidence);
+
+        // Re-render Lucide icons (CRITICAL)
+        console.log("[DiaryDetails] Re-rendering Lucide icons");
+        lucide.createIcons();
+
+        console.log("[DiaryDetails] renderDiaryDetails completed");
+    }
+
+    function normalizeDiaryRow(row) {
+        return {
+            publicId: row.PublicId,
+            content: row.Content,
+            title: row.Title,
+            aiSummary: row.AISummary,
+            category: row.Category,
+            isUrgent: row.IsUrgent === true,
+            isProcessing: row.IsProcessing === true,
+            createdOn: row.CreatedOn,
+            createdBy: row.CreatedBy,
+            nextActionDate: row.NextActionDate,
+            proceduralStage: row.ProceduralStage,
+            keyLegalImplication: row.KeyLegalImplication,
+            riskLevel: row.RiskLevel,
+            recommendedActions: row.RecommendedActions,
+            deadlineOrNextDate: row.DeadlineOrNextDate,
+            confidenceLevel: row.ConfidenceLevel
+        };
+    }
+
+    function escapeDiaryHtml(text) {
+        return $('<div/>').text(text).html().replace(/\n/g, "<br>");
+    }
+
+    function linkifyReferences(containerSelector) {
+        const container = document.querySelector(containerSelector);
+        if (!container) return;
+
+        let html = container.innerHTML;
+
+        // 1️⃣ Inline / references-style citations:
+        //    [ Harvi Impex Vs Sonu Aggarwal (1) (1).pdf (Page 19) ]
+        //    Works anywhere in the text (inline or in "References" section)
+        const inlineRegex = /\[\s*([^\]]+?)\s*\(Page\s*(\d+)\)\s*\]/g;
+
+        html = html.replace(inlineRegex, (match, docName, page) => {
+            const safeDocName = docName.trim();
+            return `<a href="#page-${page}" class="context-link bg-warning px-1 rounded text-dark fw-bold"
+                            data-file="${safeDocName}" data-page="${page}">
+                            [ ${safeDocName} (Page ${page}) ]
+                        </a>`;
+        });
+
+        // 2️⃣ (Optional) Old numeric style: [1] File.pdf — Page 2
+        const numberedRegex = /\[(\d+)\]\s*([^<\n]+?)\s*(?:—|–|-)\s*Page\s*(\d+)/g;
+
+        html = html.replace(numberedRegex, (match, index, docName, page) => {
+            const safeDocName = docName.trim();
+            return `<a href="#page-${page}" class="context-link"
+                            data-file="${safeDocName}" data-page="${page}">
+                            [${index}] ${safeDocName} — Page ${page}
+                        </a>`;
+        });
+
+        container.innerHTML = html;
+    }
+
+</script>
+
+<script>
+    function showDiaryEmptyState() {
+        document.getElementById("diary-empty-state").style.display = "flex";
+        document.getElementById("settingsTabContent").style.display = "none";
+    }
+    function hideDiaryEmptyState() {
+        document.getElementById("diary-empty-state").style.display = "none";
+        document.getElementById("settingsTabContent").style.display = "flex";
+    }
+</script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        showDiaryEmptyState();
+    });
+</script>
+
+<script>
+    document.getElementById("btnNewDiaryEntry").addEventListener("click", () => {
+        openNewDiaryOverlay();
+    });
+
+    function openNewDiaryOverlay() {
+        document.getElementById("diary-toolbar").classList.add("d-none");
+        document.getElementById("diary-feed").classList.add("d-none");
+
+        document.getElementById("newDiaryOverlay").classList.remove("d-none");
+        document.getElementById("newDiaryContent").focus();
+    }
+
+    function closeNewDiaryOverlay() {
+        document.getElementById("newDiaryOverlay").classList.add("d-none");
+
+        document.getElementById("diary-toolbar").classList.remove("d-none");
+        document.getElementById("diary-feed").classList.remove("d-none");
+
+        // Reset fields
+        document.getElementById("newDiaryTitle").value = "";
+        document.getElementById("newDiaryCategory").value = "";
+        document.getElementById("newDiaryContent").value = "";
+    }
+    async function saveNewDiaryFromOverlay() {
+
+        const content = document.getElementById("newDiaryContent").value.trim();
+        if (!content) {
+            alert("Diary content is required.");
+            return;
+        }
+
+        const payload = {
+            title: document.getElementById("newDiaryTitle").value.trim() || null,
+            category: document.getElementById("newDiaryCategory").value || null,
+            content: content
+        };
+
+        console.log("[Diary] Saving new entry:", payload);
+
+        const casePublicId = document.body.getAttribute("data-caseid");
+
+        const saveBtn = document.querySelector(
+            "#newDiaryOverlay .btn-primary"
+        );
+
+        await SpinnerService.withSpinner({
+            container: "#newDiaryOverlay",
+            message: "Saving note...",
+            successMessage: "Note saved",
+            button: saveBtn,
+            buttonText: "Saving...",
+            task: async () => {
+
+                const res = await fetch(`/cases/${casePublicId}/AddDiaryEntry`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) {
+                    throw new Error("Save failed");
+                }
+            }
+        });
+
+        // ✅ RESET AFTER SUCCESS
+        resetNewDiaryOverlay();
+
+        // ✅ CLOSE OVERLAY
+        document.getElementById("newDiaryOverlay").classList.add("d-none");
+
+        // Then refresh feed
+        await SpinnerService.withSpinner({
+            container: "#diary-feed",
+            message: "Refreshing diary...",
+            task: () => refreshDiaryFeed(casePublicId)
+        });
+
+        document.getElementById("diary-toolbar").classList.remove("d-none");
+        document.getElementById("diary-feed").classList.remove("d-none");
+    }
+
+    function resetNewDiaryOverlay() {
+        document.getElementById("newDiaryTitle").value = "";
+        document.getElementById("newDiaryCategory").value = "";
+        document.getElementById("newDiaryContent").value = "";
+
+        // Optional: remove validation styles
+        document
+            .querySelectorAll("#newDiaryOverlay .is-invalid")
+            .forEach(el => el.classList.remove("is-invalid"));
+    }
+
+    async function refreshDiaryFeed(casePublicId) {
+        
+        if (!window.table) {
+            console.warn("[Diary] Tabulator table not initialized yet");
+            return;
+        }
+        
+        table.replaceData();
+    }
+
+</script>
+
+<script>
+    dayjs.extend(window.dayjs_plugin_relativeTime);
+    function updateTimestamps() {
+        document.querySelectorAll('.js-relative-time').forEach(el => {
+            const rawDate = el.getAttribute('data-timestamp');
+            el.innerText = dayjs(rawDate).fromNow();
+        });
+    }
+</script>
+
+<!-- PDF -->
+<script>
+
+    let selectedPdfText = "";
+
+    function attachPdfSelectionHandler() {
+        const iframe = document.getElementById("pdfIframe");
+
+        iframe.onload = function () {
+            const pdfDoc = iframe.contentDocument || iframe.contentWindow.document;
+
+            // Listen for selection inside the PDF viewer
+            pdfDoc.addEventListener("mouseup", function () {
+                const selection = iframe.contentWindow.getSelection();
+                const text = selection.toString().trim();
+
+                if (text.length > 0) {
+                    showPdfAddButton(selection);
+                } else {
+                    hidePdfAddButton();
+                }
+            });
+        };
+    }
+
+    function showPdfAddButton(selection) {
+        const rect = selection.getRangeAt(0).getBoundingClientRect();
+        const iframeRect = document.getElementById("pdfIframe").getBoundingClientRect();
+        const btn = document.getElementById("addToNoteBtn");
+
+        // Convert iframe coordinates → main page coordinates
+        const top = iframeRect.top + rect.top;
+        const left = iframeRect.left + rect.left;
+
+        btn.style.top = `${top - 40}px`;
+        btn.style.left = `${left}px`;
+        btn.style.display = 'inline-block';
+
+        selectedPdfText = selection.toString().trim();
+    }
+
+    function hidePdfAddButton() {
+        document.getElementById("addToNoteBtn").style.display = 'none';
+    }
+
+    function loadPdfInViewer(caseId, file, page) {
+
+        // 1. Build ABSOLUTE backend URL
+        const pdfUrl =
+            `${window.location.origin}/cases/Document` +
+            `?casePublicId=${caseId}&fileName=${encodeURIComponent(file)}`;
+
+        // 2. Encode for PDF.js
+        const encodedPdfUrl = encodeURIComponent(pdfUrl);
+
+        // 3. Build viewer URL
+        let viewerUrl = `/lib/pdfjs/web/viewer.html?file=${encodedPdfUrl}`;
+
+        // 4. Add page
+        if (!isNaN(page)) {
+            viewerUrl += `#page=${page}`;
+        }
+
+        // 5. Load into iframe
+        document.getElementById("pdfIframe").src = viewerUrl;
+
+        attachPdfSelectionHandler();
+    }
+
+    window.addEventListener("pdfjs-ready", () => {
+        console.log("PdfViewer ready, instantiating…");
+
+        // make it available everywhere
+        window.viewer = new PdfViewer({
+            containerId: "pdfViewerBox",
+            canvasId: "pdfCanvas",
+            pageNumId: "pageNum",
+            pageCountId: "pageCount"
+        });
+
+        // 🔹 Hook up buttons once viewer exists
+        document.getElementById("prevPage")
+            .addEventListener("click", () => window.viewer.prevPage());
+
+        document.getElementById("nextPage")
+            .addEventListener("click", () => window.viewer.nextPage());
+    });
+</script>
+
+<script>
+    $(document).ready(function () {
+
+        // Always start hidden
+        $('#documentViewer')
+            .removeClass('d-flex')
+            .addClass('d-none');
+
+        $(document).on("click", ".context-link", function (e) {
+            e.preventDefault(); // prevent default anchor jump
+
+            const file = $(this).data("file");
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            // Option 1: Try data-page
+            const pageAttr = $(this).data("page");
+            if (pageAttr) {
+                const page = parseInt(pageAttr, 10);
+                if (!isNaN(page)) {
+                    if (file && !isNaN(page)) {
+
+                        // ✅ 1. Switch to the "Documents" tab
+                        //$('#system-tab').tab('show'); // Bootstrap method
+                        // OR fallback click:
+                        // $('#documents-tab').trigger('click');
+
+                        // ✅ 2. Update UI for viewer
+                        $('#pdfTitle').text(`${file} • Page ${page}`);
+
+                        //$('#caseAttachments').addClass('d-none');
+                        $('#caseDiaryBody').addClass('d-none');
+
+                        // Reveal the viewer & activate split
+                        $('#documentViewer').removeClass('d-none').addClass('d-flex');
+
+                        /*
+                        pdfViewerBox.style.display = 'block';
+                        pagingToolbar.classList.add("d-flex");
+                        pagingToolbar.style.display = "flex";
+                        */
+                        const casePublicId = $("#casePublicId").val();
+
+                        // ✅ 3. Build and load PDF
+                        const caseId = document.body.getAttribute("data-caseid");
+                        const encodedFileName = encodeURIComponent(file);
+                        const fileUrl = `/cases/${caseId}/Document?fileName=${encodedFileName}`;
+
+                        // Build controller URL
+                        const pdfUrl = fileUrl;
+
+                        // Load and jump to correct page
+                        //window.viewer.loadUrl(pdfUrl, page);
+
+                        $('#viewerBox')
+                            .removeClass('d-none')
+                            .addClass('d-flex flex-column flex-grow-1 min-vh-0');
+
+                        // Load viewer into div
+                        loadPdfInViewer(caseId, file, page);
+
+                    } else {
+                        console.warn("❌ Missing file or invalid page number in context link.");
+                    }
+
+                    console.log(`🧭 Navigated to page ${page} (from data-page attr)`);
+                    return;
+                }
+            }
+
+            // (keep any other logic you had for other conditions here)
+        });
+
+        $('#btnCloseViewer').on('click', closePdfViewer);
+    });
+    // Close viewer (return to single-column chat)
+    function closePdfViewer() {
+
+        $('#caseDiaryBody').removeClass('d-none');
+
+        // Hide the viewer panel and reset layout
+        $('#documentViewer')
+            .removeClass('d-flex')
+            .addClass('d-none');
+
+        // Reset UI content
+        $('#pdfDocName').text('').attr('title', '');
+
+        // Optional: show the empty state (if you toggle visibility)
+        $('#emptyState').show();
+    }
+    
+</script>

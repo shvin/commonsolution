@@ -1,0 +1,274 @@
+{
+  "Identity": {
+    "CaseId": "CS(COMM) No. 1147/2024",
+    "Category": "court_case",
+    "Subtype": "Commercial recovery suit",
+    "Theme": "blue",
+    "BadgeLabel": "Civil Suit",
+    "Jurisdiction": "Court of Ld. District Judge (Commercial Court)-06, Central District, Tis Hazari Courts, Delhi, India",
+    "ConfidenceScore": 0.78,
+    "ConfidenceTier": "medium"
+  },
+  "PartiesBlock": {
+    "Visible": true,
+    "Variant": "multi",
+    "Items": [
+      {
+        "Name": "M/s Harvi Impex",
+        "Role": "Plaintiff",
+        "RoleType": "claimant"
+      },
+      {
+        "Name": "Mr. Mahesh Chand",
+        "Role": "Partner and authorised representative of Plaintiff",
+        "RoleType": "third_party"
+      },
+      {
+        "Name": "Mrs. Seema Verma",
+        "Role": "Partner of Plaintiff",
+        "RoleType": "third_party"
+      },
+      {
+        "Name": "Mr. Sonu Aggarwal, sole proprietor of M/s Aggarwal Metal Industries",
+        "Role": "Defendant",
+        "RoleType": "respondent"
+      }
+    ]
+  },
+  "SectionManifest": [
+    {
+      "Id": "summary",
+      "Title": "Case Summary",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": null,
+      "Alert": null
+    },
+    {
+      "Id": "dispute",
+      "Title": "Dispute Overview",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": null,
+      "Alert": null
+    },
+    {
+      "Id": "timeline",
+      "Title": "Timeline",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": "timeline_strip",
+      "Alert": null
+    },
+    {
+      "Id": "claims",
+      "Title": "Claims",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": "mixed_table",
+      "Alert": null
+    },
+    {
+      "Id": "defense",
+      "Title": "Defense",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": null,
+      "Alert": null
+    },
+    {
+      "Id": "evidence",
+      "Title": "Evidence",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": "partial",
+      "Alert": {
+        "Type": "warning",
+        "Message": "Evidence strength is moderate or has identified gaps."
+      }
+    },
+    {
+      "Id": "legal_reasoning",
+      "Title": "Legal Reasoning",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": "laws_and_liability",
+      "Alert": null
+    },
+    {
+      "Id": "outcome",
+      "Title": "Outcome Assessment",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": "with_confidence_meter",
+      "Alert": {
+        "Type": "warning",
+        "Message": "Outcome confidence is in the lower range; treat assessment with caution."
+      }
+    },
+    {
+      "Id": "next_steps",
+      "Title": "Next Steps",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": null,
+      "Alert": null
+    },
+    {
+      "Id": "enforcement",
+      "Title": "Enforcement",
+      "Visible": true,
+      "DisplayMode": "full",
+      "Variant": "notes_block",
+      "Alert": null
+    }
+  ],
+  "DataBindings": {
+    "SummaryText": "Commercial suit for recovery of price of goods supplied, filed by M/s Harvi Impex against Mr. Sonu Aggarwal (sole proprietor of M/s Aggarwal Metal Industries) for unpaid invoices relating to supply of electric resistance wire and related goods, along with interest and costs.",
+    "DisputeSummary": "Plaintiff alleges that Defendant ordered and received goods in August–September 2022, accepted the goods and invoices without protest, but failed to pay the outstanding amount of Rs. 4,10,464/-. Defendant issued a cheque of Rs. 2,05,429/- towards part payment, which was dishonoured for insufficient funds. Despite legal notice and NI Act proceedings, Defendant has not paid. Defendant denies having received any goods under the disputed invoices, alleges the invoices and e-way bills are fake and fabricated, and contests Plaintiff’s locus and cause of action.",
+    "FilingDateFmt": null,
+    "KeyEvents": [
+      {
+        "DateFmt": "",
+        "Label": "Partnership deed of Harvi Impex dated 08.07.2010, amended 23.08.2023"
+      },
+      {
+        "DateFmt": "",
+        "Label": "Authority letter dated 20.11.2023 and Power of Attorney dated 21.11.2023 in favour of Mahesh Chand"
+      },
+      {
+        "DateFmt": "",
+        "Label": "Supply invoices dated 12.08.2022 (Nos. 189/2022-23 and 190/2022-23) and 17.09.2022 (No. 250/2022-23)"
+      },
+      {
+        "DateFmt": "",
+        "Label": "Cheque no. 003569 dated 24.09.2022 issued by Defendant"
+      },
+      {
+        "DateFmt": "",
+        "Label": "Cheque dishonour memo dated 03.12.2022"
+      },
+      {
+        "DateFmt": "",
+        "Label": "Legal notice dated 27.12.2022 under NI Act"
+      },
+      {
+        "DateFmt": "",
+        "Label": "Pre-institution mediation application on 22.11.2023; non-starter report issued around 02.01.2024"
+      },
+      {
+        "DateFmt": "",
+        "Label": "NI Act complaint CC No. 2210/2023 filed before Ld. MM, Central District, Tis Hazari Courts, Delhi"
+      },
+      {
+        "DateFmt": "",
+        "Label": "Commercial Suit CS(COMM) No. 1147/2024 pending; NDOH 11.03.2025"
+      },
+      {
+        "DateFmt": "",
+        "Label": "Defendant’s written statement dated 09.03.2025"
+      }
+    ],
+    "Claims": [
+      {
+        "Type": "Recovery of price of goods",
+        "AmountFmt": "₹4,10,464",
+        "Basis": "Outstanding amount as per ledger and invoices 189/2022-23, 190/2022-23 (both dated 12.08.2022) and 250/2022-23 (dated 17.09.2022) for goods supplied to Defendant"
+      },
+      {
+        "Type": "Pre-suit interest",
+        "AmountFmt": "—",
+        "Basis": "Contractual interest @ 18% per annum from due date of each invoice till filing of suit, as per mutually agreed terms on delayed payment"
+      },
+      {
+        "Type": "Pendente lite and future interest",
+        "AmountFmt": "—",
+        "Basis": "Interest from date of institution of suit till realization at such rate as Court may decide, invoked under Order VII Rule 2A CPC"
+      },
+      {
+        "Type": "Costs",
+        "AmountFmt": "—",
+        "Basis": "Costs of the suit under Section 35 CPC"
+      }
+    ],
+    "DefenseArgs": [
+      "Suit is fake, vexatious, legally untenable, based on concocted and fabricated story to harass Defendant and grab money",
+      "Plaintiff has no locus standi and no cause of action has arisen against Defendant",
+      "Defendant categorically denies receiving any goods or materials from Plaintiff under the alleged invoices 189/2022-23, 190/2022-23, 250/2022-23",
+      "Invoices and corresponding e-way bills are alleged to be fake/fabricated and created with malafide intention",
+      "Plaintiff has failed to produce proof of actual delivery of goods at Defendant’s place/factory, and has not produced mandatory transport documents or vehicle details",
+      "No legal liability has arisen against Defendant as no goods were supplied; therefore, no amount is due",
+      "Defendant denies receipt of any legal notice and disputes any admitted debt",
+      "Cause of action has not arisen in favour of Plaintiff; suit liable to be dismissed under Order VII Rule 11 CPC",
+      "Defendant alleges Plaintiff cheated him with pre-planned conspiracy and malafide intention (though details are sparse)",
+      "Defendant disputes correctness, existence, execution, and custody of Plaintiff’s key documents (authority letter, partnership deed, registration certificate, invoices, ledger, etc.) in admission/denial affidavit"
+    ],
+    "EvidenceItems": [
+      "Invoices no. 189/2022-23 and 190/2022-23 dated 12.08.2022 and 250/2022-23 dated 17.09.2022 raised by Plaintiff on Defendant",
+      "Alleged acknowledgments of invoices and goods by Defendant (as pleaded)",
+      "E-way bills generated online pursuant to delivery of goods (mentioned in document list and NI complaint)",
+      "Cheque no. 003569 dated 24.09.2022 drawn on HDFC Bank, Northex Mall Rohini Sector 9, Delhi, for Rs. 2,05,429/- in favour of Plaintiff",
+      "Cheque return memo dated 03.12.2022 stating ‘insufficient funds’",
+      "Legal notice dated 27.12.2022 demanding cheque amount and outstanding dues",
+      "NI Act complaint CC No. 2210/2023 under Section 138 NI Act and summoning order against Defendant",
+      "Ledger account maintained by Plaintiff showing outstanding of Rs. 4,10,464/-",
+      "Partnership deed (2010) and amendment (2023) of Harvi Impex",
+      "Authority letter (20.11.2023) and Special Power of Attorney (21.11.2023/Nov 2023) in favour of Mahesh Chand",
+      "Non-starter report of pre-institution mediation dated around early 2024"
+    ],
+    "EvidenceGaps": [
+      "No independent proof of physical delivery of goods (such as transport receipts, lorry receipts, gate entry records) is clearly detailed in the excerpts",
+      "Defendant disputes authenticity and receipt of invoices and e-way bills; corroborative evidence like acknowledgment signatures is not fully visible in the text",
+      "No explicit admission by Defendant of underlying civil liability in the commercial suit record provided",
+      "Quantum of interest claimed is not precisely computed in the pleadings excerpted"
+    ],
+    "EvidenceStrength": "Medium",
+    "ApplicableLaws": [
+      "Code of Civil Procedure, 1908 (including Order VII Rule 2A and Order VII Rule 11)",
+      "Commercial Courts Act, 2015 (including Order XI provisions as applicable to commercial disputes)",
+      "Negotiable Instruments Act, 1881 (Section 138, as basis of parallel criminal complaint)",
+      "Indian Evidence Act, 1872 (Section 65B for electronic evidence)",
+      "Indian Penal Code, 1860 (Sections 406 and 420 referenced in pleadings, though not directly part of this civil suit)",
+      "Commercial Courts, Commercial Division and Commercial Appellate Division of High Courts Ordinance, 2015 (definition of commercial dispute)",
+      "Limitation Act, 1963"
+    ],
+    "LiabilityText": "Plaintiff’s case rests on documentary trail of invoices, ledger, e-way bills, and a dishonoured cheque issued by Defendant, which, if accepted as genuine and linked to the supplies, strongly support liability for the outstanding amount. The existence of a Section 138 NI Act complaint and summoning order indicates a prima facie finding that the cheque was issued towards a legally enforceable debt, though that is not conclusive for this civil suit. Defendant’s defense is a blanket denial of receipt of goods and authenticity of documents, without, in the provided excerpts, offering alternative explanations for issuance of the cheque or producing contrary documentary evidence. The ultimate liability determination will hinge on proof of delivery and authenticity of invoices/e-way bills, and on how the court evaluates the evidentiary value of the dishonoured cheque and NI proceedings in the civil context.",
+    "OutcomeText": "Favourable to Plaintiff, subject to proof of delivery and document authenticity",
+    "ConfidencePct": 63,
+    "NextActions": [
+      "Plaintiff to lead evidence on delivery of goods, including production of original invoices, e-way bills, transport documents, and testimony of relevant witnesses (e.g., Mahesh Chand, transporters)",
+      "Plaintiff to rely on NI Act proceedings and cheque dishonour as corroborative evidence of liability, while recognizing that criminal findings are not strictly binding in civil suit",
+      "Defendant to cross-examine Plaintiff’s witnesses on alleged fabrication of invoices/e-way bills and lack of delivery, and, if available, produce own records (stock registers, gate registers, purchase records) to show non-receipt",
+      "Parties may explore settlement, potentially aligning resolution of civil recovery suit with outcome of NI Act complaint",
+      "Court to decide on any pending applications under Order VII Rule 11 CPC and frame issues on supply of goods, liability, quantum, interest, and limitation"
+    ],
+    "EnforcementNotes": "If Plaintiff obtains a money decree, enforcement would proceed through execution proceedings in the same commercial court, including attachment of Defendant’s movable/immovable property or bank accounts. Parallel NI Act proceedings may result in additional coercive pressure but are distinct from civil execution.",
+    "MissingFields": [
+      "Exact date of institution of the commercial suit CS(COMM) No. 1147/2024",
+      "Full text of court orders (if any) on interim applications or on framing of issues",
+      "Complete evidence regarding delivery of goods (transport details, acknowledgments)",
+      "Status and outcome (if any) of NI Act complaint CC No. 2210/2023",
+      "Any written contract or purchase orders specifying terms beyond what is pleaded",
+      "Any reply by Defendant to the legal notice dated 27.12.2022, if sent"
+    ]
+  },
+  "FooterFlags": {
+    "HasMissingData": true,
+    "MissingItems": [
+      "Exact date of institution of the commercial suit CS(COMM) No. 1147/2024",
+      "Full text of court orders (if any) on interim applications or on framing of issues",
+      "Complete evidence regarding delivery of goods (transport details, acknowledgments)",
+      "Status and outcome (if any) of NI Act complaint CC No. 2210/2023",
+      "Any written contract or purchase orders specifying terms beyond what is pleaded",
+      "Any reply by Defendant to the legal notice dated 27.12.2022, if sent"
+    ],
+    "CompletenessPct": 78,
+    "ShowDisclaimer": true
+  },
+  "LayoutHints": {
+    "SidebarMode": "compact",
+    "TimelinePosition": "main",
+    "ClaimsPosition": "prominent",
+    "SectionCount": 10
+  }
+}

@@ -1,0 +1,115 @@
+﻿@model List<Expense>
+
+<div class="container mt-4">
+    <h2 class="text-center">Expense Tracker</h2>
+
+    <!-- Add Expense Form -->
+    <div class="card mb-3">
+        <div class="card-header">Add Expense</div>
+        <div class="card-body">
+            <form method="post" asp-action="AddExpense" class="row g-3">
+                <div class="col-md-3">
+                    <input type="text" name="Category" class="form-control" placeholder="Category" required />
+                </div>
+                <div class="col-md-2">
+                    <input type="number" name="Amount" class="form-control" placeholder="Amount" step="0.01" required />
+                </div>
+                <div class="col-md-3">
+                    <input type="date" name="Date" class="form-control" required />
+                </div>
+                <div class="col-md-3">
+                    <input type="text" name="Description" class="form-control" placeholder="Description" />
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Expenses Table -->
+    <div class="table-responsive">
+        <table class="table table-bordered">
+            <thead class="table-dark">
+                <tr>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var expense in Model)
+                {
+                    <tr>
+                        <td>@expense.Category</td>
+                        <td>$@expense.Amount</td>
+                        <td>@expense.Date.ToShortDateString()</td>
+                        <td>@expense.Description</td>
+                        <td>
+                            <form method="post" asp-action="DeleteExpense" class="d-inline">
+                                <input type="hidden" name="id" value="@expense.Id" />
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Charts -->
+    <div class="row">
+        <div class="col-md-6">
+            <canvas id="expensePieChart"></canvas>
+        </div>
+        <div class="col-md-6">
+            <canvas id="expenseTrendChart"></canvas>
+        </div>
+    </div>
+
+    <!-- AI Insights -->
+    <div class="mt-4 text-center">
+        <button onclick="getInsights()" class="btn btn-info">Get AI Insights</button>
+        <p id="insights" class="mt-3"></p>
+    </div>
+</div>
+
+<script>
+    async function getInsights() {
+        const response = await fetch('/Home/GetInsights');
+        const data = await response.json();
+        document.getElementById('insights').innerText = data.message;
+    }
+
+    // Prepare data for Charts
+    const expenses = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model));
+
+    // Category Pie Chart
+    const categoryData = {};
+    expenses.forEach(e => {
+        categoryData[e.category] = (categoryData[e.category] || 0) + e.amount;
+    });
+    new Chart(document.getElementById('expensePieChart'), {
+        type: 'pie',
+        data: {
+            labels: Object.keys(categoryData),
+            datasets: [{ data: Object.values(categoryData), backgroundColor: ['#ff6384', '#36a2eb', '#ffce56', '#4bc0c0', '#9966ff'] }]
+        }
+    });
+
+    // Expense Trend Line Chart
+    const dateData = {};
+    expenses.forEach(e => {
+        let date = new Date(e.date).toLocaleDateString();
+        dateData[date] = (dateData[date] || 0) + e.amount;
+    });
+    new Chart(document.getElementById('expenseTrendChart'), {
+        type: 'line',
+        data: {
+            labels: Object.keys(dateData),
+            datasets: [{ label: "Spending Over Time", data: Object.values(dateData), borderColor: "#36a2eb", fill: false }]
+        }
+    });
+</script>

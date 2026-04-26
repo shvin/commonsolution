@@ -1,0 +1,17 @@
+﻿<!-- KPI Cards -->
+<div class="mt-2" style="position: relative;min-width:100%; min-height:120px">
+    <!-- Overlay (visible at page load) -->
+    <div id="kpi-overlay"
+         style="position:absolute; top:3px; left:2px; min-width:99.5%; min-height:100px;
+              background: rgba(255,255,255,0.4); backdrop-filter: blur(1px); display:flex; flex-direction:column;
+              justify-content:center; align-items:center; z-index:1000;">
+        <h4><span class="badge badge-warning">Upload documents</span></h4>
+    </div>
+    <!-- Dynamic KPI cards will be injected here -->
+    <div class="row justify-content-center" id="kpi-cards">
+        <div class="col-lg-3 col-6"><div class="small-box bg-success"><div class="inner"><h3>N/C</h3><p>Approval Score</p></div><div class="icon"><i class="fas fa-check-circle"></i></div></div></div>
+        <div class="col-lg-3 col-6"><div class="small-box bg-danger"><div class="inner"><h3>N/C</h3><p>Variance (RCV)</p></div><div class="icon"><i class="fas fa-dollar-sign"></i></div></div></div>
+        <div class="col-lg-3 col-6"><div class="small-box bg-warning"><div class="inner"><h3>N/C</h3><p>Coverage Risks</p></div><div class="icon"><i class="fas fa-exclamation-triangle"></i></div></div></div>
+        <div class="col-lg-3 col-6" style="display:none"><div class="small-box bg-info"><div class="inner"><h3>N/C</h3><p>Time Saved</p></div><div class="icon"><i class="fas fa-stopwatch"></i></div></div></div>
+    </div>
+</div>

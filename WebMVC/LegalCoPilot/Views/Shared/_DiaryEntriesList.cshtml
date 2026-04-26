@@ -1,0 +1,168 @@
+﻿@using CS.Services.LegalGenie.Entities;
+@using Newtonsoft.Json;
+@model CaseViewModel
+
+@{
+    var casesJson = JsonConvert.SerializeObject(Model.casesList);
+    // Razor generates a strongly typed property named Model (capital M)
+    // based on the @model directive at the top.
+}
+
+<div class="direct-chat-messages" id="example-table-theme" style="overflow-x: hidden !important;">
+</div>
+
+<script>
+    function formatDate(cell, formatterParams) {
+        if (!cell.getValue()) return "";
+
+        const row = cell.getRow().getData();
+
+        const rawFiledOn = row.FilingDate;
+        const rawJudgementOn = row.JudgmentDate;
+
+        // Parse and format without milliseconds and 'T'
+        const formattedFiledOn = rawFiledOn
+            .replace('T', ' ')                  // Replace 'T' with a space
+            .replace(/\.\d+Z$/, '')            // Remove milliseconds and 'Z'
+
+        // Parse and format without milliseconds and 'T'
+        const formattedJudgementOn = rawJudgementOn
+            .replace('T', ' ')                  // Replace 'T' with a space
+            .replace(/\.\d+Z$/, '')            // Remove milliseconds and 'Z'
+
+        return `
+                <div style="line-height:1.4;">
+                    <div style="font-weight: 600 !important;"><strong1>${formattedFiledOn || ""}</strong1></div>
+                <div class="text-muted1" style="font-size:0.875em; margin-top:1px; color:#64748b !important;">
+                    ${formattedJudgementOn || ""}
+                </div>
+                </div>
+            `;
+    }
+
+    // Helper: Format Date nicely (e.g., Dec 11, 2025)
+    function cleanDate(dateString) {
+        if (!dateString) return "-";
+        try {
+            const date = new Date(dateString);
+            return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+        } catch (e) {
+            return dateString;
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const caseData = @Html.Raw(casesJson);
+
+        // Set Count
+        document.getElementById("total-count").innerText = caseData.length;
+
+        const handleRowClick = function (id) {
+            if (id) {
+                window.location.href = "/cases/" + id;
+            }
+        };
+
+        const table = new Tabulator("#example-table-theme", {
+            pagination: "local",
+            paginationSize: 10,
+            data: caseData,
+            height: "100%", // FULL HEIGHT FIX
+            layout: "fitColumns", // FIT WIDTH FIX
+            placeholder: "No cases found",
+            columnDefaults: {
+                resizable: true,
+                tooltip: true, // Global tooltip, or set per column
+                cellClick: function (e, cell) {
+                    const id = cell.getRow().getData().PublicId;
+                    handleRowClick(id);
+                }
+            },
+            // CHANGED: Row Click Handler
+            rowClick: function (e, row) {
+                // Navigate to details page on click
+                const id = row.getData().PublicId;
+                window.location.href = "/cases/" + id;
+            },
+            columns: [
+                {
+                    title: "Status",
+                    field: "Status",
+                    width: 130, // INCREASED: Fixes header truncation
+                    formatter: function (cell) {
+                        const status = cell.getValue() || "";
+                        let badgeClass = "badge-default";
+                        if (status.toLowerCase() === "extracted") badgeClass = "badge-extracted";
+                        else if (status.toLowerCase() === "created") badgeClass = "badge-created";
+                        else if (status.toLowerCase().includes("manual")) badgeClass = "badge-manual";
+
+                        let icon = "";
+                        if (status === "Extracted") icon = '<i class="fas fa-check-circle mr-1"></i>';
+                        if (status === "Extracting") icon = '<i class="fas fa-spinner fa-spin mr-1"></i>';
+
+                        return `<span class="badge-custom ${badgeClass}">${icon}${status}</span>`;
+                    }
+                },
+                {
+                    title: "Case Details",
+                    field: "CaseTitle",
+                    minWidth: 300,
+                    tooltip: true, // ADDS TOOLTIP with full text
+                    formatter: function (cell) {
+                        const row = cell.getRow().getData();
+                        const title = row.CaseTitle || "Untitled Case";
+                        const number = row.CaseNumber ? `<span class="badge badge-light border ml-2">${row.CaseNumber}</span>` : "";
+                        const type = row.CaseType || "Unknown Type";
+
+                        // Note: Tabulator tooltip will show the raw value of 'field' by default.
+                        // Since we are formatting HTML here, we rely on the column definition 'tooltip:true'
+                        // which grabs the value from the data source (row.CaseTitle).
+                        return `
+                                  <div style="line-height:1.4;">
+                                     <span class="case-title-main">${title}</span>
+                                     <span class="case-sub-text"><i class="fas fa-gavel mr-1"></i> ${type} ${number}</span>
+                                  </div>
+                                `;
+                    }
+                },
+                {
+                    title: "Court",
+                    field: "CourtName",
+                    minWidth: 80,
+                    tooltip: true,
+                    formatter: function (cell) {
+                        let value = cell.getValue() || "-";
+                        return `<span style="color:#5f6368;">${value}</span>`;
+                    }
+                },
+                {
+                    title: "Timeline",
+                    field: "FilingDate",
+                    width: 140,
+                    formatter: function (cell) {
+                        const row = cell.getRow().getData();
+                        const filed = cleanDate(row.FilingDate);
+                        const judgement = cleanDate(row.JudgmentDate);
+
+                        return `
+                                <div style="font-size:0.85rem; line-height:1.4;">
+                                    <div class="text-dark"><strong>Filed:</strong> ${filed}</div>
+                                    <div class="text-muted"><strong>Judg:</strong> ${judgement}</div>
+                                </div>
+                            `;
+                    }
+                }
+            ]
+        });
+    });
+
+</script>
+
+<style>
+    .truncate-cell {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 200px;
+    }
+</style>

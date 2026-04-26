@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>CS.Services.DocumentPreProcessing</AssemblyName>
+    <RootNamespace>CS.Services.DocumentPreProcessing</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Base\CS.Base.csproj" />
+    <ProjectReference Include="..\PDF\CS.Services.PDF.csproj" />
+  </ItemGroup>
+
+</Project>

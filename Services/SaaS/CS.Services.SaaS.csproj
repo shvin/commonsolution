@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Logic\**" />
+    <Compile Remove="Models\**" />
+    <EmbeddedResource Remove="Logic\**" />
+    <EmbeddedResource Remove="Models\**" />
+    <None Remove="Logic\**" />
+    <None Remove="Models\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Base\CS.Base.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\AzureTableStorage\CS.Infrastructure.AzureTableStorage.csproj" />
+    <ProjectReference Include="..\Payments\CS.Payments.csproj" />
+  </ItemGroup>
+
+</Project>

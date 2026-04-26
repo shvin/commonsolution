@@ -1,0 +1,233 @@
+﻿@{
+    ViewData["Title"] = "Upload";
+    Layout = "_2ColumnLayout";
+    var docChatPublicId = ViewBag.DocChatPublicId;
+    ViewBag.ChatEnabled = true;
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Highlight.js for code styling -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+@section HeaderContent {
+    <span class="mr-2 font-weight-bold">Chat</span>
+}
+
+@section MainColumn {
+    <!-- Scrollable Chat -->
+    <div class="chat-area-wrapper" id="chatMessages">
+
+        <!-- Welcome Screen & Suggestions -->
+        <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+
+            <div id="welcomeMessage" class="welcome-message text-center mb-2">
+                <h5 class="mb-2">👋 Hello!, I am your Document Assistant</h5>
+                <p class="text-muted mb-0">
+                    Upload your document(s), ask your questions below and I will answer them.
+                </p>
+            </div>
+
+        </div>
+
+    </div>
+}
+@section MainFooter {
+    <!-- Footer Input -->
+    <div class="prompt-footer">
+
+        <!-- STATUS / ALERT BAR (FULL WIDTH, ABOVE INPUT) -->
+        <div id="chatStatusBar" class="chat-status-bar" style="display:none;">
+            <span id="chatStatusText"></span>
+        </div>
+
+        <!-- INPUT ROW -->
+        <div class="prompt-input-wrapper d-flex align-items-end">
+
+            <textarea class="prompt-input form-control"
+                      id="userQuestion"
+                      placeholder="Type your query here..."
+                      rows="1"
+                      maxlength="3500"
+                      style="resize:none; overflow-y:auto; max-height:180px;"></textarea>
+
+            <!-- SEND BUTTON -->
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2"
+                    type="button"
+                    id="sendButton"
+                    style="height: 38px; width: 38px; border: none;">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+
+            <!-- STOP BUTTON -->
+            <button id="stopButton"
+                    type="button"
+                    class="btn-stop-generation ml-2"
+                    style="display: none; height: 32px; width: 32px; position: relative; padding: 0;">
+                <span class="loading-ring"></span>
+                <span class="stop-square"></span>
+            </button>
+        </div>
+    </div>
+}
+@section RightColumn {
+    <!-- TAB HEADER -->
+    <div class="main-column-header">
+        <div class="d-flex align-items-left">
+            <span class="mr-2 font-weight-bold">Chat Files</span>
+        </div>
+    </div>
+    <!-- TAB CONTENT -->
+    <!-- FIX 1: Override CSS to allow full height & disable global scroll -->
+    <div class="tab-content settings-tab-content" id="settingsTabContent"
+         style="padding: 0 !important; overflow: hidden !important; display: flex; flex-direction: column; flex: 1;">
+
+        <!-- FilePond File Input -->
+        <div style="padding: 1rem;">
+            <input type="file" id="attachmentUpload" />
+            <div id="uploadStatus" class="d-none"></div>
+        </div>
+
+        <!-- VIEW 1: The File List (Scrollable) -->
+        <!-- We wrap this so it scrolls independently, just like the old form did -->
+        <div id="caseAttachments" style="height: 100%; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column;">
+
+
+            <div id="attachment-list-container" style="position: relative;">
+                <!-- Spinner OVERLAY -->
+                <div id="refreshSpinner" class="attachment-spinner-overlay fade-overlay" style="display: none;">
+                    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                        <span class="sr-only">Loading...</span>
+                    </div>
+                    <div class="loader-text">
+                        <span class="loader-message">Refreshing attachments...</span>
+                    </div>
+                </div>
+
+                <!-- Attachment List -->
+                <div id="attachment-list">
+                    @* @await Html.PartialAsync("_Attachments", Model) *@
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: The Document Viewer (Fixed / Full Height) -->
+        <!-- Because we removed parent padding, this will now touch the edges -->
+        <div id="documentViewer" class="doc-viewer d-none flex-column h-100">
+            <!-- Loading Overlay -->
+            <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                    <span class="sr-only">Loading...</span>
+                </div>
+                <div class="loader-text">
+                    <span class="loader-message">Loading referenced page...</span>
+                </div>
+            </div>
+
+            <!-- PDF Header -->
+            <div class="pdf-header d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                <div class="d-flex flex-column align-items-center text-center d-none d-md-flex">
+                    <span id="pdfDocName" class="font-weight-bold text-truncate" style="max-width: 250px;"></span>
+                </div>
+                <div class="d-flex align-items-center">
+                    <button id="btnCloseViewer" class="btn btn-sm btn-outline-danger" title="Close viewer">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PDF Body -->
+            <div id="viewerBox" class="d-flex flex-column flex-grow-1 h-100" style="min-height: 0;">
+                <div id="pdfViewerBox" class="d-flex flex-column flex-grow-1 h-100" style="overflow: hidden;">
+                    <div class="flex-grow-1 d-flex flex-column overflow-hidden h-100">
+                        <div id="pdfContainer" class="flex-grow-1 d-flex h-100">
+                            <iframe id="pdfIframe" class="flex-grow-1 h-100" style="border:none; width: 100%; height: 100%;"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+}
+<!-- Document upload functions -->
+<script>
+
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const docChatPublicId = "@docChatPublicId";
+
+        initializeSingleFilePondUploader2Storage({
+
+            // File input
+            inputSelector: "#attachmentUpload",
+
+            // Optional status area
+            statusAreaSelector: "#uploadStatus",
+
+            postUrl: "",
+
+            // Allowed types
+            acceptedFileTypes: [
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".docx"
+            ],
+
+            fileValidateTypeLabelExpectedTypes: "Allowed files: DOCX",
+
+            // ✅ Called ONLY when upload starts
+            // Generates fresh SAS every time
+            getUploadUrl: async function (file) {
+
+                const response = await fetch(
+                    `/Cases/CreateUploadSas?fileName=${encodeURIComponent(file.name)}`,
+                    { method: "GET" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to create upload SAS");
+                }
+
+                return await response.text();
+            },
+
+            // ✅ Called AFTER Azure upload succeeds
+            onPostUpload: async function (uploadResult, file) {
+
+                await fetch(`/Document/${docChatPublicId}/AttachDocument?fileName=${encodeURIComponent(uploadResult.fileName)}`, {
+                    method: "GET"
+                });
+            },
+
+            // ✅ UI refresh or additional actions
+            onUploadComplete: function () {
+
+                showAttachmentSpinner();
+
+                $("#attachment-list").load(
+                    `@docChatPublicId/Attachments`,
+                    function () {
+                        hideAttachmentSpinner();
+                    }
+                );
+            }
+        });
+
+    });
+
+</script>

@@ -1,0 +1,1040 @@
+﻿@{
+    ViewData["Title"] = "File Upload";
+    Layout = "~/Views/Shared/AdminLTE/_Layout.cshtml";
+}
+<!-- FilePond CSS -->
+<link href="https://unpkg.com/filepond/dist/filepond.css" rel="stylesheet">
+<link href="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css" rel="stylesheet">
+
+
+<link href="https://unpkg.com/filepond@4.32.7/dist/filepond.css" rel="stylesheet" />
+<script src="https://unpkg.com/filepond@4.32.7/dist/filepond.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
+
+<script src="https://unpkg.com/filepond-plugin-file-validate-type/dist/filepond-plugin-file-validate-type.js"></script>
+<script src="https://unpkg.com/filepond-plugin-file-validate-size/dist/filepond-plugin-file-validate-size.js"></script>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+<!-- SheetJS for Excel Processing -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+    /* Make the card body a flex column and allow children to shrink */
+    .card-body {
+        display: flex;
+        flex-direction: column;
+        min-height: 0; /* critical for nested flex scrolls */
+    }
+
+    /* Outer box: fill available space; pass scrolling to inner box */
+    #viewerBox {
+        flex: 1;
+        min-height: 0; /* critical for nested flex scrolling */
+        border: 1px solid #e9ecef;
+        border-radius: .5rem;
+        position: relative;
+        background: #fff;
+        display: flex; /* so child can flex */
+        flex-direction: column;
+    }
+
+    /* The viewer container itself */
+    #pdfViewerBox {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0; /* allow the inner scroller to size correctly */
+        border-radius: .5rem;
+        background: #fff;
+    }
+
+        /* Keep toolbar visible; content below it scrolls */
+        #pdfViewerBox .toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background: #fff;
+        }
+
+        /* Only this div scrolls */
+        #pdfViewerBox .pdfScroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 8px;
+        }
+
+    /* Canvas sizing */
+    #pdfCanvas {
+        display: block;
+        margin: 0 auto;
+        width: 100%; /* fit container width */
+        height: auto; /* keep aspect ratio */
+    }
+
+    #pdfViewerBox1 {
+        display: none;
+        flex: 1;
+        overflow-y: auto; /* only vertical scroll */
+        overflow-x: hidden; /* no horizontal scroll */
+        border: 1px solid #e9ecef;
+        border-radius: .5rem;
+        background: #fff;
+        padding: 8px;
+    }
+
+    #pdfCanvas1 {
+        display: block;
+        margin: 0 auto;
+        width: 100%; /* always fit container width */
+        height: auto; /* keep aspect ratio */
+    }
+    .container1 {
+        /* max-width: 800px; */
+        display: flex;
+        gap: 20px;
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+        border: 2px solid #ddd;
+        box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    .info-section`1 {
+        flex: 1;
+        text-align: left;
+    }
+
+    .upload-section1 {
+        flex: 1;
+        text-align: center;
+    }
+
+    .preview-container {
+        margin-top: 15px;
+        display: none;
+    }
+
+        .preview-container audio, .preview-container video {
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+    .container {
+        text-align: center;
+    }
+
+    .upload-card {
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+        border: 1px solid #ddd; /* Light gray border */
+        box-shadow: 0px 6px 12px #787f8d57;
+        text-align: center;
+        max-width: 450px;
+        margin: auto;
+    }
+
+    .filepond--root {
+        /* width: calc(70% - 0.5em); */
+    }
+
+    #filepond-container {
+        margin-top: 20px;
+    }
+
+    #progress-container {
+        margin-top: 20px;
+        /* width: 100%; */
+        max-width: 600px;
+    }
+
+    #progress-bar {
+        border-radius: 5px;
+        overflow: hidden;
+        position: relative;
+    }
+
+    #progress-bar-fill {
+        transition: width 0.3s ease;
+    }
+
+    #upload-status {
+        font-size: 16px;
+        font-weight: bold;
+        margin-top: 5px;
+        color: #333;
+    }
+
+    label:not(.form-check-label):not(.custom-file-label) {
+        font-weight: 200;
+    }
+
+    #progress-bar-fill {
+        transition: width 0.3s ease;
+        position: absolute;
+        top: 0;
+        left: 0;
+        text-align: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: 14px;
+        font-weight: bold;
+    }
+
+    #processing-label {
+        font-size: 16px;
+        font-weight: bold;
+        margin-bottom: 10px;
+        color: #333;
+    }
+
+    .card-custom {
+        margin-bottom: 20px;
+    }
+
+    .btn-primary {
+        color: #fff;
+        background-color: #337ab7;
+        border-color: #2e6da4;
+    }
+
+    .btn {
+        display: inline-block;
+        padding: 6px 12px;
+        margin-bottom: 0;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 1.42857143;
+        text-align: center;
+        white-space: nowrap;
+        vertical-align: middle;
+        -ms-touch-action: manipulation;
+        touch-action: manipulation;
+        cursor: pointer;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+        background-image: none;
+        border: 1px solid transparent;
+        border-radius: 4px;
+    }
+
+    /* button span {
+                width: 1.8em;
+                height: 1.8em;
+            } */
+    .rounded {
+        height: 100%;
+        border-radius: 999px;
+        overflow: hidden;
+        transform: translateZ(0);
+    }
+
+    .progress-container {
+        position: relative;
+    }
+
+    .progress {
+        position: relative;
+        width: 100%;
+        height: 20px;
+        background-color: #e7edf4;
+        border-radius: 99px;
+    }
+
+</style>
+
+<!-- Content Header (Page header) -->
+@section PageHeader {
+    <div class="content-header">
+        <div class="container-fluid">
+            <div class="row mb-2">
+                <div class="col-sm-6">
+                    <h1>
+                        
+                    </h1>
+                </div>
+                <div class="col-sm-6">
+                    <div class="float-right">
+                        
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Main content -->
+<section class="content">
+    <div class="container-fluid">
+        <div class="row">
+            
+            <!-- LEFT: Instructions + Upload + Download -->
+            <div class="col-lg-5 mb-3 pr-lg-2">
+                <div class="card panel-card">
+                    <div class="card-body panel-body-scroll">
+                        <h4 class="mb-3">⚖️ Setup Case from Document</h4>
+                        <p class="text-muted">You can upload the following legal documents:</p>
+                        <ul class="mb-3">
+                            <li>📄 <strong>Court Filings & Petitions</strong> <small class="text-muted">(PDF only)</small></li>
+                            <li>📁 <strong>Case Evidence or Attachments</strong> <small class="text-muted">(DOC, DOCX, PDF)</small></li>
+                            <li>🧾 <strong>Scanned Documents or Affidavits</strong> <small class="text-muted">(JPG, PNG, PDF)</small></li>
+                        </ul>
+                        <hr />
+                        <h6 class="mb-3">📤 Upload Legal Document</h6>
+                        @* <div class="form-group">
+                            <input type="file" id="fileInput" class="form-control-file"
+                                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.mp3,.mp4,.mpeg,.mpga,.m4a,.wav,.webm" />
+                            <small class="form-text text-muted">
+                                Max file size: <strong>25MB</strong>
+                            </small>
+                        </div> *@
+                        <!-- FilePond File Input -->
+                        <div id="filepond-container">
+                            <input type="file" id="filepond" name="media" />
+                        </div>
+
+                        <div id="fileMeta" class="small text-muted" style="display:none;">
+                            <div>Selected: <span id="metaName" class="font-weight-bold"></span></div>
+                            <div>Type: <span id="metaType"></span></div>
+                            <div>Size: <span id="metaSize"></span></div>
+                        </div>
+
+                        <div class="mt-3 d-flex align-items-center" style="visibility:hidden">
+                            <button id="downloadBtn" class="btn btn-outline-primary btn-sm mr-2" disabled>Download</button>
+                            <button id="clearBtn" class="btn btn-light btn-sm" disabled>Clear</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: Preview files -->
+            <div class="col-lg-7 pl-lg-2">
+                <div class="card panel-card ">
+                    <div class="card-body d-flex flex-column min-vh-0">
+                        <div class="d-flex align-items-center mb-3">
+                            <h5 class="mb-0">📑 Document Preview</h5>
+                        </div>
+                        <div id="viewerBox" aria-live="polite" class="flex-1 d-flex flex-column min-vh-0">
+                            <div id="emptyState" class="empty-state">
+                                <div class="empty-card">
+                                    <div class="icon"><i class="far fa-file"></i></div>
+                                    <h6 class="mb-1">No document selected</h6>
+                                    <p class="text-muted mb-2">Choose a file on the left to see a quick preview.</p>
+                                    <div class="small text-muted">
+                                        Supported previews: <span class="kbd">PDF</span>@* , <span class="kbd">Images</span>, <span class="kbd">Audio</span>, <span class="kbd">Video</span>.
+                                        <br />Other types (e.g. <span class="kbd">DOC/DOCX</span>) can be downloaded. *@
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- PDF Viewer Container (moved inside viewerBox) -->
+                            <div id="pdfViewerBox" class="d-flex flex-column flex-1 min-vh-0">
+                                <div id="pagingToolbar" style="display:none" class="justify-content-between align-items-center p-2 border-bottom toolbar">
+                                    <button id="prevPage" class="btn btn-sm btn-outline-secondary">&laquo; Prev</button>
+                                    <div>Page <span id="pageNum">1</span> of <span id="pageCount">--</span></div>
+                                    <button id="nextPage" class="btn btn-sm btn-outline-secondary">Next &raquo;</button>
+                                </div>
+
+                                <!-- Scrollable region that contains the canvas  -->
+                                <div class="pdfScroll flex-1 overflow-auto p-2">
+                                    <canvas id="pdfCanvas"></canvas>
+                                </div>
+                            </div>
+                            <img id="imgPreview" alt="Image preview" />
+                            <audio id="audioPreview" controls aria-label="Audio preview"></audio>
+                            <video id="videoPreview" controls aria-label="Video preview"></video>
+                        </div>
+                        <div id="fallbackBox" class="alert alert-light border mt-3 mb-0" style="display:none;">
+                            <div class="font-weight-bold">Preview not available for this file type.</div>
+                            <div class="small text-muted">You can download the file from the left panel.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <!-- /.row -->
+    </div>
+    <!-- /.container-fluid -->
+</section>
+<!-- /.content -->
+
+<!-- Processing Modal -->
+<div class="modal fade" id="processingModal" tabindex="-1" role="dialog" aria-labelledby="processingModalLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content text-center p-4">
+            <div class="modal-body">
+                <p id="processingStatus"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .page-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: stretch;
+      padding: 24px 12px;
+    }
+    .panel-card {
+      height: calc(100vh - 48px);
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #787f8d57; /* stronger border */
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+      border-radius: .25rem;
+      background: #fcfcfd;
+    }
+    .panel-body-scroll 
+    /*
+        This class makes a panel fill available space in a flex layout and 
+        scroll its contents when they overflow, while ensuring that the scroll 
+        actually works instead of the element forcing the parent to stretch.
+    */
+    { 
+        overflow: auto; 
+        /*
+            Makes the panel’s content scrollable only when needed (scrollbars appear if
+            the content exceeds the container’s height or width).
+
+            If content fits, no scrollbars are shown.
+        */
+        flex: 1; 
+        /*
+            When used inside a flex container, it tells this element to grow and shrink 
+            to take up available space.
+
+            This allows it to expand and fill the remaining height/width, 
+            depending on flex direction.
+        */
+        min-height: 0; 
+        /*
+            This is a subtle but important fix in flex layouts.
+
+            By default, flex items can’t shrink below their content’s minimum height — 
+            meaning overflowed content can force the parent to stretch and break layouts.
+
+            min-height: 0; removes that restriction, so the element can truly shrink 
+            inside a flex container and allow its overflow: auto behavior to work.
+
+            Without this, you might see the scroll not working because the item insists on 
+            expanding instead of scrolling.
+        */
+    }
+
+    /* Preview area */
+    #viewerBox {
+      flex: 1;
+      min-height: 0;
+      /* overflow: hidden; *//* overflow: hidden; */
+      border: 1px solid #e9ecef;
+      border-radius: .5rem;
+      position: relative;
+      background: #fff;
+    }
+    #pdfFrame, #imgPreview, #audioPreview, #videoPreview {
+      width: 100%;
+      height: 100%;
+      display: none;
+      border: 0;
+    }
+    #imgPreview { object-fit: contain; }
+    #videoPreview { max-height: 100%; }
+
+    /* Empty state */
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      background:
+        repeating-linear-gradient(
+          45deg,
+          rgba(0,0,0,0.012),
+          rgba(0,0,0,0.012) 10px,
+          rgba(0,0,0,0.02) 10px,
+          rgba(0,0,0,0.02) 20px
+        );
+      animation: fadeIn 220ms ease-out;
+    }
+    .empty-card {
+      background: #ffffffcc;
+      border: 1px dashed #d9dee3;
+      border-radius: .75rem;
+      padding: 28px 18px;
+      max-width: 560px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .empty-card .icon {
+      width: 64px; height: 64px;
+      border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #f1f8ff;
+      border: 1px solid #e3f0ff;
+      margin-bottom: 12px;
+      font-size: 28px;
+      color: #0d6efd;
+    }
+    .empty-card h6 { font-weight: 700; }
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      background: #f8f9fa;
+      border: 1px solid #e1e5ea;
+      border-bottom-width: 2px;
+      padding: .1rem .4rem;
+      border-radius: .35rem;
+      font-size: 85%;
+    }
+    @@keyframes fadeIn { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: translateY(0);} }
+
+    @@media (max-width: 767.98px) {
+      .panel-card { height: auto; }
+      #viewerBox { height: 360px; }
+    }
+  </style>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const fileMeta = document.getElementById('fileMeta');
+    const metaName = document.getElementById('metaName');
+    const metaType = document.getElementById('metaType');
+    const metaSize = document.getElementById('metaSize');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    const emptyState = document.getElementById('emptyState');
+    const pdfFrame = document.getElementById('pdfFrame');
+    const imgPreview = document.getElementById('imgPreview');
+    const audioPreview = document.getElementById('audioPreview');
+    const videoPreview = document.getElementById('videoPreview');
+    const fallbackBox = document.getElementById('fallbackBox');
+
+    let objectUrl = null;
+
+    function bytesToSize(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+    function hideAllPreviews() {
+        pdfFrame.style.display = 'none';
+        imgPreview.style.display = 'none';
+        audioPreview.style.display = 'none';
+        videoPreview.style.display = 'none';
+        fallbackBox.style.display = 'none';
+    }
+    function showEmptyState(show) { emptyState.style.display = show ? '' : 'none'; }
+    function enableActions(enabled) { downloadBtn.disabled = !enabled; clearBtn.disabled = !enabled; }
+    function revokeUrl() { if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; } }
+
+    showEmptyState(true);
+    /*
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        revokeUrl(); hideAllPreviews();
+
+        if (!file) {
+            fileMeta.style.display = 'none';
+            enableActions(false);
+            showEmptyState(true);
+            return;
+        }
+
+        objectUrl = URL.createObjectURL(file);
+        metaName.textContent = file.name;
+        metaType.textContent = file.type || '(unknown)';
+        metaSize.textContent = bytesToSize(file.size);
+        fileMeta.style.display = '';
+
+        downloadBtn.onclick = () => { const a = document.createElement('a'); a.href = objectUrl; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); };
+        clearBtn.onclick = () => { fileInput.value = ''; revokeUrl(); hideAllPreviews(); fileMeta.style.display = 'none'; enableActions(false); showEmptyState(true); };
+
+        const type = (file.type || '').toLowerCase();
+        enableActions(true); showEmptyState(false);
+
+        if (type.startsWith('image/')) { imgPreview.src = objectUrl; imgPreview.style.display = 'block'; }
+        else if (type === 'application/pdf') { pdfFrame.src = objectUrl; pdfFrame.style.display = 'block'; }
+        else if (type.startsWith('audio/')) { audioPreview.src = objectUrl; audioPreview.style.display = 'block'; }
+        else if (type.startsWith('video/')) { videoPreview.src = objectUrl; videoPreview.style.display = 'block'; }
+        else { fallbackBox.style.display = 'block'; }
+    });
+    */
+    window.addEventListener('beforeunload', revokeUrl);
+</script>
+
+<script>
+    $(document).ready(function () {
+
+        // Toggle form sections based on selected method
+        $("#uploadAudioBtn").click(function () {
+            toggleFormSections("audio");
+        });
+
+        $("#uploadDocumentBtn").click(function () {
+            toggleFormSections("document");
+        });
+
+        $("#liveRecordingBtn").click(function () {
+            toggleFormSections("liveRecording");
+        });
+
+        $("#manualEntryBtn").click(function () {
+            toggleFormSections("manualEntry");
+        });
+
+        // Toggle form sections visibility
+        function toggleFormSections(method) {
+            $("#formSection").removeClass("d-none");
+            $("#uploadAudioSection, #uploadDocumentSection, #liveRecordingSection, #manualEntrySection").addClass("d-none");
+            switch (method) {
+                case "audio":
+                    $("#uploadAudioSection").removeClass("d-none");
+                    break;
+                case "document":
+                    $("#uploadDocumentSection").removeClass("d-none");
+                    break;
+                case "liveRecording":
+                    $("#liveRecordingSection").removeClass("d-none");
+                    startRecording();
+                    break;
+                case "manualEntry":
+                    $("#manualEntrySection").removeClass("d-none");
+                    break;
+            }
+        }
+
+        // Manual entry submission
+        $("#submitManual").click(function () {
+            const inventoryData = $("#inventoryText").val();
+            if (inventoryData) {
+                alert("Inventory data submitted!");
+            } else {
+                alert("Please enter inventory details.");
+            }
+        });
+
+        // Live recording (Microphone access and audio playback)
+        let recorder;
+        let audioChunks = [];
+
+        function startRecording() {
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then(function (stream) {
+                    recorder = new MediaRecorder(stream);
+                    recorder.ondataavailable = function (event) {
+                        audioChunks.push(event.data);
+                    };
+                    recorder.onstop = function () {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                        const audioUrl = URL.createObjectURL(audioBlob);
+                        $("#audioPlayback").attr("src", audioUrl).show();
+                    };
+                })
+                .catch(function (err) {
+                    alert("Error accessing microphone: " + err);
+                });
+        }
+
+        // Start/Stop recording button actions
+        $("#startRecordingBtn").click(function () {
+            recorder.start();
+            $(this).prop("disabled", true);
+            $("#stopRecordingBtn").prop("disabled", false);
+        });
+
+        $("#stopRecordingBtn").click(function () {
+            recorder.stop();
+            $(this).prop("disabled", true);
+            $("#startRecordingBtn").prop("disabled", false);
+        });
+    });
+</script>
+
+<link rel="stylesheet" href="@Url.Content("~/lib/pdfjs/pdf_viewer.css")" />
+
+<script type="module">
+    import * as pdfjsLib from '@Url.Content("~/lib/pdfjs/pdf.mjs")';
+
+    // Force load from local worker (avoid CDN)
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '@Url.Content("~/lib/pdfjs/pdf.worker.mjs?v=4682")';
+
+    //const url = 'Html.Raw(HttpUtility.JavaScriptStringEncode(pdfUrl))';
+</script>
+
+<script>
+    let pdfDoc = null;
+    let currentPage = 1;
+    let totalPages = 0;
+    const scale = 1.4;
+
+    const pdfViewerBox = document.getElementById('pdfViewerBox');
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    const ctx = pdfCanvas.getContext('2d');
+
+    const pagingToolbar = document.getElementById('pagingToolbar');
+
+    document.getElementById('prevPage').addEventListener('click', () => {
+        if (currentPage <= 1) return;
+        currentPage--;
+        renderPage(currentPage);
+    });
+
+    document.getElementById('nextPage').addEventListener('click', () => {
+        if (currentPage >= totalPages) return;
+        currentPage++;
+        renderPage(currentPage);
+    });
+
+    let currentRenderTask = null;
+
+    function renderPage(pageNum) {
+        pdfDoc.getPage(pageNum).then(page => {
+
+            // Measure the actual container width (minus padding)
+            const containerWidth = pdfViewerBox.clientWidth - 16;
+
+            // Get unscaled page dimensions
+            const unscaledViewport = page.getViewport({ scale: 1 });
+
+            // Compute scale so PDF fits container width exactly
+            const scale = containerWidth / unscaledViewport.width;
+
+            const viewport = page.getViewport({ scale: scale });
+            pdfCanvas.height = viewport.height;
+            pdfCanvas.width = viewport.width;
+
+            const renderContext = {
+                canvasContext: ctx,
+                viewport: viewport
+            };
+
+            // If a render task is already running, cancel it
+            if (currentRenderTask) {
+                currentRenderTask.cancel();
+            }
+
+            // Start a new render task
+            currentRenderTask = page.render(renderContext);
+
+            // When render finishes
+            currentRenderTask.promise.then(() => {
+                currentRenderTask = null; // clear reference
+                document.getElementById('pageNum').textContent = pageNum;
+            }).catch(err => {
+                if (err && err.name === 'RenderingCancelledException') {
+                    // Expected if user paged quickly, ignore
+                    console.debug("Rendering cancelled for page", pageNum);
+                } else {
+                    console.error("Render error:", err);
+                }
+                currentRenderTask = null;
+            });
+        });
+    }
+
+    function renderPdfWithPdfJs(file) {
+        const fileReader = new FileReader();
+        fileReader.onload = function () {
+            const typedarray = new Uint8Array(this.result);
+
+            //pdfjsLib.GlobalWorkerOptions.workerSrc = "https://unpkg.com/pdfjs-dist@4.6.82/build/pdf.worker.min.js";
+
+            pdfjsLib.getDocument(typedarray).promise.then(pdf => {
+                pdfDoc = pdf;
+                totalPages = pdf.numPages;
+                document.getElementById('pageCount').textContent = totalPages;
+                currentPage = 1;
+                renderPage(currentPage);
+            }).catch(err => {
+                console.error("Error rendering PDF:", err);
+            });
+        };
+        fileReader.readAsArrayBuffer(file);
+    }
+
+    function renderPdfWithPdfJs_OLD(file) {
+        const fileReader = new FileReader();
+        fileReader.onload = function () {
+            const typedarray = new Uint8Array(this.result);
+
+            //pdfjsLib.GlobalWorkerOptions.workerSrc = "https://unpkg.com/pdfjs-dist@4.6.82/build/pdf.worker.min.js";
+
+            pdfjsLib.getDocument(typedarray).promise.then(pdf => {
+                // Render first page
+                pdf.getPage(1).then(page => {
+                    const viewport = page.getViewport({ scale: 1.1 });
+                    pdfCanvas.height = viewport.height;
+                    pdfCanvas.width = viewport.width;
+
+                    const renderContext = {
+                        canvasContext: ctx,
+                        viewport: viewport
+                    };
+                    page.render(renderContext);
+                });
+            }).catch(err => {
+                console.error("Error rendering PDF:", err);
+            });
+        };
+        fileReader.readAsArrayBuffer(file);
+    }
+</script>
+
+<script>
+
+    let simulatedProgress = 30;  // Start after file is posted
+    let progressTimer;
+    /*
+    const pdfFrame = document.getElementById('pdfFrame');
+    const imgPreview = document.getElementById('imgPreview');
+    const audioPreview = document.getElementById('audioPreview');
+    const videoPreview = document.getElementById('videoPreview');
+    const emptyState = document.getElementById('emptyState');
+    const fallbackBox = document.getElementById('fallbackBox');
+
+    const fileMeta = document.getElementById('fileMeta');
+    const metaName = document.getElementById('metaName');
+    const metaType = document.getElementById('metaType');
+    const metaSize = document.getElementById('metaSize');
+
+    const downloadBtn = document.getElementById('downloadBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    let objectUrl = null;
+
+    function bytesToSize(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+    function hideAllPreviews() {
+        [pdfFrame, imgPreview, audioPreview, videoPreview].forEach(el => el.style.display = 'none');
+        fallbackBox.style.display = 'none';
+    }
+    function showEmptyState(show) {
+        emptyState.style.display = show ? 'flex' : 'none';
+    }
+    function revokeUrl() {
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+            objectUrl = null;
+        }
+    }
+    function enableActions(enabled) {
+        downloadBtn.disabled = !enabled;
+        clearBtn.disabled = !enabled;
+    }
+    */
+    // Register FilePond plugins
+    FilePond.registerPlugin(
+        FilePondPluginFileValidateType,
+        FilePondPluginFileValidateSize
+    );
+
+    // Initialize FilePond with default UI and buttons
+    const pond = FilePond.create(document.querySelector("#filepond"), {
+        acceptedFileTypes: ['application/pdf'],
+        allowFilePreview: false,
+        allowMultiple: false,  // Single file upload
+        instantUpload: false,  // Prevent automatic upload
+        credits: false,        // Removes "Powered by PQINA"
+        allowRevert: false,    // Disable the Undo button after file upload is complete
+        allowPause: false,     // Disable the Pause button entirely
+        // Disable interactions when upload starts
+        onprocessfilestart: () => {
+            // As soon as the file starts uploading
+
+            disableFilePond();
+        },
+        onprocessfile: (error, file) => {
+            // Fires after file upload AND server processing completes 
+            // (and a successful response is returned)
+        },
+        labelIdle: 'Drop your file here or <span class="filepond--label-action">Click here to choose a file</span>',
+        labelTapToCancel: "please wait",
+        server: {
+            process: {
+                url: "Upload",
+                method: "POST",
+                onload: (response) => {
+                    try {
+                        const responseText = JSON.parse(response);
+                        
+                        if (responseText.success && responseText.redirectUrl) {
+                            document.getElementById("processingStatus").innerHTML = "<i class='fas fa-check-circle text-success'></i>&nbsp;Document uploaded & Queued for processing! <br/> Ref # " + responseText.caseId;
+                            $('#processingModal').modal('show');
+                        }
+
+                        // Simulate delay for Azure & DB operations
+                        setTimeout(() => {
+                            if (responseText.success && responseText.redirectUrl) {
+                                window.location.href = responseText.redirectUrl;
+                            } else {
+                                $('#processingModal').modal('hide');
+                                alert(responseText.message || "Upload succeeded, but no redirect URL returned.");
+                            }
+                        }, 3000); // simulate backend delay of ~1.2s
+                    } catch (e) {
+                        console.error("Error parsing response:", e);
+                        alert("Upload completed, but server response could not be processed.");
+                    }
+                },
+                onerror: (error) => {
+                    alert("Upload Failed.");
+                },
+                ondata: (formData) => {
+                    // Append the file to formData
+                    pond.getFiles().forEach(file => {
+                        formData.append("file", file.file);
+                    });
+                    return formData;
+                }
+            },
+        },
+        onaddfile: (err, fileItem) => {
+            if (err) return;
+            const file = fileItem.file;
+
+            // Make visible, then render (so width is nonzero)
+            pdfViewerBox.style.display = 'block';
+            renderPdfWithPdfJs(file);
+            
+            pagingToolbar.classList.add("d-flex");
+            pagingToolbar.style.display = "flex";
+
+            showEmptyState(false);
+            return;
+
+            revokeUrl();
+            hideAllPreviews();
+
+            if (!file) {
+                fileMeta.style.display = 'none';
+                enableActions(false);
+                showEmptyState(true);
+                return;
+            }
+
+            objectUrl = URL.createObjectURL(file);
+            metaName.textContent = file.name;
+            metaType.textContent = file.type || '(unknown)';
+            metaSize.textContent = bytesToSize(file.size);
+            fileMeta.style.display = '';
+            enableActions(true);
+            showEmptyState(false);
+
+            downloadBtn.onclick = () => {
+                const a = document.createElement('a');
+                a.href = objectUrl;
+                a.download = file.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            };
+
+            clearBtn.onclick = () => {
+                pond.removeFile(fileItem.id);
+                revokeUrl();
+                hideAllPreviews();
+                fileMeta.style.display = 'none';
+                enableActions(false);
+                showEmptyState(true);
+            };
+
+            const type = (file.type || '').toLowerCase();
+            if (type.startsWith('image/')) {
+                imgPreview.src = objectUrl;
+                imgPreview.style.display = 'block';
+            } else if (type === 'application/pdf') {
+                pdfFrame.src = objectUrl;
+                pdfFrame.style.display = 'block';
+            } else if (type.startsWith('audio/')) {
+                audioPreview.src = objectUrl;
+                audioPreview.style.display = 'block';
+            } else if (type.startsWith('video/')) {
+                videoPreview.src = objectUrl;
+                videoPreview.style.display = 'block';
+            } else {
+                fallbackBox.style.display = 'block';
+            }
+        },
+        onremovefile: () => {
+            // Clear all previews
+            pdfViewerBox.style.display = 'none';
+            imgPreview.style.display = 'none';
+            audioPreview.style.display = 'none';
+            videoPreview.style.display = 'none';
+            fallbackBox.style.display = 'none';
+
+            pagingToolbar.classList.remove("d-flex");
+            pagingToolbar.style.display = "none";
+
+            // Optional: clear PDF canvas
+            const ctx = pdfCanvas.getContext('2d');
+            ctx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+
+            // Reset page counters if needed
+            document.getElementById('pageNum').textContent = '0';
+            document.getElementById('pageCount').textContent = '0';
+
+            // Release any object URLs
+            if (objectUrl) {
+                URL.revokeObjectURL(objectUrl);
+                objectUrl = null;
+            }
+
+            // Clear PDF.js state
+            pdfDoc = null;
+            currentPage = 1;
+            totalPages = 0;
+
+            showEmptyState(true);
+        }
+    });
+    // Handle File Selection & Show Preview
+    document.querySelector('#filepond').addEventListener('change', function (event) {
+        const file = event.target.files[0];
+        if (file) {
+            const fileType = file.type;
+            const fileURL = URL.createObjectURL(file);
+            //const previewContainer = document.getElementById('preview-container');
+            const audioPreview = document.getElementById('audio-preview');
+            const videoPreview = document.getElementById('video-preview');
+
+            // Hide both previews initially
+            //audioPreview.style.display = "none";
+            //videoPreview.style.display = "none";
+
+            if (fileType.startsWith('audio/')) {
+                audioPreview.src = fileURL;
+                audioPreview.style.display = "block";
+            } else if (fileType.startsWith('video/')) {
+                videoPreview.src = fileURL;
+                videoPreview.style.display = "block";
+            }
+
+            //previewContainer.style.display = "none";
+        }
+    });
+    function disableFilePond() {
+        $(".filepond--root").addClass("disabled"); // Add disabled class
+        $(".filepond--file-action-abort-item").hide(); // Hide cancel button
+        $(".filepond--file").css("pointer-events", "none"); // Disable file interactions
+        $("input[type='file']").prop("disabled", true); // Disable file input
+    }
+</script>

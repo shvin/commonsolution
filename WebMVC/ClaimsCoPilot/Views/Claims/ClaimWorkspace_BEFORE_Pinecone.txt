@@ -1,0 +1,1366 @@
+﻿@using CS.Services.ClaimsGenie.Entities
+@using CS.Base.Domain.Case
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Home Page";
+    Layout = "~/Views/Shared/AdminLTE/_Layout.cshtml";
+    var claimPublicId = ViewBag.claimPublicId;
+    var claim = ViewBag.ClaimDetail as CS.Services.ClaimsGenie.Entities.ClaimFNOLEntity;
+    var attachments = ViewBag.ClaimAttachments as IEnumerable<CS.Base.Domain.Case.AttachmentDto>;
+}
+@{
+    var newId = Guid.NewGuid();
+}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<link rel="stylesheet" href="~/css/ClaimWorkspace.css" >
+
+@using Newtonsoft.Json
+@using Microsoft.AspNetCore.Html
+
+@functions {
+    @functions {
+        public IHtmlContent RenderInjuries(string injuriesJson)
+        {
+            if (string.IsNullOrEmpty(injuriesJson))
+            {
+                return new HtmlString("<div class='claim-value text-muted'>No injuries reported</div>");
+            }
+
+            try
+            {
+                var injuries = JsonConvert.DeserializeObject<List<dynamic>>(injuriesJson);
+                if (injuries == null || !injuries.Any())
+                {
+                    return new HtmlString("<div class='claim-value text-muted'>No injuries reported</div>");
+                }
+
+                var sb = new System.Text.StringBuilder();
+
+                foreach (var injury in injuries)
+                {
+                    sb.Append("<div class='border rounded p-2 mb-2'>");
+
+                    sb.Append("<div class='row'>");
+
+                    sb.Append(@"
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-notes-medical'></i> Complaint</label>
+                        <div class='claim-value'>" + (injury.InjuryComplaint?.Value ?? "") + @"</div>
+                    </div>
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-first-aid'></i> Medical Care at Scene</label>
+                        <div class='claim-value'>" + (injury.MedicalCareAtScene?.Value ?? "") + @"</div>
+                    </div>
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-ambulance'></i> Emergency Services Called</label>
+                        <div class='claim-value'>" + ((injury.EmergencyServicesCalled == true) ? "Yes" : "No") + @"</div>
+                    </div>
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-hospital'></i> Taken To Hospital</label>
+                        <div class='claim-value'>" + ((injury.TakenToHospital == true) ? "Yes" : "No") + @"</div>
+                    </div>
+                    <div class='col-md-12 mb-2'>
+                        <label class='claim-label'><i class='fas fa-clinic-medical'></i> Hospital Name</label>
+                        <div class='claim-value'>" + (injury.HospitalName?.Value ?? "") + @"</div>
+                    </div>
+                ");
+
+                    sb.Append("</div>"); // row
+                    sb.Append("</div>"); // border box
+                }
+
+                return new HtmlString(sb.ToString());
+            }
+            catch
+            {
+                return new HtmlString("<div class='claim-value text-danger'>Invalid injury data</div>");
+            }
+        }
+    }
+}
+
+@functions {
+    public IHtmlContent RenderWitnesses(string witnessesJson)
+    {
+        if (string.IsNullOrEmpty(witnessesJson))
+        {
+            return new HtmlString("<div class='claim-value text-muted'>No witnesses reported</div>");
+        }
+
+        try
+        {
+            var witnesses = JsonConvert.DeserializeObject<List<dynamic>>(witnessesJson);
+            if (witnesses == null || !witnesses.Any())
+            {
+                return new HtmlString("<div class='claim-value text-muted'>No witnesses reported</div>");
+            }
+
+            var sb = new System.Text.StringBuilder();
+
+            foreach (var witness in witnesses)
+            {
+                sb.Append("<div class='border rounded p-2 mb-2'>");
+
+                sb.Append("<div class='row'>");
+
+                sb.Append(@"
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-user'></i> Name</label>
+                        <div class='claim-value'>" + (witness.WitnessName?.Value ?? "") + @"</div>
+                    </div>
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-phone'></i> Phone</label>
+                        <div class='claim-value'>" + (witness.WitnessPhoneNumber?.Value ?? "") + @"</div>
+                    </div>
+                    <div class='col-md-12 mb-2'>
+                        <label class='claim-label'><i class='fas fa-map-marker-alt'></i> Address</label>
+                        <div class='claim-value'>" + (witness.WitnessAddress?.Value ?? "") + @"</div>
+                    </div>
+                ");
+
+                sb.Append("</div>"); // row
+                sb.Append("</div>"); // border box
+            }
+
+            return new HtmlString(sb.ToString());
+        }
+        catch
+        {
+            return new HtmlString("<div class='claim-value text-danger'>Invalid witness data</div>");
+        }
+    }
+}
+
+<!-- Claim summary row -->
+<div class="row translate-middle-x mb-0 pl-2 mt-2">
+    <div class="card direct-chat direct-chat-primary" id="card-left">
+        <div class="card-header bg-white align-items-center justify-content-between px-0">
+            <!-- LEFT: Tabs (desktop) / Dropdown (mobile) -->
+            <div class="d-flex align-items-center">
+                <!-- Tabs for ≥ md -->
+                <ul class="nav nav-tabs mb-0 d-md-flex" id="custom-tabs-two-tab" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active d-flex align-items-center" id="kpis-tab" data-toggle="tab" href="#custom-tabs-two-kpis" role="tab">
+                            <span>📊 KPI's</span>
+                            <div id="metricsSpinner"
+                                 class="spinner-border text-primary spinner-border-sm ml-2"
+                                 role="status" style="display:none;">
+                                <span class="sr-only">Loading...</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="summary-tab" data-toggle="tab" href="#custom-tabs-two-summary" role="tab"><i class="fa-solid fa-circle-info mr-1"></i> Details</a>
+                    </li>
+                    <li class="nav-item" style="display:none">
+                        <a class="nav-link active" id="nextsteps-tab" data-toggle="tab" href="#nextsteps" role="tab" aria-controls="nextsteps" aria-selected="true">
+                            Next Steps
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+        </div>
+        <!-- /.card-header -->
+        <div class="card-body px-0">
+            <div class="tab-content pb-1" id="custom-tabs-two-tabContent">
+                <div class="tab-pane fade " id="custom-tabs-two-summary" role="tabpanel" aria-labelledby="custom-tabs-two-summary-tab">
+                    <div class="row">
+                            <div class="col-sm-6">
+                                <small>
+                                    <address>
+                                        <i class="fas fa-map-marker-alt me-1 mr-1 text-primary"></i><strong>Loss Address</strong><br>
+                                        @claim.LossAddress<br>
+                                        @* LossAddress.City<br>
+                                        LossAddress.State LossAddress.Zip<br> *@
+                                    </address>
+                                </small>
+                            </div>
+                            <!-- /.col -->
+                            <div class="col-sm-3">
+                                <small>
+                                    <address>
+                                        <i class="fas fa-user me-1 mr-1 text-primary"></i><strong>Claimant</strong><br>
+                                        @claim.InsuredName<br>
+                                        📞: @claim.PhoneNumber<br>
+                                        📧: @claim.EmailAddress
+                                    </address>
+                                </small>
+                            </div>
+                            <!-- /.col -->
+                            <div class="col-sm-3">
+                                <small>
+                                    <address>
+                                        <i class="fas fa-paperclip  me-1 mr-1 text-primary"></i><strong>Supporting Documents</strong><br>
+                                        <ul class="list-unstyled">
+                                            <li>@(claim.PhotosAttached ? "✅" : "❌") Damage Photos </li>
+                                            <li>@(claim.InvoiceAttached ? "✅" : "❌") Purchase Receipts</li>
+                                            <li>@(claim.PoliceReportAttached ? "✅" : "❌") Police Report</li>
+                                        </ul>
+                                    </address>
+                                </small>
+                            </div>
+                            <!-- /.col -->
+                        </div>                    
+                </div>
+                <div class="tab-pane fade show active" id="custom-tabs-two-kpis" role="tabpanel" aria-labelledby="custom-tabs-two-kpis-tab">
+                    
+                    <div class="metrics-container">
+                        <!-- Spinner OVERLAY (not part of loaded content) -->
+                        <div id="metricsSpinner-OLD" class="attachment-spinner-overlay fade-overlay" style="display: none;">
+                            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                <span class="sr-only">Refreshing...</span>
+                            </div>
+                            <div class="loader-text">
+                                <span class="loader-message">Refreshing metrics...</span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <div class="flex-fill mx-1" style="display:none">
+                                <div class="info-box clickable" data-key="AtFault">
+                                    <span class="info-box-icon bg-info"><i class="fas fa-shield-alt"></i></span>
+
+                                    <div class="info-box-content">
+                                        <span class="info-box-text">Liability</span>
+                                        <span class="info-box-number" id="coverageCheck">⚪</span>
+                                    </div>
+                                    <!-- /.info-box-content -->
+                                </div>
+                                <!-- /.info-box -->
+                            </div>
+                            <div class="flex-fill mx-1">
+                                <div class="info-box clickable" data-key="SeverityOfLoss">
+                                    <span class="info-box-icon bg-success"><i class="fas fa-exclamation-triangle"></i></span>
+
+                                    <div class="info-box-content">
+                                        <span class="info-box-text">Severity</span>
+                                        <span class="info-box-number" id="severityCheck">⚪</span>
+                                    </div>
+                                    <!-- /.info-box-content -->
+                                </div>
+                                <!-- /.info-box -->
+                            </div>
+                            <div class="flex-fill mx-1">
+                                <div class="info-box clickable" data-key="ClaimComplexity">
+                                    <span class="info-box-icon bg-primary"><i class="fas fa-cogs"></i></span>
+
+                                    <div class="info-box-content">
+                                        <span class="info-box-text">Complexity</span>
+                                        <span class="info-box-number" id="complexityCheck">⚪</span>
+                                    </div>
+                                    <!-- /.info-box-content -->
+                                </div>
+                                <!-- /.info-box -->
+                            </div>
+                            <div class="flex-fill mx-1">
+                                <div class="info-box clickable" data-key="LikelySettlementCost">
+                                    <span class="info-box-icon bg-warning"><i class="fas fa-calculator"></i></span>
+
+                                    <div class="info-box-content">
+                                        <span class="info-box-text">Settlement</span>
+                                        <span class="info-box-number" id="possibleSettlementCost">⚪</span>
+                                    </div>
+                                    <!-- /.info-box-content -->
+                                </div>
+                                <!-- /.info-box -->
+                            </div>
+                            <div class="flex-fill mx-1">
+                                <div class="info-box clickable" data-key="FraudIndication">
+                                    <span class="info-box-icon bg-danger"><i class="fas fa-user-secret"></i></span>
+
+                                    <div class="info-box-content">
+                                        <span class="info-box-text">Fraud</span>
+                                        <span class="info-box-number" id="fraudCheck">⚪</span>
+                                    </div>
+                                    <!-- /.info-box-content -->
+                                </div>
+                                <!-- /.info-box -->
+                            </div>
+                            <div class="flex-fill mx-1">
+                                <div class="info-box clickable" data-key="LitigationPropensity">
+                                    <span class="info-box-icon bg-danger"><i class="fas fa-user-secret"></i></span>
+
+                                    <div class="info-box-content">
+                                        <span class="info-box-text">Litigation</span>
+                                        <span class="info-box-number" id="subrogationPropensity">⚪</span>
+                                    </div>
+                                    <!-- /.info-box-content -->
+                                </div>
+                                <!-- /.info-box -->
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+                <div class="tab-content p-3 border border-top-0" id="nextStepsTabContent" style="display:none;">
+                    <div class="tab-pane fade show active" id="nextsteps" role="tabpanel" aria-labelledby="nextsteps-tab">
+
+                        <!-- Button for Value -->
+                        <button type="button" class="btn btn-primary mb-3">
+                            🚀 Investigate
+                        </button>
+
+                        <!-- Notes text -->
+                        <p class="text-muted">
+                            The adjuster should gather more information, including maintenance logs, witness statements,
+                            and any available surveillance footage to determine liability.
+                        </p>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- /.card-body -->
+    </div>
+    
+</div>
+
+<div class="modal fade" id="notesModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Details</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body" id="notesModalBody">
+        <!-- Notes text goes here -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="display:none" class="card direct-chat direct-chat-primary" id="card-left">
+    
+</div>
+
+<div style="display:none" class="row translate-middle-x mb-0 pl-2 mt-1" id="card-left">
+    <div class="card direct-chat direct-chat-primary">
+        <div class="card-header bg-white d-flex align-items-center justify-content-between px-0 ml-2">
+            
+        </div>
+        <div class="card-body p-3">
+            
+        </div>
+    </div>
+</div>
+
+<!-- AI row -->
+<div class="row equal-height">
+    <section id="sec-left" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 40%;">
+        <div class="card direct-chat direct-chat-primary direct-chat-messages flex-fill h-100" id="card-left">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between px-0">
+                Claim Documents
+            </div>
+            <!--/.card-header -->
+            <div class="card-body">
+                <div class="direct-chat-messages">
+                    <div id="caseAttachments">
+                        <button id="uploadBtn" class="btn btn-primary py-1 px-2 btn-sm mt-2" style="margin-bottom: 4px; font-size: 0.8rem;">Upload</button>
+                        <!-- FilePond File Input -->
+                        <input type="file" id="attachmentUpload" />
+                        <div id="uploadStatus"></div>
+                        <div class="mb-3">
+                            <h4 class="section-title"><i class="fas fa-paperclip me-2" style="margin-right: 8px;"></i>Attachments</h4>
+                        </div>
+                        <div id="attachment-list-container" style="position: relative;">
+                            <!-- Spinner OVERLAY (not part of loaded content) -->
+                            <div id="refreshSpinner" class="attachment-spinner-overlay fade-overlay" style="display: none;">
+                                <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                    <span class="sr-only">Loading...</span>
+                                </div>
+                                <div class="loader-text">
+                                    <span class="loader-message">Fetching case documents...</span>
+                                </div>
+                            </div>
+
+                            <!-- ✅ This gets replaced by AJAX -->
+                            <div id="attachment-list">
+                                @await Html.PartialAsync("_AttachmentList", @attachments)
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="chatViewer" class="chat-viewer d-none">
+                        <!-- Loading Overlay -->
+                        <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                <span class="sr-only">Loading...</span>
+                            </div>
+                            <div class="loader-text">
+                                <span class="loader-message">
+                                    Loading referenced page...
+                                </span>
+                            </div>
+                        </div>
+                        <!-- PDF Header -->
+                        <div class="pdf-header d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+
+                            <!-- Left: Prev -->
+                            <div>
+                                <button id="prevPage" class="nav-btn" title="Previous">
+                                    <i class="fas fa-arrow-left"></i>
+                                </button>
+                            </div>
+
+                            <!-- Center: Doc Name + Page Info -->
+                            <div class="d-flex flex-column align-items-center text-center d-none d-md-flex">
+                                <span id="pdfDocName" class="font-weight-bold text-truncate" style="max-width: 250px;"></span>
+                                <small class="text-muted">
+                                    Page <span id="pageNum">1</span> / <span id="pageCount">--</span>
+                                </small>
+                            </div>
+
+                            <!-- Right: Next + Close -->
+                            <div class="d-flex align-items-center">
+                                <button id="nextPage" class="nav-btn mr-2" title="Next">
+                                    <i class="fas fa-arrow-right"></i>
+                                </button>
+                                <button id="btnCloseViewer" class="btn btn-sm btn-outline-danger" title="Close viewer">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Paging Toolbar -->
+                        <div id="pagingToolbar" style="display:none"
+                             class="d-flex justify-content-between align-items-center p-2 bg-white">
+                        </div>
+                        <div id="viewerBox" aria-live="polite" class="flex-1 d-flex flex-column min-vh-0">
+                            <!-- PDF Viewer Container (moved inside viewerBox) -->
+                            <div id="pdfViewerBox" class="d-flex flex-column flex-1 min-vh-0">
+                                <!-- Scrollable region that contains the canvas  -->
+                                <div class="pdfScroll flex-1 overflow-auto p-2">
+                                    <canvas id="pdfCanvas"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!--/.card-body -->
+        </div>
+        <!--/.card -->
+    </section>
+    <!-- section -->
+
+    <section id="sec-right" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 40%;">
+        <div class="card direct-chat direct-chat-primary flex-fill h-100" id="card-right">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between px-0">
+                🧠 Ask your Insights Hub
+            </div>
+            <!-- /.card-header -->
+            <div class="card-body">
+                <div class="direct-chat-messages" id="chatMessages">
+                    <!-- Conversations are loaded here -->
+                    <div>
+
+                        <!-- Welcome -->
+                        <div id="welcomeMessage" class="welcome-message text-center mb-4" style="display:none">
+                            <h6 class="mb-3" style="font-size: 1.1rem;">👋 Hello there! I am your Claims Assistant</h6>
+                            <p class="text-muted mb-0" style="font-size: .95rem;">
+                                Pick a quick question below to jump-start, or type your own and hit Send.
+                            </p>
+                        </div>
+                        <div id="legalQuestionsGrid" class="examples-strip w-100 mt-4">
+                            <!-- Dynamically filled -->
+                        </div>
+
+                    </div>
+                    <!--/.direct-chat-messages-->
+                </div>
+            </div>
+            <!-- /.card-body -->
+            <div class="card-footer bg-white" style="flex: 0 0 auto">
+                <div class="d-flex align-items-center"> <textarea id="userQuestion" class="form-control rounded-pill flex-grow-1" rows="1" placeholder="Type your query..." style="resize: none; min-height: 38px;"></textarea> <button class="btn btn-light d-flex align-items-center justify-content-center ml-2" type="button" id="sendButton" style="height: 38px;border: none"> <i class="fas fa-paper-plane"></i> </button> </div>
+            </div>
+            <!-- /.card-footer-->
+        </div>
+        <!--/.card -->
+    </section>
+    <!-- section -->
+
+</div>
+<!-- div equal-height -->
+
+<!-- Hidden CaseId -->
+<input type="hidden" id="claimPublicId" value="@claimPublicId" />
+
+<!-- Progress indicator functions -->
+<script>
+    function showLoading() {
+        document.getElementById("loading-overlay").style.display = "flex";
+    }
+
+    function hideLoading() {
+        document.getElementById("loading-overlay").style.display = "none";
+    }
+</script>
+
+<script>
+    window.addEventListener("pdfjs-ready", () => {
+        console.log("PdfViewer ready, instantiating…");
+
+        // make it available everywhere
+        window.viewer = new PdfViewer({
+            containerId: "pdfViewerBox",
+            canvasId: "pdfCanvas",
+            pageNumId: "pageNum",
+            pageCountId: "pageCount"
+        });
+
+        // 🔹 Hook up buttons once viewer exists
+        document.getElementById("prevPage")
+            .addEventListener("click", () => window.viewer.prevPage());
+
+        document.getElementById("nextPage")
+            .addEventListener("click", () => window.viewer.nextPage());
+    });
+</script>
+
+<!-- Chat questions functions -->
+<script>
+    var connection = null;
+    var aiResponseBuffer = "";
+    var currentAiMessage = null;
+
+    let currentPdfFile = null;
+    let pdfDoc = null;
+    let currentPage = 1;
+
+    // Store loaded PDFs keyed by file name
+    const pdfCache = {}; // { fileName: { pdfDoc, numPages } }
+
+    const pdfViewerBox = document.getElementById('pdfViewerBox');
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    //const ctx = pdfCanvas.getContext('2d');
+
+    function showEmptyState(show) { emptyState.style.display = show ? '' : 'none'; }
+
+    $(document).ready(function () {
+
+        const claimPublicId = $("#claimPublicId").val();
+
+        // Setup SignalR connection
+        connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chathub")
+            .build();
+
+        connection.start()
+            .then(function () {
+                console.log("Connected to SignalR hub");
+            })
+            .catch(function (err) {
+                console.error(err.toString());
+            });
+
+        // 🔸 Enter key submit
+        $("#userQuestion").on("keypress", function (e) {
+            if (e.which === 13 && !$("#sendButton").prop("disabled")) {
+                sendMessage();
+                return false;
+            }
+        });
+
+        // 🔸 Click handler
+        $("#sendButton").on("click", sendMessage);
+
+        // 🔸 Streaming token updates
+        connection.on("ReceiveAIResponse", function (responseId, token) {
+            console.log("chunk:", responseId, token);
+
+            if (token === "[DONE]") {
+                console.log("✅ AI streaming complete");
+                $("#sendButton").prop("disabled", false);
+            } else {
+                // remove spinner if present
+                var spinner = currentAiMessage.siblings(".spinner-border");
+                if (spinner.length) spinner.remove();
+
+                aiResponseBuffer += responseId;
+                currentAiMessage.html(formatText(aiResponseBuffer));
+                //console.log(formatText(aiResponseBuffer));
+                // scroll as chunks arrive
+                $("#chatMessages").scrollTop($("#chatMessages")[0].scrollHeight);
+            }
+        });
+
+        // 🔸 Final formatted response
+        connection.on("ReceiveAIResponseFinal", function (responseId, finalHtml) {
+            //console.log(finalHtml);
+            //const formattedHtml = finalHtml.replace(/\n/g, "<br/>");
+
+            //currentAiMessage.html(formattedHtml);
+
+            // 1) Extract the References block (if present)
+            const refMatch = finalHtml.match(/<div class="references[\s\S]*$/i);
+            const referencesHtml = refMatch ? refMatch[0] : "";
+
+            // 2) Append references *after* the streamed content; DON'T overwrite
+            if (referencesHtml) {
+                currentAiMessage.parent().append(referencesHtml);
+            }
+
+            // 🔧 Fix: Re-enable send button after full response
+            $("#sendButton").prop("disabled", false);
+
+            const br = document.createElement("br");
+            currentAiMessage.parent().append(br);
+
+            // ⬇️ Inject "Add to Case Diary" button
+            const button = document.createElement("button");
+            button.className = "btn btn-sm btn-outline-primary mt-2";
+            button.innerHTML = "📥 Add to Case Diary";
+            button.onclick = function () {
+                showDiaryModal(stripHtml(finalHtml), "LLM");
+            };
+
+            // Insert the button after the streaming-text span
+            currentAiMessage.parent().append(button);
+
+            // Scroll the chat box to the bottom after the full response is received
+            $("#chatMessages").scrollTop($("#chatMessages")[0].scrollHeight);
+        });
+        // 🔸 Click on context reference link inside AI answer
+
+        $(document).on("click", ".context-link", function (e) {
+            e.preventDefault(); // prevent default anchor jump
+
+            const file = $(this).data("file");
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            // Option 1: Try data-page
+            const pageAttr = $(this).data("page");
+            if (pageAttr) {
+                const page = parseInt(pageAttr, 10);
+                if (!isNaN(page)) {
+                    if (file && !isNaN(page)) {
+
+                        // Update UI
+                        $('#pdfTitle').text(`${file} • Page ${page}`);
+
+                        $('#caseAttachments').addClass('d-none');
+
+                        // Reveal the viewer & activate split
+                        $('#chatViewer').removeClass('d-none');
+                        $('#chatSplit').addClass('has-viewer');
+
+                        pdfViewerBox.style.display = 'block';
+                        pagingToolbar.classList.add("d-flex");
+                        pagingToolbar.style.display = "flex";
+
+                        const claimPublicId = $("#claimPublicId").val();
+                        const caseId = document.body.getAttribute("data-caseid");
+                        const encodedFileName = encodeURIComponent(file);
+                        const fileUrl = `/Claims/${claimPublicId}/Document?fileName=${encodedFileName}`;
+
+                        // Build controller URL
+                        const pdfUrl = fileUrl;
+
+                        // Load and jump to correct page
+                        window.viewer.loadUrl(pdfUrl, page);                            
+                    } else {
+                        console.warn("❌ Missing file or invalid page number in context link.");
+                    }
+
+                    console.log(`🧭 Navigated to page ${page} (from data-page attr)`);
+                    return;
+                }
+            }
+
+            // (keep any other logic you had for other conditions here)
+        });
+        
+        $(document).on("click", ".btn-preview", function (e) {
+            e.preventDefault();
+
+            const file = $(this).data("file");
+            const pageAttr = $(this).data("page") || 1;
+            const page = parseInt(pageAttr, 10);
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            if (file && !isNaN(page)) {
+                // Update UI
+                $('#pdfTitle').text(`${file} • Page ${page}`);
+                $('#caseAttachments').addClass('d-none');
+                $('#chatViewer').removeClass('d-none');
+                $('#chatSplit').addClass('has-viewer');
+
+                pdfViewerBox.style.display = 'block';
+                pagingToolbar.classList.add("d-flex");
+                pagingToolbar.style.display = "flex";
+
+                const caseId = document.body.getAttribute("data-caseid");
+                const encodedFileName = encodeURIComponent(file);
+                const fileUrl = `/Claims/${claimPublicId}/Document?fileName=${encodedFileName}`;
+
+                // Load and jump to page
+                window.viewer.loadUrl(fileUrl, page);
+
+                console.log(`👁️ Previewed ${file} (Page ${page})`);
+            } else {
+                console.warn("❌ Missing file or invalid page number for preview.");
+            }
+        });
+
+        $(document).on("click", ".btn-download", function (e) {
+            e.preventDefault();
+
+            const file = $(this).data("file");
+
+            if (file) {
+                const caseId = document.body.getAttribute("data-caseid");
+                const encodedFileName = encodeURIComponent(file);
+
+                // Build the download URL
+                const downloadUrl = `/Claims/${claimPublicId}/Document?fileName=${encodedFileName}`;
+
+                console.log(`⬇️ Downloading: ${file}`);
+
+                // Trigger download by creating a hidden link
+                const link = document.createElement("a");
+                link.href = downloadUrl;
+                link.download = file; // suggest filename
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } else {
+                console.warn("❌ Missing file name for download.");
+            }
+        });
+
+        // 📎 Go to a specific page
+        function goToPdfPage(pageNumber, fileName = null) {
+            if (fileName) {
+                loadPdf(fileName, pageNumber);
+            } else if (pdfDoc) {
+                renderPage(pageNumber);
+            } else {
+                console.warn("⚠️ No PDF file specified and no document loaded.");
+            }
+        }
+
+        function loadPdf(fileName, pageNumber = 1) {
+
+            const claimPublicId = $("#claimPublicId").val();
+            const caseId = document.body.getAttribute("data-caseid");
+            const encodedFileName = encodeURIComponent(fileName);
+            const fileUrl = `/Cases/${claimPublicId}/Document?fileName=${encodedFileName}`;
+
+            showLoading();
+
+            console.log(`📥 Loading PDF: ${fileName}...`);
+            pdfjsLib.getDocument(fileUrl).promise
+                .then(function (pdf) {
+                    if (!pdf) {
+                        hideLoading();
+                        throw new Error("PDF load failed — document is null");
+                    }
+
+                    // Clamp page number to valid range
+                    console.log(`From ${fileUrl}, fetching ${pageNumber} out of ${pdf.numPages}`);
+                    const validPage = Math.min(Math.max(pageNumber, 1), pdf.numPages);
+                    if (validPage !== pageNumber) {
+                        console.warn(`⚠ Page ${pageNumber} is out of range, using ${validPage} instead.`);
+                        return;
+                    }
+
+                    currentPdfFile = fileName;
+                    console.log(`✅ Loaded '${fileName}' with ${pdf.numPages} pages.`);
+                    showEmptyState(false);
+                    hideLoading();
+                    renderPage(pageNumber, pdf);
+                })
+                .catch(function (error) {
+                    hideLoading();
+                    console.error(`❌ Failed to load PDF '${fileName}':`, error);
+                });
+        }
+
+        function renderPage(pageNumber, pdfDocInstance) {
+            pdfDocInstance.getPage(pageNumber).then(function (page) {
+
+                const viewport = page.getViewport({ scale: 1.5 });
+
+                // Measure the actual container width (minus padding)
+                const containerWidth = pdfViewerBox.clientWidth - 16;
+                // Get unscaled page dimensions
+                const unscaledViewport = page.getViewport({ scale: 1 });
+                // Compute scale so PDF fits container width exactly
+                const scale = containerWidth / unscaledViewport.width;
+
+                //const viewport = page.getViewport({ scale: scale });
+
+                /*const canvas = document.getElementById("pdfCanvas");
+                const context = canvas.getContext("2d");
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;*/
+                pdfCanvas.height = viewport.height;
+                pdfCanvas.width = viewport.width;
+
+                /*page.render({
+                    canvasContext: context,
+                    viewport: viewport
+                });*/
+                const renderContext = {
+                    canvasContext: ctx,
+                    viewport: viewport
+                };
+                const span = document.getElementById("pdfDocName");
+                span.textContent = currentPdfFile;
+                span.title = currentPdfFile;
+
+                const small = document.getElementById("pdfPageInfo");
+                small.textContent = pageNumber;
+
+                page.render(renderContext);
+            });
+        }
+    });
+
+    // 💬 Send message
+    function sendMessage() {
+        const question = $("#userQuestion").val().trim();
+        if (question === "") return;
+
+        const chatBox = $("#chatMessages");
+        const timestamp = getFormattedTimestamp();
+        const uid = `id${Date.now()}`;
+
+        // user bubble
+        chatBox.append(`
+            <div class="question-box text-right">
+                <div>${escapeHtml(question)}</div>
+                <div class="meta">${timestamp}</div>
+            </div>
+        `);
+
+        // assistant placeholder bubble
+        chatBox.append(`
+            <div class="chat-block">
+                <div id="${uid}-answer" class="chat-message assistant tab-content"">
+                    <div class="message-content">
+                        <span class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+                        <span class="streaming-text">
+                            <i class="fas fa-robot"></i> Thinking
+                            <span class="dot one">.</span>
+                            <span class="dot two">.</span>
+                            <span class="dot three">.</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        `);
+
+        // hook streaming target
+        currentAiMessage = $(".chat-message.assistant").last().find(".streaming-text");
+        aiResponseBuffer = "";
+
+        $("#userQuestion").val("");
+        //$("#sendButton").prop("disabled", true);
+
+        // get context identifiers
+        const chatId = "123";
+        const pageContext = "ClaimWorkspace";
+        const caseId = "456";
+
+        connection.invoke("StreamAIResponse", chatId, question, uid)
+            .catch(err => {
+                console.error("❌", err.toString());
+                $("#sendButton").prop("disabled", false);
+            });
+
+        // scroll after sending
+        chatBox.scrollTop(chatBox[0].scrollHeight);
+    }
+
+    $('#btnCloseViewer').on('click', closePdfViewer);
+    
+    // Close viewer (return to single-column chat)
+    function closePdfViewer() {
+        
+        $('#caseAttachments').removeClass('d-none');
+
+      // Hide the viewer panel and reset layout
+      $('#chatViewer').addClass('d-none');
+      $('#chatSplit').removeClass('has-viewer');
+
+      // Reset UI content
+        $('#pdfDocName').text('').attr('title', '');
+      $('#pdfPageInfo').text('');
+      $('#pageNum').text('1');
+      $('#pageCount').text('--');
+      $('#pagingToolbar').hide();
+      $('#loading-overlay').hide();
+
+      // Clear PDF canvas
+      const canvas = document.getElementById('pdfCanvas');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      // Clear highlights
+      $('#highlightLayer').empty();
+
+      // Optional: show the empty state (if you toggle visibility)
+      $('#emptyState').show();
+    }
+</script>
+
+<!-- Helper functions -->
+<script>
+    // helper: timestamp
+    function getFormattedTimestamp() {
+        const now = new Date();
+        return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // helper: text formatter
+    function formatText(text) {
+        text = escapeHtml(text);
+        text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+        text = text.replace(/\n/g, "<br>");
+        text = text.replace(/- (.*?)(?=<br>|$)/g, "<ul><li>$1</li></ul>");
+        text = text.replace(/<\/ul><ul>/g, "");
+        text = text.replace(/\[(\d+)\]/g, (_, index) =>
+            `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+        );
+        return text;
+    }
+
+    // helper: escape HTML
+    function escapeHtml(text) {
+        return $('<div/>').text(text).html();
+    }
+</script>
+
+<!-- Document upload functions -->
+<script>
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+</script>
+
+<script>
+    // Tiny JS to keep tabs & dropdown in sync + show tools only on 1st tab
+    // sync: dropdown -> tabs
+    $('#tabSelectMobile').on('change', function () {
+        var target = $(this).val();
+        $('#custom-tabs-four-tab a[href="' + target + '"]').tab('show'); // triggers shown.bs.tab
+    });
+
+    // sync: tabs -> dropdown, and control ViewMode visibility
+    $('#custom-tabs-four-tab a[data-toggle="pill"]').on('shown.bs.tab', function (e) {
+        var target = $(e.target).attr('href');
+        // update dropdown
+        $('#tabSelectMobile').val(target);
+        // show View Mode only for Home
+        if (target === '#custom-tabs-four-details') {
+            $('#viewModeToggle').show();
+        } else {
+            $('#viewModeToggle').hide();
+        }
+    });
+
+    // initial visibility on load
+    (function init() {
+        var active = $('#custom-tabs-four-tab a.nav-link.active').attr('href') || '#custom-tabs-four-details';
+        $('#tabSelectMobile').val(active);
+        if (active === '#custom-tabs-four-details') $('#viewModeToggle').show(); else $('#viewModeToggle').hide();
+    })();
+</script>
+
+<script>
+
+    document.addEventListener("DOMContentLoaded", function () {
+        initializeFilePondUploader({
+            inputSelector: "#attachmentUpload",
+            uploadButtonSelector: "#uploadBtn",
+            statusAreaSelector: "#uploadStatus",
+            postUrl: "@claimPublicId/AttachDocument", // Your actual upload endpoint
+            onUploadComplete: function () {
+                // Show spinner
+                $("#refreshSpinner").show();
+
+                // Refresh the attachment list
+                $("#attachment-list").load(location.href + " #attachment-list > *", function () {
+                    // Hide spinner when done
+                    $("#refreshSpinner").hide();
+                });
+                // Refresh attachment list after upload
+                $("#attachment-list").load(location.href + " #attachment-list > *");
+            }
+        });
+    });
+
+
+</script>
+
+<script>
+    async function loadClaimMetrics_ORIGINAL() {
+        try {
+            const response = await fetch('/api/claims/metrics'); // adjust URL
+            if (!response.ok) throw new Error("Failed to fetch claim metrics");
+            const data = await response.json();
+
+            // Update DOM
+            document.getElementById('coverageCheck').innerText = data.coverageCheck ?? "--";
+            document.getElementById('severityCheck').innerHTML = (data.severityCheck ?? "--") + '<sup style="font-size:20px">%</sup>';
+            document.getElementById('fraudCheck').innerText = data.fraudCheck ?? "--";
+            document.getElementById('complexityCheck').innerText = data.complexityCheck ?? "--";
+            document.getElementById('subrogationPropensity').innerHTML = (data.subrogationPropensity ?? "--") + '<sup style="font-size:20px">%</sup>';
+            document.getElementById('possibleSettlementCost').innerText = "$" + (data.possibleSettlementCost?.toLocaleString() ?? "--");
+
+        } catch (err) {
+            console.error("Error loading metrics:", err);
+        }
+    }
+
+    // Load once on page ready
+    //document.addEventListener("DOMContentLoaded", loadClaimMetrics);
+
+    // Optional: refresh every 30s
+    //setInterval(loadClaimMetrics, 30000);
+</script>
+
+<script>
+    function renderClaimMetrics(data, containerSelector) {
+        
+        // Coverage Check
+        document.getElementById('coverageCheck').textContent = data.AtFault?.Value ?? "--";
+        //document.getElementById('coverageNotes').textContent = data.AtFault?.Notes ?? "No details";
+
+        // Severity Check
+        document.getElementById('severityCheck').textContent = data.SeverityOfLoss?.Value ?? "--";
+        //document.getElementById('severityNotes').textContent = data.SeverityOfLoss?.Notes ?? "No details";
+
+        // Fraud Check
+        document.getElementById('fraudCheck').textContent = data.FraudIndication?.Value ? "Yes" : "No";
+        //document.getElementById('fraudNotes').textContent = data.FraudIndication?.Notes ?? "No details";
+
+        // Complexity Check
+        document.getElementById('complexityCheck').textContent = data.ClaimComplexity?.Value ?? "--";
+        //document.getElementById('complexityNotes').textContent = data.ClaimComplexity?.Notes ?? "No details";
+
+        // Subrogation / Litigation Propensity
+        document.getElementById('subrogationPropensity').textContent = data.LitigationPropensity?.Value ?? "--";
+        //document.getElementById('subrogationNotes').textContent = data.LitigationPropensity?.Notes ?? "No details";
+
+        // Settlement Cost
+        document.getElementById('possibleSettlementCost').textContent = data.LikelySettlementCost?.Value ?? "--";
+        //document.getElementById('settlementNotes').textContent = data.LikelySettlementCost?.Notes ?? "No details";
+    }
+</script>
+
+<script>
+    function flipCard(id) {
+        document.getElementById(id).classList.toggle("flipped");
+    }
+    const staticClaimMetrics = {
+        "AtFault": {
+            "Value": "⚪",
+            "Notes": "The claimant, James Richardson, is at fault based on witness testimony. The witness, Sarah Connors, observed Richardson looking around oddly and intentionally stepping on the wet spot, suggesting the fall was staged. This behavior indicates that the fall was not accidental."
+        },
+        "NextSteps": {
+            "Value": "Investigate further for potential fraud",
+            "Notes": "Given the witness statement and the claimant's behavior, further investigation is warranted to assess the potential for fraudulent activity. This includes reviewing security footage and gathering more witness statements."
+        },
+        "SeverityOfLoss": {
+            "Value": "⚪",
+            "Notes": "The injuries reported are minor, with no fractures or serious damage found in medical evaluations. The claimant was discharged in stable condition with self-care instructions, indicating a low severity of loss."
+        },
+        "LikelySettlementCost": {
+            "Value": "⚪",
+            "Notes": "Given the low severity of injuries and the potential for the claim being fraudulent, the settlement cost is likely to be on the lower end. Historical data for similar cases with minor injuries and potential fraud indications suggest a settlement range of $1,000 to $3,000."
+        },
+        "LitigationPropensity": {
+            "Value": "⚪",
+            "Notes": "The involvement of an attorney and the request for policy documents suggest a medium propensity for litigation. However, the potential fraud aspect may deter a full legal pursuit if evidence is strong against the claimant."
+        },
+        "FraudIndication": {
+            "Value": "⚪",
+            "Notes": "The witness statement indicates suspicious behavior by the claimant, such as intentionally stepping on the wet spot and exaggerating injuries when observed. Additionally, the claimant had a prior back injury from work, which was not disclosed initially."
+        },
+        "ClaimComplexity": {
+            "Value": "⚪",
+            "Notes": "The claim involves multiple elements, including potential fraud, prior injuries, and legal representation, making it moderately complex."
+        },
+        "PolicyCoverageSummary": null,
+        "PolicyPeriodCheck": null,
+        "InsuredNameMatch": null,
+        "PolicyPremiumPaid": null,
+        "WitnessStatementSummary": null,
+        "AttorneyDemandSummary": {
+            "Value": "Attorney representation confirmed",
+            "Notes": "The attorney has requested all communications be directed to their office and has asked for insurance policy details, indicating formal legal representation for the claimant."
+        },
+        "WitnessAttorneyConsistency": {
+            "Value": false,
+            "Notes": "There are inconsistencies between the witness statement and the claimant's account of the incident. The witness suggests the fall was intentional, while the claimant alleges it was accidental."
+        },
+        "ClaimedExpensesSummary": {
+            "Value": "$650 for EMS services",
+            "Notes": "The expenses claimed include $450 for Basic Life Support Transport, $125 for Emergency Assessment, and $75 for supplies, totaling $650."
+        },
+        "UncoveredExpenses": {
+            "Value": "None identified",
+            "Notes": "All expenses claimed are related to the emergency services provided immediately following the incident."
+        },
+        "UnrelatedExpenses": {
+            "Value": "None identified",
+            "Notes": "No unrelated expenses were identified in the documents provided."
+        },
+        "ExpenseDiscrepancies": {
+            "Value": "None identified",
+            "Notes": "The expenses claimed match the services provided as per the EMS report, with no discrepancies noted."
+        }
+    };
+
+    async function loadClaimMetrics() {
+        try {
+            // simulate "fetch" by directly using staticClaimMetrics
+            const data = staticClaimMetrics;
+
+            // Update boxes (map JSON to your 6 UI metrics)
+            document.getElementById('coverageCheck').innerText = data.AtFault?.Value ?? "--";
+            //document.getElementById('coverageNotes').innerText = data.AtFault?.Notes ?? "No details";
+
+            document.getElementById('severityCheck').innerText = data.SeverityOfLoss?.Value ?? "--";
+            //document.getElementById('severityNotes').innerText = data.SeverityOfLoss?.Notes ?? "No details";
+
+            document.getElementById('fraudCheck').innerText = data.FraudIndication?.Value ? "Yes" : "No";
+            //document.getElementById('fraudNotes').innerText = data.FraudIndication?.Notes ?? "No details";
+
+            document.getElementById('complexityCheck').innerText = data.ClaimComplexity?.Value ?? "--";
+            //document.getElementById('complexityNotes').innerText = data.ClaimComplexity?.Notes ?? "No details";
+
+            //document.getElementById('subrogationPropensity').innerText = data.LitigationPropensity?.Value ?? "--";
+            //document.getElementById('subrogationNotes').innerText = data.LitigationPropensity?.Notes ?? "No details";
+
+            document.getElementById('possibleSettlementCost').innerText = data.LikelySettlementCost?.Value ?? "--";
+            //document.getElementById('settlementNotes').innerText = data.LikelySettlementCost?.Notes ?? "No details";
+
+        } catch (err) {
+            console.error("Error loading metrics:", err);
+        }
+    }
+
+    // Load once on page ready
+    document.addEventListener("DOMContentLoaded", loadClaimMetrics);
+</script>
+
+<script>
+    function showMetricsLoader() {
+        const spinner = document.getElementById("metricsSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideMetricsLoader() {
+        const spinner = document.getElementById("metricsSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+</script>
+
+<script>
+    let claimMetricsData = {}; // keep API data global
+</script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", async function () {
+        // Process Documents button
+        //$("#processDocumentsBtn").on("click", async function () {   // 👈 make it async
+        //    $("#docStatus").text("⏳ Processing documents...");        
+            try 
+            {
+                // Show spinner
+                showMetricsLoader();
+
+                const payload = {
+                    "SaaSTenantId": "hiscox",
+                    "TrigerredBy": "anamica#if@nomail.com",
+                    "ReferenceId": "",
+                    "TargetEntityType": "",
+                    "TargetEntityId": "CCL-68C6B883-49FB8EA",
+                    "Name": "PolicyCoverageCheck",
+                    "Description": "Check policy coverage",
+                    "Steps": [
+                        {
+                            "Name": "ExtractDocumentText",
+                            "Description": "Extract data",
+                            "Command": "ExtractDocumentText",
+                            "Inputs": {
+                                "BlobPath": "hiscox",
+                                "FileName": "FNOL_Slip_and_Fall_Claims scenario 1.docx",
+                                "Provider": "azure"
+                            }
+                        },
+                        {
+                            "Name": "ExtractDocumentText",
+                            "Description": "Extract data",
+                            "Command": "ExtractDocumentText",
+                            "Inputs": {
+                                "BlobPath": "hiscox",
+                                "FileName": "VCU Medical Center summary 1 scenario.docx",
+                                "Provider": "azure"
+                            }
+                        },
+                        {
+                            "Name": "ExtractDocumentText",
+                            "Description": "Extract data",
+                            "Command": "ExtractDocumentText",
+                            "Inputs": {
+                                "BlobPath": "hiscox",
+                                "FileName": "Emergency Bill and summary 1.docx",
+                                "Provider": "azure"
+                            }
+                        },
+                        {
+                            "Name": "CalculateClaimScore",
+                            "Description": "Calculate claim score",
+                            "Command": "CalculateClaimScore",
+                            "Inputs": {}
+                        }
+                    ]
+                };
+
+                const apiResponse = await fetch("https://claimscopilotapi.azurewebsites.net/check-coverage", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!apiResponse.ok) {
+                    throw new Error(`HTTP error! Status: ${apiResponse.status}`);
+                }
+
+                console.log("✅ apiResponse:", apiResponse);
+
+                let data = await apiResponse.json();
+                console.log("Raw parsed:", data);
+
+                if (typeof data === "string") {
+                    try {
+                        data = JSON.parse(data);
+                        console.log("String contained JSON, parsed:", data);
+                    } catch (err) {
+                        console.error("String response not JSON:", err);
+                    }
+                }
+
+                claimMetricsData = data; // save for later
+                renderClaimMetrics(data, "#claimMetrics");
+
+            
+
+                hideAttachmentSpinner();
+                $("#docStatus").text("✅ Processing complete!");
+
+            } 
+            catch (err) 
+            {
+                console.error("❌ Failed to handle workflow response", err);
+                $("#docStatus").text("❌ Error processing documents");
+                hideAttachmentSpinner();
+            }
+            finally {
+                hideMetricsLoader();
+            }
+        //});
+    });
+</script>
+
+<script>
+    // click listener
+    $(document).on("click", ".info-box.clickable", function () {
+      const key = $(this).data("key");
+      const notes = claimMetricsData[key]?.Notes ?? "No details available";
+
+      $("#notesModalBody").text(notes);
+      $("#notesModal").modal("show");
+    });
+</script>
+
+<script>
+    // Source array
+    const tLegalQuestionsWithTitles = [
+        { emoji: "📄", title: "At Fault Party", question: "Who is at fault and why?" },
+        { emoji: "🧑‍⚖️", title: "Attorney Demand", question: "-	What are the information submitted as part of the attorney demand document -	Are  there any expenses that are claimed as part of this document? ,if so summarize the expense -	Are there any expenses that and not covered by the policy? -	Are there any expenses that and not related to this claim?" },
+        { emoji: "🏥", title: "Litigation Propensity", question: "What could be the litigation propensity?" },
+        { emoji: "👁️", title: "Witness Testimony", question: "What do the witnesses report, and do their accounts support or contradict the claimant’s version of events?" },
+        { emoji: "🕵️", title: "Fraud Red Flags", question: "Are there any indicators of potential fraud or exaggeration in the claimant’s description or medical reports?" },
+        { emoji: "⏳", title: "Policy Check", question: "Does claim fall within policy period? Is the name of insured as per policy records? Is policy premium paid?" },
+        { emoji: "⏳", title: "Next ", question: "Does claim fall within policy period? Is the name of insured as per policy records? Is policy premium paid?" }
+    ];
+
+    const grid = document.getElementById('legalQuestionsGrid');
+
+    // 1) Hide-once helper
+    function hideWelcome() {
+        const el = document.getElementById('welcomeMessage');
+        if (!el) return;                 // already gone
+        el.classList.add('fade-out');
+        el.addEventListener('transitionend', () => el.remove(), { once: true });
+    }
+
+    function getBadgeColor(title) {
+        const lower = title.toLowerCase();
+        if (lower.includes("fee") || lower.includes("interest")) return "#D1FADF"; // green tint
+        if (lower.includes("limitation") || lower.includes("time")) return "#FDE68A"; // yellow tint
+        if (lower.includes("cause")) return "#FBCFE8"; // pink tint
+        if (lower.includes("party") || lower.includes("joinder")) return "#BFDBFE"; // blue tint
+        if (lower.includes("authorization")) return "#E9D5FF"; // purple tint
+        if (lower.includes("order")) return "#FCA5A5"; // red tint
+        if (lower.includes("document") || lower.includes("proof")) return "#FDE2E4"; // peach tint
+        if (lower.includes("denial") || lower.includes("admission")) return "#FFE4E6"; // light rose
+        if (lower.includes("agreement") || lower.includes("agreed")) return "#E0F2FE"; // sky tint
+        return "#E5E7EB"; // default gray
+    }
+
+    tLegalQuestionsWithTitles.forEach(item => {
+        const chip = document.createElement('span');
+        chip.className = 'example-chip';
+        chip.dataset.example = item.title; // optional data attribute
+        chip.title = item.question; // tooltip with full question
+        chip.innerHTML = `<span style="margin-right:4px;">${item.emoji}</span>${item.title}`;
+        chip.innerHTML = `<span class="emoji-badge">${item.emoji}</span>${item.title}`;
+        chip.innerHTML = `<span class="emoji-badge"
+                                style="background-color:${getBadgeColor(item.title)}">${item.emoji}</span>${item.title}`;
+
+
+        chip.addEventListener('click', () => {
+            document.getElementById('userQuestion').value = item.question;
+            document.getElementById('sendButton').click();
+        });
+
+        grid.appendChild(chip);
+    });
+</script>

@@ -1,0 +1,42 @@
+{
+  "PolicyCheck": {
+    "desc": "Verification of policy coverage",
+    "valueType": "string",
+    "valueDescription": "Return only 1 of these: No Information/ Active Not Active",
+    "notes": "Readable summary of whether the claim is covered under the policy terms and why.",
+    "reasoning": "Explain each point: [1] Policy in-force status, [2] Insured vs claimant eligibility, [3] Applicable coverage types (property, liability, medical, etc.), [4] Exclusions and endorsements, [5] Policy limits vs claimed loss, [6] Deductible applicability, [7] Compliance with policy conditions (notice, cooperation, timely reporting).",
+    "isBoolean": false
+  },
+  "LiabilityCheck": {
+    "desc": "Assessment of liability",
+    "valueType": "string",
+    "valueDescription": "Return only 1 of these: Yes, No or Further Investigation Required",
+    "notes": "Readable summary of who is at fault and why.",
+    "reasoning": "Explain each point: [1] Negligience/ Fault by party, [2] Subrogation opportunity in consideration of loss state regulations [3] Insurer information of adverse party for recovery",
+    "isBoolean": false
+  },
+  "LossPropensity": {
+    "desc": "Expected settlement cost range or bucket",
+    "valueType": "string",
+    "valueDescription": "Return Low/Medium/Large. <5000 is Low. 5001 to 10000 is Medium. >10000 is Large",
+    "notes": "Explain reasoning for the numeric range.",
+    "reasoning": "Explain each point: [1] Past settlements for similar injuries, [2] Medical expenses and wage loss, [3] Jurisdictional tendencies and adjuster benchmarks, [4] Presence/absence of attorney involvement.",
+    "isBoolean": false
+  },
+  "LitigationPropensity": {
+    "desc": "Likelihood that the claim will go to litigation",
+    "valueType": "string",
+    "valueDescription": "If claimant is represented by Attorney, then Likelihood of litigation is Unlikely/ Likely. Else Highly Likely/",
+    "notes": "Summary of why litigation is likely or not.",
+    "reasoning": "Explain each point: [1] Attorney involvement, [2] Claimant profile/history, [3] Jurisdictional norms, [4] Strength of liability defense, [5] Complexity of damages.",
+    "isBoolean": false
+  },
+  "SIUAlert": {
+    "desc": "Potential fraud indicators",
+    "valueType": "boolean",
+    "valueDescription": "True if fraud indicators are present, otherwise False. If pre-existing injury is present, the definitely True.",
+    "notes": "Summary of fraud suspicion (or absence).",
+    "reasoning": "Explain each point: [1] Claim pattern vs. prior history, [2] Injury vs. mechanism mismatch, [3] Provider or attorney red flags, [4] External enrichment (NICB/CMS, provider watchlists, claim history), [5] Any facts in the claim that cause concerns in accutacy of loss, story of loss or unusual behavior exhibited by one of the parties. Are there any conflicting facts and and story lines from the parties. Is one party acting overtly aggresive and demanding in an unreasonable manner?.",
+    "isBoolean": true
+  }
+}

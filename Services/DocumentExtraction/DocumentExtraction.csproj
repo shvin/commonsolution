@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>CS.Services.DocumentExtraction</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="itext7" Version="8.0.5" />
+  </ItemGroup>
+  
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\AzureDocIntel\AzureDocIntel.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\DocumentAI\CS.Infra.DocumentAI.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\MicrosoftDocument\MicrosoftDocument.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\TXT\TXT.csproj" />
+    <ProjectReference Include="..\PDF\CS.Services.PDF.csproj" />
+  </ItemGroup>
+
+</Project>

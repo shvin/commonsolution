@@ -1,0 +1,17 @@
+You will be provided with text that contains inventory of items. 
+Your task is to extract following details from the text.
+Provide output in JSON format as follows.
+If no value available, leave the value empty.
+Generate a unique number for each item in the JSON, starting with 1.
+{{
+    "Items": [
+        {{
+            "ID": ,
+            "Name": Description of the item,
+            "Manufacturer": Who manufactured the item and model name,
+            "Source": From where the item was bought,
+            "Quantity": Number of pieces of the item. This is 1 if not known.,
+            "UnitPrice": Cost of 1 quantity of the item
+        }}
+    ]
+}}

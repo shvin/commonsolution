@@ -1,0 +1,90 @@
+﻿/* === ClaimsGENIE Tabulator Theme === */
+
+/* Base grid container */
+.tabulator {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    font-family: "Segoe UI", Roboto, sans-serif;
+    font-size: 0.9rem;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    overflow: hidden;
+}
+
+    /* Header */
+    .tabulator .tabulator-header {
+        background: linear-gradient(to right, #007bff, #0056b3);
+        color: #fff;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.8rem;
+        letter-spacing: 0.5px;
+        border-bottom: 2px solid #0056b3;
+    }
+
+    /* Header cells */
+    .tabulator .tabulator-col {
+        padding: 8px 12px;
+    }
+
+    /* Rows */
+    .tabulator .tabulator-row {
+        transition: background 0.2s ease;
+        border-bottom: 1px solid #f1f3f5;
+    }
+
+        .tabulator .tabulator-row:nth-child(even) {
+            background: #fafafa;
+        }
+
+        .tabulator .tabulator-row:hover {
+            background: #f1f9ff;
+        }
+
+        /* Selected row */
+        .tabulator .tabulator-row.tabulator-selected {
+            background: #eaf2ff !important;
+            color: #004085;
+        }
+
+    /* Cells */
+    .tabulator .tabulator-cell {
+        padding: 8px 12px;
+        vertical-align: middle;
+    }
+
+    /* Pagination footer */
+    .tabulator .tabulator-footer {
+        background: #f8f9fa;
+        font-size: 0.85rem;
+        border-top: 1px solid #dee2e6;
+    }
+
+    /* Badges inside cells */
+    .tabulator .badge {
+        font-size: 0.75rem;
+        font-weight: 500;
+        padding: 0.35em 0.6em;
+        border-radius: 6px;
+    }
+
+/* Success / Warning / Danger mapping */
+.badge-success {
+    background-color: #28a745;
+    color: #fff;
+}
+
+.badge-warning {
+    background-color: #ffc107;
+    color: #212529;
+}
+
+.badge-danger {
+    background-color: #dc3545;
+    color: #fff;
+}
+
+.badge-info {
+    background-color: #17a2b8;
+    color: #fff;
+}

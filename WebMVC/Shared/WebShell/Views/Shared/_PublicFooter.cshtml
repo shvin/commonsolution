@@ -1,0 +1,36 @@
+<style>
+    .ai-disclaimer-footer {
+        position: fixed;
+        bottom: 0;
+        left: var(--sidebar-w, 0px);
+        right: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 7px 16px;
+        background: var(--brand-light, #eef2ff);
+        border-top: 1px solid var(--brand-mid, #c7d7fd);
+        color: var(--text-secondary, #6b7280);
+        font-size: 0.78rem;
+        font-family: 'Inter', 'DM Sans', sans-serif;
+        text-align: center;
+        line-height: 1.4;
+        transition: left 0.3s ease;
+    }
+
+    .ai-disclaimer-icon {
+        color: var(--brand, #1a56db);
+        font-size: 0.9rem;
+        flex-shrink: 0;
+    }
+</style>
+@{
+    var appName = ViewData["AppName"] as string;
+    var appLabel = string.IsNullOrWhiteSpace(appName) ? "This application" : appName;
+}
+<footer class="ai-disclaimer-footer">
+    <span class="ai-disclaimer-icon" aria-hidden="true">&#9888;</span>
+    @appLabel uses AI for document and data analysis. AI can make mistakes &mdash; User review is recommended.
+</footer>

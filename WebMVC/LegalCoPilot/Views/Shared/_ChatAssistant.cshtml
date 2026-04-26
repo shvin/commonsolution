@@ -1,0 +1,103 @@
+﻿@using LegalCoPilot.Models
+@model CaseViewModel
+@{
+    var options = ViewData["ChatAssistant"] as CaseViewModel ?? new CaseViewModel();
+}
+
+<div class="card direct-chat direct-chat-primary flex-fill h-100">
+    <div class="card-body">
+        <div class="direct-chat-messages" id="chatMessages">
+            <!-- Welcome -->
+            <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+                <div id="welcomeMessage" class="welcome-message text-center mb-4">
+                    <h6 class="mb-3">👋 Welcome to your Legal Assistant</h6>
+                    <p class="text-muted text-primary mb-0">Pick a quick question below to jump-start.</p>
+                </div>
+
+                <!-- Suggested Questions -->
+                <div id="legalQuestionsGrid" class="examples-strip w-100 mt-4">
+                    <!-- Dynamically filled -->
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="card-footer bg-white" style="flex: 0 0 auto">
+        <div class="d-flex align-items-center">
+            <textarea id="userQuestion" class="form-control rounded-pill flex-grow-1"
+                        rows="1" placeholder="Type your query..."
+                        style="resize: none; min-height: 38px;"></textarea>
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2"
+                    type="button" id="sendButton"
+                    style="height: 38px;border: none">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    document.addEventListener("DOMContentLoaded", function () {
+    
+        <!-- Canned questions -->
+
+        // Source array
+        const tLegalQuestionsWithTitles = [
+            { emoji: "📊", title: "Case Volume", question: "How many cases have been filed across all courts in the dataset?" },
+            { emoji: "🏛️", title: "Court Distribution", question: "Which courts have the highest number of cases?" },
+            { emoji: "📅", title: "Filing Trends", question: "How many cases were filed each year from 2020 onwards?" },
+            { emoji: "⚖️", title: "Relief Patterns", question: "What are the most common types of reliefs sought across cases?" },
+            { emoji: "⏳", title: "Limitation Issues", question: "In how many cases were limitation period concerns raised?" },
+            { emoji: "💡", title: "Legal Issues", question: "What recurring legal issues are being contested across cases?" }
+        ];
+
+        const grid = document.getElementById('legalQuestionsGrid');
+
+        // 1) Hide-once helper
+        function hideWelcome() {
+            const el = document.getElementById('welcomeMessage');
+            if (!el) return;                 // already gone
+            el.classList.add('fade-out');
+            el.addEventListener('transitionend', () => el.remove(), { once: true });
+        }
+
+        function getBadgeColor(title) {
+        const lower = title.toLowerCase();
+        if (lower.includes("fee") || lower.includes("interest")) return "#D1FADF"; // green tint
+        if (lower.includes("limitation") || lower.includes("time")) return "#FDE68A"; // yellow tint
+        if (lower.includes("cause")) return "#FBCFE8"; // pink tint
+        if (lower.includes("party") || lower.includes("joinder")) return "#BFDBFE"; // blue tint
+        if (lower.includes("authorization")) return "#E9D5FF"; // purple tint
+        if (lower.includes("order")) return "#FCA5A5"; // red tint
+        if (lower.includes("document") || lower.includes("proof")) return "#FDE2E4"; // peach tint
+        if (lower.includes("denial") || lower.includes("admission")) return "#FFE4E6"; // light rose
+        if (lower.includes("agreement") || lower.includes("agreed")) return "#E0F2FE"; // sky tint
+        return "#E5E7EB"; // default gray
+    }
+
+        tLegalQuestionsWithTitles.forEach(item => {
+        const chip = document.createElement('span');
+        chip.className = 'example-chip';
+        chip.dataset.example = item.title; // optional data attribute
+        chip.title = item.question; // tooltip with full question
+        chip.innerHTML = `<span style="margin-right:4px;">${item.emoji}</span>${item.title}`;
+        chip.innerHTML = `<span class="emoji-badge">${item.emoji}</span>${item.title}`;
+        chip.innerHTML = `<span class="emoji-badge"
+                                        style="background-color:${getBadgeColor(item.title)}">${item.emoji}</span>${item.title}`;
+
+
+        chip.addEventListener('click', () => {
+            document.getElementById('userQuestion').value = item.question;
+            document.getElementById('sendButton').click();
+        });
+
+        grid.appendChild(chip);
+    });
+
+    });
+
+</script>

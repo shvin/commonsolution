@@ -1,0 +1,1 @@
+Ref: https://codewithmukesh.com/blog/integrating-adminlte-with-aspnet-core/#setting-up-aspnet-core-mvc-project-with-authentication

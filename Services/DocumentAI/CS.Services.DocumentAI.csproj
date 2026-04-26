@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Services\LegalCaseEntity.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\DocumentAI\CS.Infra.DocumentAI.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\OpenAI\CS.Infra.OpenAI.csproj" />
+  </ItemGroup>
+
+</Project>

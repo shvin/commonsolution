@@ -1,0 +1,184 @@
+{
+  "identity": {
+    "case_id": "arbitration",
+    "category": "arbitration",
+    "subtype": "Commercial Arbitration – Franchise Dispute (Recovery of Dues)",
+    "theme": "amber",
+    "badge_label": "Arbitration",
+    "jurisdiction": "Delhi International Arbitration Centre (DIAC), pursuant to Delhi High Court order",
+    "confidence_score": 0.90,
+    "confidence_tier": "high"
+  },
+  "parties_block": {
+    "visible": true,
+    "variant": "multi",
+    "items": [
+      { "name": "Paddy Hospitality Private Limited", "role": "Claimant (Franchisor)", "role_type": "claimant" },
+      { "name": "Yammy Food & Beverages LLP", "role": "Respondent No. 1 (Franchisee)", "role_type": "respondent" },
+      { "name": "Kamal Prakash Garg", "role": "Respondent No. 2 (Partner)", "role_type": "respondent" },
+      { "name": "Yogesh Kumar Upadhyay", "role": "Respondent No. 3 (Partner)", "role_type": "respondent" }
+    ]
+  },
+  "section_manifest": [
+    {
+      "id": "overview",
+      "title": "Overview",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "active_dispute",
+      "alert": { "type": "danger", "message": "Active dispute — franchise agreements terminated, arbitration invoked" }
+    },
+    {
+      "id": "timeline",
+      "title": "Key Dates",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "timeline_strip",
+      "alert": null
+    },
+    {
+      "id": "claims",
+      "title": "Claims",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "mixed_table",
+      "alert": { "type": "info", "message": "Damages and costs not yet quantified" }
+    },
+    {
+      "id": "defense",
+      "title": "Defense",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "argument_list",
+      "alert": null
+    },
+    {
+      "id": "evidence",
+      "title": "Evidence",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "full",
+      "alert": {
+        "type": "info",
+        "message": "Respondents' detailed defense evidence not yet available; no forensic audit"
+      }
+    },
+    {
+      "id": "legal_reasoning",
+      "title": "Legal Framework",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "laws_and_liability",
+      "alert": null
+    },
+    {
+      "id": "outcome_assessment",
+      "title": "Outcome Assessment",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "with_confidence_meter",
+      "alert": {
+        "type": "warning",
+        "message": "Moderate confidence — fraud allegations and termination validity remain contested"
+      }
+    },
+    {
+      "id": "next_steps",
+      "title": "Next Steps",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "numbered_list",
+      "alert": null
+    },
+    {
+      "id": "enforcement",
+      "title": "Enforcement",
+      "visible": true,
+      "display_mode": "full",
+      "variant": "notes_block",
+      "alert": null
+    }
+  ],
+  "data_bindings": {
+    "summary_text": "A commercial arbitration initiated by Paddy Hospitality Pvt Ltd against Yammy Food & Beverages LLP and its partners for recovery of unpaid dues, interest, and damages arising from breach of franchise agreements, including non-payment, unauthorized sourcing of materials, and alleged fraudulent conduct.",
+    "dispute_summary": "Dispute arises from non-payment of franchise dues, breach of contractual obligations, and alleged fraudulent conduct by the respondents including unauthorized sourcing of materials and concealment of facts.",
+    "filing_date_fmt": "17 September 2025",
+    "key_events": [
+      { "date_fmt": "4 August 2018", "label": "Franchise agreements executed" },
+      { "date_fmt": "16 November 2021 onwards", "label": "Emails regarding non-payment" },
+      { "date_fmt": "19 Nov & 3 Dec 2022", "label": "Legal notices issued" },
+      { "date_fmt": "15 December 2022", "label": "Franchise agreements terminated" },
+      { "date_fmt": "6 January 2025", "label": "Arbitration invoked under Section 21" },
+      { "date_fmt": "8 July 2025", "label": "Sole Arbitrator appointed by Delhi High Court" },
+      { "date_fmt": "17 September 2025", "label": "Statement of Claim filed" }
+    ],
+    "claims": [
+      { "type": "Monetary Claim", "amount_fmt": "₹22,39,933.39", "basis": "Outstanding dues for two franchise outlets (aggregate at time of filing)" },
+      { "type": "Interest", "amount_fmt": "12% per annum + pendente lite + post-award", "basis": "Delay in payment of dues since 2019" },
+      { "type": "Damages", "amount_fmt": "—", "basis": "Loss due to breach of contract and fraudulent conduct" },
+      { "type": "Costs", "amount_fmt": "—", "basis": "Arbitration and legal costs" }
+    ],
+    "defense_args": [
+      "Termination of franchise agreements is invalid and issued with ulterior motives",
+      "General denial of allegations in reply to legal notice",
+      "No clear admission of liability in formal response (though informal admissions alleged by claimant)"
+    ],
+    "evidence_items": [
+      "Franchise agreements dated 04.08.2018",
+      "Invoices and ledgers (FY 2019-20 to 2022-23)",
+      "Email correspondence acknowledging dues",
+      "Legal notices and replies",
+      "Termination notice",
+      "Bank statements and payment records",
+      "Non-Starter Report from SDLSA",
+      "Delhi High Court order appointing arbitrator"
+    ],
+    "evidence_gaps": [
+      "Respondents' detailed defense evidence not available",
+      "No forensic or independent audit verification presented",
+      "Exact reconciliation of interest not fully quantified"
+    ],
+    "evidence_strength": "Strong",
+    "applicable_laws": [
+      "Arbitration and Conciliation Act, 1996",
+      "Indian Contract Act, 1872",
+      "Limited Liability Partnership Act, 2008 (Section 30 – Fraud)",
+      "Commercial Courts Act, 2015",
+      "Limitation Act, 1963"
+    ],
+    "liability_text": "If non-payment and contractual breaches are established, Respondent LLP and its partners may be jointly and severally liable, especially if fraud is proven under LLP Act provisions.",
+    "outcome_text": "Claimant likely to succeed in recovery of outstanding dues with interest, subject to proof of accounts and validity of termination. Fraud allegations may increase liability of partners.",
+    "confidence_pct": 70,
+    "next_actions": [
+      "Arbitral tribunal to examine contractual breaches and financial records",
+      "Assessment of validity of termination of franchise agreements",
+      "Evaluation of fraud allegations and partner liability",
+      "Quantification of interest and costs",
+      "Issuance of arbitral award"
+    ],
+    "enforcement_notes": "Arbitral award can be enforced as a decree under the Arbitration and Conciliation Act, 1996, subject to challenge proceedings.",
+    "missing_fields": [
+      "Final arbitral award not available",
+      "Detailed written statement of respondents not included",
+      "Final reconciliation of all claims and interest pending",
+      "No independent audit or expert report referenced"
+    ]
+  },
+  "footer_flags": {
+    "has_missing_data": true,
+    "missing_items": [
+      "Final arbitral award not available",
+      "Detailed written statement of respondents not included",
+      "Final reconciliation of all claims and interest pending",
+      "No independent audit or expert report referenced"
+    ],
+    "completeness_pct": 72,
+    "show_disclaimer": true
+  },
+  "layout_hints": {
+    "sidebar_mode": "compact",
+    "timeline_position": "main",
+    "claims_position": "prominent",
+    "section_count": 9
+  }
+}

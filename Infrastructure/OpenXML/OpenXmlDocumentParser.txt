@@ -1,0 +1,168 @@
+﻿using CS.Base.Domain.OpenXML;
+using CS.Base.Interfaces.OpenXML;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace CS.Infra.OpenXML
+{
+    public class OpenXmlDocumentParser : IDocumentParser
+    {
+        public List<DocumentNode> Parse(string filePath)
+        {
+            using var wordDoc = WordprocessingDocument.Open(filePath, false);
+            var body = wordDoc.MainDocumentPart.Document.Body;
+
+            var rootNodes = new List<DocumentNode>();
+            var stack = new Stack<DocumentNode>();
+
+            int orderIndex = 0;
+
+            foreach (var element in body.Elements())
+            {
+                if (element is Paragraph paragraph)
+                {
+                    ProcessParagraph(paragraph, stack, rootNodes, ref orderIndex);
+                }
+                else if (element is Table table)
+                {
+                    ProcessTable(table, stack, rootNodes, ref orderIndex);
+                }
+            }
+
+            return rootNodes;
+        }
+
+        private void ProcessParagraph(
+            Paragraph paragraph,
+            Stack<DocumentNode> stack,
+            List<DocumentNode> rootNodes,
+            ref int orderIndex)
+        {
+            var text = paragraph.InnerText?.Trim();
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+
+            // 1️⃣ Detect Heading Style
+            int? headingLevel = GetHeadingLevel(paragraph);
+
+            // 2️⃣ Detect Numbered Clause
+            int? numberedLevel = GetNumberedClauseLevel(text);
+
+            // 3️⃣ Detect ALL CAPS Section
+            bool isAllCapsHeading = IsAllCapsHeading(text);
+
+            int level;
+
+            if (headingLevel.HasValue)
+                level = headingLevel.Value;
+            else if (numberedLevel.HasValue)
+                level = numberedLevel.Value;
+            else if (isAllCapsHeading)
+                level = 1;
+            else if (IsBullet(paragraph))
+                level = stack.Count > 0 ? stack.Peek().Level + 1 : 2;
+            else
+                level = stack.Count > 0 ? stack.Peek().Level : 1;
+
+            var node = new DocumentNode
+            {
+                Level = level,
+                NodeNumber = ExtractNodeNumber(text),
+                Heading = text,
+                PlainText = text,
+                Element = paragraph.CloneNode(true),
+                OrderIndex = orderIndex++
+            };
+
+            while (stack.Count > 0 && stack.Peek().Level >= level)
+                stack.Pop();
+
+            if (stack.Count > 0)
+            {
+                node.ParentId = stack.Peek().Id;
+                stack.Peek().Children.Add(node);
+            }
+            else
+            {
+                rootNodes.Add(node);
+            }
+
+            stack.Push(node);
+        }
+
+        private int? GetHeadingLevel(Paragraph paragraph)
+        {
+            var styleId = paragraph.ParagraphProperties?
+                .ParagraphStyleId?.Val?.Value;
+
+            if (styleId != null && styleId.StartsWith("Heading"))
+            {
+                if (int.TryParse(styleId.Replace("Heading", ""), out int level))
+                    return level;
+            }
+
+            return null;
+        }
+
+        private int? GetNumberedClauseLevel(string text)
+        {
+            // Matches 1., 1.1, 1.1.1
+            var match = Regex.Match(text, @"^(\d+(\.\d+)+|\d+\.)");
+
+            if (match.Success)
+            {
+                var value = match.Value.TrimEnd('.');
+                int dotCount = value.Count(c => c == '.');
+                return dotCount + 1;
+            }
+
+            return null;
+        }
+
+        private bool IsAllCapsHeading(string text)
+        {
+            if (text.Length < 3) return false;
+
+            return text.ToUpper() == text &&
+                   !text.EndsWith(".") &&
+                   text.Split(' ').Length <= 6;
+        }
+
+        private bool IsBullet(Paragraph paragraph)
+        {
+            return paragraph.ParagraphProperties?.NumberingProperties != null;
+        }
+
+        private string ExtractNodeNumber(string text)
+        {
+            var match = Regex.Match(text, @"^(\d+(\.\d+)*)");
+            return match.Success ? match.Value : null;
+        }
+
+        private void ProcessTable(
+            Table table,
+            Stack<DocumentNode> stack,
+            List<DocumentNode> rootNodes,
+            ref int orderIndex)
+        {
+            var node = new DocumentNode
+            {
+                Level = stack.Count > 0 ? stack.Peek().Level + 1 : 1,
+                PlainText = "[TABLE]",
+                Element = table.CloneNode(true),
+                OrderIndex = orderIndex++
+            };
+
+            if (stack.Count > 0)
+                stack.Peek().Children.Add(node);
+            else
+                rootNodes.Add(node);
+        }
+    }
+}

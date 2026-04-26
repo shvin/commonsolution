@@ -1,0 +1,50 @@
+﻿@using ClaimsCoPilot.Models
+@model ClaimViewModel
+@{
+    var options = ViewData["ChatAssistant"] as ClaimViewModel ?? new ClaimViewModel();
+}
+
+<div class="card direct-chat direct-chat-primary flex-fill h-100">
+    <div class="card-body">
+        <div class="direct-chat-messages" id="chatMessages">
+            <!-- Welcome -->
+            <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+                <div id="welcomeMessage" class="welcome-message text-center mb-4">
+                    <h6 class="mb-3">👋 Welcome to your Claims Assistant</h6>
+                    <p class="text-muted text-primary mb-0">Pick a quick question below to jump-start, or type your own and hit Send.</p>
+                </div>
+
+                <!-- Fnol Upload -->
+                @if (Model.ShowFnolUpload)
+                {
+                    @await Html.PartialAsync("_FNOLUpload")
+                }
+
+                <!-- 🔹 Inject legalQuestionsGrid here -->
+                @if (Model.ShowAIQuestions && (Model.ClaimType == ClaimType.Fnol))
+                {
+                    <!-- Suggested Questions -->
+                    <div id="legalQuestionsGrid" class="examples-strip w-100 mt-4">
+                        <!-- Dynamically filled -->
+                    </div>
+                }
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="card-footer bg-white" style="flex: 0 0 auto">
+        <div class="d-flex align-items-center">
+            <textarea id="userQuestion" class="form-control rounded-pill flex-grow-1"
+                        rows="1" placeholder="Type your query..."
+                        style="resize: none; min-height: 38px;"></textarea>
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2"
+                    type="button" id="sendButton"
+                    style="height: 38px;border: none">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+</div>
+

@@ -1,0 +1,511 @@
+﻿@using CS.Services.LegalGenie.Entities;
+@using Newtonsoft.Json;
+@model CaseViewModel
+
+@{
+    var casesJson = JsonConvert.SerializeObject(Model.casesList);
+    // Razor generates a strongly typed property named Model (capital M)
+    // based on the @model directive at the top.
+}
+
+<div class="direct-chat-messages" id="example-table-theme" style="overflow-x: hidden !important;">
+</div>
+
+<script>
+    // Helper: Format Date nicely (e.g., Dec 11, 2025)
+    function cleanDate(dateString) {
+        if (!dateString) return "-";
+        try {
+            const date = new Date(dateString);
+            return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+        } catch (e) {
+            return dateString;
+        }
+    }
+
+    function renderNextSteps(nextSteps) {
+        if (!nextSteps?.length) return "";
+
+        const step = nextSteps[0];
+
+        if (step.code === "CONTACT_SUPPORT") {
+            return renderSystemNotice(step);
+        }
+
+        return renderActionButtons(nextSteps);
+    }
+
+    function resolveCaseNavigationUrl(row) {
+        const caseId = row.PublicId;
+
+        // Case is being setup → redirect to setup agent
+        if (row.CaseUIStatus === 2 && row.SetupWorkflow?.WorkflowPublicId) {
+            return `/cases/${caseId}/casesetupagent/${row.SetupWorkflow.WorkflowPublicId}`;
+        }
+
+        // Default case details page
+        return `/cases/${caseId}/Insights`;
+    }
+
+    function resolveCaseDetails(row) {
+        const caseUIStatus = row.CaseUIStatus;
+        const Source = row.Source;
+        var caseSourceType = null;
+        var caseNumber = row.CaseNumber ?? "";
+        var caseSourceName = null;
+        var nextSteps = null;
+        var causeTitle = row.CauseTitle ?? row.CaseTitle;
+        var courtName = row.CourtName ?? "";
+
+        const groups = row.NextSteps ?? [];
+        const actionDescriptions = groups
+            .flatMap(g => g.Steps ?? [])
+            .map(s => s.ActionDescription)
+            .join(" • ");
+        const nextStepDescription = groups.map(g => g.Description).join(" • ");
+        const nextStepActionDescriptions = actionDescriptions;
+
+        switch (Source) {
+            case 2: // Manually Created
+
+                caseSourceType =  `
+                    <span class="color-manual">
+                        <i class="fas fa-user-edit me-1 me-1"></i> ${row.SourceLabel}
+                    </span>
+                `
+                caseSourceName = `
+                        <span class="">
+                        </span>
+                    `
+                break;
+
+            case 1: // Legal Document
+                caseSourceType = `
+                    <span class="color-created">
+                        <i class="fas fa-file-alt me-1"></i> AI • ${row.SourceLabel}
+                    </span>
+                `
+                caseSourceName = `
+                    <span class="">
+                        ${row.SourceDocument}
+                    </span>
+                `
+                break;
+        }
+
+        switch (caseUIStatus) {
+
+            case 1:
+                return {
+                    Statuslabel: "Queued",
+                    label: "Extracting",
+                    badgeClass: "bg-progress-light text-progress border-progress-subtle",
+                    icon: '<i class="fas fa-clock mr-1"></i>',
+                    arguments: `<span class="case-sub-text"><i class="fas fa-gavel mr-1"></i> ${caseNumber}</span>`,
+                    tone: "info",
+                    title: "Document will be processed shortly to setup the case",
+                    caseNumber: caseNumber,
+                    subTitle: "",
+                    source: caseSourceType,
+                    sourceName: caseSourceName,
+                    courtName: ""
+                };
+            
+            case 2:
+                return {
+                    Statuslabel: "Processing",
+                    label: "Extracting",
+                    badgeClass: "bg-progress-light text-progress border-progress-subtle",
+                    icon: '<i class="fas fa-spinner fa-spin mr-1"></i>',
+                    arguments: `<span class="case-sub-text"><i class="fas fa-gavel mr-1"></i> ${caseNumber}</span>`,
+                    tone: "info",
+                    title: "Document is being processed to setup the case",
+                    caseNumber: caseNumber,
+                    subTitle: "",
+                    source: caseSourceType,
+                    sourceName: caseSourceName,
+                    courtName: ""
+                };
+
+            case 4:
+                return {
+                    Statuslabel: "Setup Failed",
+                    badgeClass: "bg-danger-light text-danger border-danger-subtle",
+                    icon: '<i class="fas fa-exclamation-circle me-1"></i>',
+                    key: "Failed",
+                    tone: "danger",
+                    title: `${nextStepDescription}`,
+                    subTitle: `<strong>Next Steps: </strong>${nextStepActionDescriptions}`,
+                    source: caseSourceType,
+                    sourceName: caseSourceName
+                }
+            case 5:
+                return {
+                    Statuslabel: "Active",
+                    badgeClass: "bg-success-light text-success border-success-subtle",
+                    icon: '<i class="fas fa-exclamation-circle me-1"></i>',
+                    key: "Failed",
+                    tone: "danger",
+                    title: `${causeTitle}`,
+                    caseNumber: caseNumber,
+                    subTitle: `${courtName}`,
+                    source: caseSourceType,
+                    sourceName: caseSourceName,
+                    courtName: courtName
+                };
+
+            
+
+            case 3:
+                return {
+                    Statuslabel: "Partially Setup",
+                    key: "NeedsReview",
+                    label: "Needs Review",
+                    badgeClass: "bg-warning-light text-warning border-warning-subtle",
+                    icon: '<i class="fas fa-adjust mr-1"></i>',
+                    tone: "warning",
+                    caseNumber: "",
+                    title: "Could not extract case details. You can still query case document.",
+                    subTitle: `<strong>Next Steps: </strong>${nextStepActionDescriptions}`,
+                    source: caseSourceType,
+                    sourceName: caseSourceName
+                };
+
+            case "Success":
+                return {
+                    key: "Success",
+                    label: "Ready",
+                    badgeClass: "badge-success",
+                    icon: '<i class="fas fa-check-circle mr-1"></i>',
+                    tone: "success"
+                };
+
+            case "NotApplicable":
+            default:
+                return {
+                    key: "NA",
+                    label: caseUIStatus ?? "—",
+                    badgeClass: "badge-default",
+                    icon: "",
+                    tone: "muted"
+                };
+        }
+    }
+
+    function resolvetitle(row) {
+
+        if (row.source == 2) // Manual
+            return row.CaseTitle === "" ? row.CauseTitle : row.CaseTitle;
+
+        const caseUIStatus = row.CaseUIStatus;
+
+        switch (caseUIStatus) {
+            case 4:
+                return row.CaseUIStatusLabel;
+                break;
+        }
+        if (row.caseLifecycleStatus == 2) // Active
+            return "Failed to setup the case. But you can go query the case document.";
+
+        if (row.caseLifecycleStatus == 4) // Active
+            return row.causeTitle;
+
+        if (row.caseSetupWorkflowStatus == 5) // Setup Failed
+            return "Failed to setup the case. Try uploading the document again.";
+
+    }
+
+    function truncateWithTooltip(text) {
+        if (!text) return "";
+
+        const escaped = text
+            .replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+
+        return `
+            <div class="truncate-cell" title="${escaped}">
+                ${escaped}
+            </div>
+        `;
+    }
+
+    // 1. NEW: Function to handle deletion
+    async function deleteCase(caseId, tabulatorRow) {
+        // Confirmation dialog
+        const isConfirmed = await DialogService.confirm({
+            title: "Delete Case",
+            message: `Are you sure you want to delete case <strong>${caseId}</strong>?<br>This action cannot be undone.`,
+            confirmText: "Yes, Delete",
+            variant: "danger"
+        });
+
+        if (!isConfirmed) return;
+
+        try {
+            // 2. Run the Spinner logic
+            // Note: We turn OFF successMessage here so we can show the Dialog instead
+            await SpinnerService.withSpinner({
+                container: null,
+                message: "Deleting case...",
+                successMessage: null, // <--- Don't show the checkmark overlay
+                task: async () => {
+                    SpinnerService.showOverlay("#chatMessages", "Deleting case...");
+                    const response = await fetch(`/Cases/${caseId}/Delete`, { method: 'DELETE' });
+                    if (!response.ok) throw new Error("Failed");
+
+                    tabulatorRow.delete();
+                    // Update count logic...
+
+                    const countEl = document.getElementById("total-count");
+                    if (countEl) countEl.innerText = parseInt(countEl.innerText) - 1;
+
+                    SpinnerService.hideOverlay();
+                }
+            });
+
+            // 3. Show Post-Success Dialog
+            await DialogService.alert({
+                title: "Deleted",
+                message: `Successfully deleted Case <strong>${caseId}</strong>.`,
+                okText: "Ok",
+                variant: "success"
+            });
+
+        } catch (error) {
+            // Handle error (SpinnerService automatically shows error overlay,
+            // but you could also use DialogService.alert for errors if you prefer)
+        }
+
+        /*
+        try {
+            // Replace this URL with your actual Controller Action
+            // Example: [HttpPost] public IActionResult Delete(string id)
+            
+            SpinnerService.showOverlay("#chatMessages", "Deleting case...");
+
+            const response = await fetch(`/Cases/${caseId}/Delete`, {
+                method: 'DELETE', // or 'DELETE' depending on your API
+                headers: {
+                    'Content-Type': 'application/json',
+                    // Add Anti-Forgery token header here if using ASP.NET Core
+                    // 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                }
+            });
+
+            if (response.ok) {
+                // Remove the row from the table visually without reloading page
+                tabulatorRow.delete();
+
+                // Optional: Update total count
+                const countEl = document.getElementById("total-count");
+                if (countEl) countEl.innerText = parseInt(countEl.innerText) - 1;
+
+                SpinnerService.hideOverlay();
+
+            } else {
+                alert("Failed to delete the case. Please try again.");
+            }
+        } catch (error) {
+            console.error("Error deleting case:", error);
+            alert("An error occurred while trying to delete.");
+        }
+        */
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const caseData = @Html.Raw(casesJson);
+
+        // Set Count
+        document.getElementById("total-count").innerText = caseData.length;
+
+        const handleRowClick = function (id) {
+            if (id) {
+                window.location.href = "/cases/" + id;
+            }
+        };
+
+        const table = new Tabulator("#example-table-theme", {
+            data: caseData,
+            height: "100%", // FULL HEIGHT FIX
+            layout: "fitColumns", // FIT WIDTH FIX
+            placeholder: "No cases found",
+            columnDefaults: {
+                resizable: true,
+                headerSort: false,   // 🔒 disables sorting globally
+                tooltip: true, // Global tooltip, or set per column
+                // General cell click for navigation
+                cellClick: function (e, cell) {
+                    // We check if the clicked column is the "actions" column.
+                    // If so, we do nothing here (logic is handled in the specific column).
+                    if (cell.getColumn().getField() === "actions") return;
+
+                    const url = resolveCaseNavigationUrl(cell.getRow().getData());
+                    window.location.href = url;
+                }
+            },
+            rowFormatter: function (row) {
+                const data = row.getData();
+
+                // Compute once
+                if (!data._ui) {
+                    data._ui = resolveCaseDetails(data);
+                }
+            },
+            // CHANGED: Row Click Handler
+            /*rowClick: function (e, row) {
+                // Navigate to details page on click
+                const id = row.getData().PublicId;
+                //window.location.href = "/cases/" + id;
+                const url = resolveCaseNavigationUrl(data);
+                window.location.href = url;
+            },*/
+            columns: [
+                {
+                    title: "Ref #",
+                    width: 180,
+                        formatter: function (cell) {
+                        const row = cell.getRow().getData();
+                        const publicId = row.PublicId;
+                        const ui = row._ui ?? (row._ui = resolveCaseDetails(row));
+                        return `
+                            <div style="line-height:1.6;">
+                                <span class="case-title-main">${truncateWithTooltip(publicId)}</span>
+                                <span class="case-title-sub">${ui.caseNumber}</span>
+                            </div>
+                        `;
+                    }
+                },
+                {
+                    title: "Source",
+                    width: 220,
+                    formatter: function (cell) {
+                        const row = cell.getRow().getData();
+                        const publicId = row.PublicId;
+                        //const ui = resolveCaseDetails(row);
+                        const ui = row._ui;
+                        return `
+                            <div style="line-height:1.6;">
+                                <div>${ui.source}</div>
+                                <div class="case-title-sub">${ui.sourceName}</div>
+                            </div>
+                        `;
+                    }
+                },
+                {
+                    title: "Status",
+                    width: 130,
+                    formatter: function (cell) {
+
+                        const row = cell.getRow().getData();
+                        const ui = resolveCaseDetails(row);
+                        
+                        return `
+                            <span class="badge-custom border ${ui.badgeClass}">
+                                ${ui.icon} ${ui.Statuslabel}
+                            </span>
+                        `;
+                    }
+                },
+                {
+                    title: "Case Details",
+                    /*width: 440,*/
+                    minWidth: 200,
+                    tooltip: true, // ADDS TOOLTIP with full text
+                    formatter: function (cell) {
+                        const row = cell.getRow().getData();
+                        /*const ui = resolveCaseDetails(row);
+                        const title = resolvetitle(row);//row.CaseTitle || "Untitled Case";
+                        const number = row.CaseNumber ? `<span class="badge badge-light border ml-2">${row.CaseNumber}</span>` : "";
+                        const type = row.CaseType || "Unknown Type";*/
+
+                        const ui = row._ui;
+
+                        return `
+                                  <div style="line-height:1.6;">
+                                    <span class="case-title-main">${truncateWithTooltip(ui.title)}</span>
+                                    <span class="case-title-sub">${ui.subTitle}</span>
+                                  </div>
+                                `;
+                    }
+                },
+                {
+                    title: "", // Empty header or "Actions"
+                    field: "actions",
+                    width: 60,
+                    headerSort: false,
+                    hozAlign: "center",
+                    formatter: function (cell) {
+                        // Render a red trash icon
+                        return `<i class="fas fa-trash-alt text-danger" style="cursor:pointer; padding: 5px;"></i>`;
+                    },
+                    cellClick: function (e, cell) {
+                        // 3. CRITICAL: Stop the click from bubbling to the row/defaults
+                        e.stopPropagation();
+
+                        const id = cell.getRow().getData().PublicId;
+
+                        // Execute the delete logic
+                        deleteCase(id, cell.getRow());
+                    }
+                },
+            ]
+        });
+    });
+
+</script>
+
+<style>
+    .truncate-cell {
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: block;
+    }
+    .bg-danger-light {
+        background-color: #fff5f5;
+    }
+    /* In Progress – soft blue */
+
+    .bg-progress-light {
+        background-color: #e7f5ff; /* light blue background */
+        color: #1c7ed6; /* primary text */
+    }
+
+    .text-progress {
+        color: #1c7ed6 !important;
+    }
+
+    .border-success-subtle {
+        border-color: #c3fae8 !important;
+    }
+
+    .bg-success-light {
+        background-color: #ebfbee;
+        color: #2b8a3e;
+    }
+
+    .text-success {
+        color: #28a745 !important;
+    }
+
+    .border-progress-subtle {
+        border-color: #d0ebff !important;
+    }
+    /* Partially Setup – soft amber */
+
+    .bg-warning-light {
+        background-color: #fff4e6; /* soft amber */
+        color: #e67700;
+    }
+
+    .text-warning {
+        color: #f59f00 !important;
+    }
+
+    .border-warning-subtle {
+        border-color: #ffe8cc !important;
+    }
+
+</style>

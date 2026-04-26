@@ -1,0 +1,115 @@
+@using System.Security.Principal
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using Microsoft.AspNetCore.Http
+@using CS.WebMVC.Shared.UI.Helpers
+@using CoPilotAdmin.Helpers
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@inject IHttpContextAccessor HttpContextAccessor
+
+@{
+    var user      = HttpContextAccessor.HttpContext?.User;
+    var userName  = user?.Identity?.Name ?? "";
+    var isAuth    = user?.Identity?.IsAuthenticated ?? false;
+
+    string fName    = user?.Claims?.FirstOrDefault(x => x.Type.Equals("family_name",  StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+    string gName    = user?.Claims?.FirstOrDefault(x => x.Type.Equals("given_name",   StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+    string initials = (string.IsNullOrEmpty(fName) || string.IsNullOrEmpty(gName))
+        ? (userName.Length >= 2 ? userName[..2].ToUpper() : userName.ToUpper())
+        : $"{gName[0]}{fName[0]}".ToUpper();
+    string displayName = (!string.IsNullOrEmpty(gName) && !string.IsNullOrEmpty(fName))
+        ? $"{gName} {fName}"
+        : userName;
+}
+
+<!-- Sidebar -->
+<div class="claude-sidebar d-flex flex-column" id="sidebar">
+
+    <!-- Brand -->
+    <div class="sidebar-brand">
+        <div class="sidebar-brand-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                 stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+        </div>
+        <div class="sidebar-brand-text">
+            <span class="brand-name">MyLEXPilot</span>
+            <span class="brand-tag">Admin Portal</span>
+        </div>
+    </div>
+
+    <div class="sidebar-top">
+
+        <!-- Collapse toggle -->
+        <div class="sidebar-toggle-row">
+            <button class="sidebar-item sidebar-icon-btn" id="toggleSidebar" data-label="Collapse sidebar">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24">
+                    <rect x="2" y="3" width="20" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M9 3v18" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+            </button>
+        </div>
+
+        <div class="nav-section">Administration</div>
+
+        <ul class="list-unstyled mb-0">
+            @foreach (var entity in AdminEntityRegistry.All())
+            {
+                <li>
+                    <a asp-controller="Admin"
+                       asp-action="Index"
+                       asp-route-entityKey="@entity.Key"
+                       class="sidebar-item d-flex align-items-center gap-2 w-100"
+                       data-label="@entity.Metadata.EntityName">
+                        <i class="@entity.Metadata.IconCss" style="width:15px;flex-shrink:0;"></i>
+                        <span class="sidebar-label">@entity.Metadata.EntityName</span>
+                    </a>
+                </li>
+            }
+        </ul>
+
+    </div>
+
+    <div class="flex-grow-1"></div>
+
+    <!-- User section -->
+    <div class="sidebar-bottom">
+        @if (isAuth)
+        {
+            <div class="dropdown">
+                <button class="sidebar-user-btn d-flex align-items-center gap-2 w-100 text-start dropdown-toggle"
+                        data-bs-toggle="dropdown" aria-expanded="false" data-label="Account">
+                    <div class="user-avatar flex-shrink-0">@initials</div>
+                    <div class="overflow-hidden sidebar-user-info flex-grow-1">
+                        <div class="sidebar-user-name">@displayName</div>
+                        <div class="sidebar-user-role">@userName</div>
+                    </div>
+                    <svg class="user-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end claude-dropdown shadow" style="min-width:220px;">
+                    <li class="px-3 pt-2 pb-1">
+                        <small class="text-muted">@userName</small>
+                    </li>
+                    <li><hr class="dropdown-divider" /></li>
+                    <li>
+                        <a asp-controller="Account" asp-action="Logout"
+                           class="dropdown-item d-flex align-items-center gap-2">
+                            <svg width="15" height="15" fill="none" viewBox="0 0 24 24">
+                                <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1"
+                                      stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            </svg>
+                            Sign out
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        }
+    </div>
+
+</div>
+
+<!-- Mobile overlay -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>

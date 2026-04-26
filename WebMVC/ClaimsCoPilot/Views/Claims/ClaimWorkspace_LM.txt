@@ -1,0 +1,1696 @@
+﻿@using CS.Base.Domain.Case
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Home Page";
+    Layout = "~/Views/Shared/AdminLTE/_Layout.cshtml";
+    var claimPublicId = ViewBag.claimPublicId;
+    var attachments = ViewBag.ClaimAttachments as IEnumerable<CS.Base.Domain.Case.AttachmentDto>;
+    var claimViewModel = ViewBag.ClaimViewModel as ClaimsCoPilot.Models.ClaimViewModel;
+}
+@{
+    var newId = Guid.NewGuid();
+}
+@{
+    var tenantId = (ViewContext.RouteData.Values["tenantId"] ?? "").ToString();
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<link rel="stylesheet" href="~/css/ClaimWorkspace.css" >
+
+@using Newtonsoft.Json
+@using Microsoft.AspNetCore.Html
+
+@functions {
+    @functions {
+        public IHtmlContent RenderInjuries(string injuriesJson)
+        {
+            if (string.IsNullOrEmpty(injuriesJson))
+            {
+                return new HtmlString("<div class='claim-value text-muted'>No injuries reported</div>");
+            }
+
+            try
+            {
+                var injuries = JsonConvert.DeserializeObject<List<dynamic>>(injuriesJson);
+                if (injuries == null || !injuries.Any())
+                {
+                    return new HtmlString("<div class='claim-value text-muted'>No injuries reported</div>");
+                }
+
+                var sb = new System.Text.StringBuilder();
+
+                foreach (var injury in injuries)
+                {
+                    sb.Append("<div class='border rounded p-2 mb-2'>");
+
+                    sb.Append("<div class='row'>");
+
+                    sb.Append(@"
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-notes-medical'></i> Complaint</label>
+                        <div class='claim-value'>" + (injury.InjuryComplaint?.Value ?? "") + @"</div>
+                    </div>
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-first-aid'></i> Medical Care at Scene</label>
+                        <div class='claim-value'>" + (injury.MedicalCareAtScene?.Value ?? "") + @"</div>
+                    </div>
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-ambulance'></i> Emergency Services Called</label>
+                        <div class='claim-value'>" + ((injury.EmergencyServicesCalled == true) ? "Yes" : "No") + @"</div>
+                    </div>
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-hospital'></i> Taken To Hospital</label>
+                        <div class='claim-value'>" + ((injury.TakenToHospital == true) ? "Yes" : "No") + @"</div>
+                    </div>
+                    <div class='col-md-12 mb-2'>
+                        <label class='claim-label'><i class='fas fa-clinic-medical'></i> Hospital Name</label>
+                        <div class='claim-value'>" + (injury.HospitalName?.Value ?? "") + @"</div>
+                    </div>
+                ");
+
+                    sb.Append("</div>"); // row
+                    sb.Append("</div>"); // border box
+                }
+
+                return new HtmlString(sb.ToString());
+            }
+            catch
+            {
+                return new HtmlString("<div class='claim-value text-danger'>Invalid injury data</div>");
+            }
+        }
+    }
+}
+
+@functions {
+    public IHtmlContent RenderWitnesses(string witnessesJson)
+    {
+        if (string.IsNullOrEmpty(witnessesJson))
+        {
+            return new HtmlString("<div class='claim-value text-muted'>No witnesses reported</div>");
+        }
+
+        try
+        {
+            var witnesses = JsonConvert.DeserializeObject<List<dynamic>>(witnessesJson);
+            if (witnesses == null || !witnesses.Any())
+            {
+                return new HtmlString("<div class='claim-value text-muted'>No witnesses reported</div>");
+            }
+
+            var sb = new System.Text.StringBuilder();
+
+            foreach (var witness in witnesses)
+            {
+                sb.Append("<div class='border rounded p-2 mb-2'>");
+
+                sb.Append("<div class='row'>");
+
+                sb.Append(@"
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-user'></i> Name</label>
+                        <div class='claim-value'>" + (witness.WitnessName?.Value ?? "") + @"</div>
+                    </div>
+                    <div class='col-md-6 mb-2'>
+                        <label class='claim-label'><i class='fas fa-phone'></i> Phone</label>
+                        <div class='claim-value'>" + (witness.WitnessPhoneNumber?.Value ?? "") + @"</div>
+                    </div>
+                    <div class='col-md-12 mb-2'>
+                        <label class='claim-label'><i class='fas fa-map-marker-alt'></i> Address</label>
+                        <div class='claim-value'>" + (witness.WitnessAddress?.Value ?? "") + @"</div>
+                    </div>
+                ");
+
+                sb.Append("</div>"); // row
+                sb.Append("</div>"); // border box
+            }
+
+            return new HtmlString(sb.ToString());
+        }
+        catch
+        {
+            return new HtmlString("<div class='claim-value text-danger'>Invalid witness data</div>");
+        }
+    }
+}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    .badge-low {
+        background-color: #28a745;
+    }
+
+    .badge-medium {
+        background-color: #ffc107;
+    }
+
+    .badge-high {
+        background-color: #dc3545;
+    }
+
+    .tab-pane {
+        height: 300px;
+        overflow-y: auto;
+    }
+
+    #pieChart {
+        width: 250px !important;
+        height: 250px !important;
+    }
+</style>
+
+<!-- Claim summary row -->
+<div class="row translate-middle-x mb-0 pl-2 mt-2>
+    <div class="card direct-chat direct-chat-primary" id="card-left">
+        <div class="card-header bg-white align-items-center justify-content-between px-0">
+            <!-- LEFT: Tabs (desktop) / Dropdown (mobile) -->
+            <div class="d-flex align-items-center">
+                <!-- Tabs for ≥ md -->
+                <ul class="nav nav-tabs mb-0 d-md-flex" id="custom-tabs-two-tab" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active d-flex align-items-center" id="kpis-tab" data-toggle="tab" href="#custom-tabs-two-kpis" role="tab">
+                            <span>📊 KPI's</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="summary-tab" data-toggle="tab" href="#custom-tabs-two-summary" role="tab"><i class="fa-solid fa-circle-info mr-1"></i> Details</a>
+                    </li>
+                    <li class="nav-item" style="display:none">
+                        <a class="nav-link active" id="nextsteps-tab" data-toggle="tab" href="#nextsteps" role="tab" aria-controls="nextsteps" aria-selected="true">
+                            Next Steps
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+        </div>
+        <!-- /.card-header -->
+        <div class="card-body px-0">
+            <div class="tab-content pb-1" id="custom-tabs-two-tabContent">
+                <div class="tab-pane fade " id="custom-tabs-two-summary" role="tabpanel" aria-labelledby="custom-tabs-two-summary-tab">
+                    <table class="table table-bordered text-center" id="line-item-table"></table>
+                </div>
+                <div class="tab-pane fade show active" id="custom-tabs-two-kpis" role="tabpanel" aria-labelledby="custom-tabs-two-kpis-tab">
+                    
+                    <div class="row text-center mb-4" id="kpi-row"></div>
+                    <div id="insights-body" class="p-3"></div>
+
+                </div>
+            </div>
+        </div>
+        <!-- /.card-body -->
+    </div>
+    
+</div>
+
+<div class="modal fade" id="metricsModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Claim Metrics</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Dropdown for metric selection -->
+                <div class="form-group">
+                    <label for="metricSelector">Select Metric</label>
+                    <select class="form-control" id="metricSelector"></select>
+                </div>
+
+                <!-- Dynamic metric details -->
+                <div id="metricDetails" class="container-fluid">
+                    <div class="row text-left">
+
+                        <!-- Notes -->
+                        <div class="col-md-3 col-sm-6 mb-3">
+                            <h6>Notes</h6>
+                            <p id="metricNotes">--</p>
+                        </div>
+
+                        <!-- Reasoning -->
+                        <div class="col-md-3 col-sm-6 mb-3">
+                            <h6>Reasoning</h6>
+                            <p id="metricReasoning">--</p>
+                        </div>
+
+                        <!-- Evidence -->
+                        <div class="col-md-3 col-sm-6 mb-3">
+                            <h6>Evidence</h6>
+                            <p id="metricEvidence">--</p>
+                        </div>
+
+                        <!-- Confidence -->
+                        <div class="col-md-3 col-sm-6 mb-3">
+                            <h6>Confidence</h6>
+                            <p id="metricConfidence">--</p>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI row -->
+<div class="row equal-height">
+    <section id="sec-left" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 40%;">
+        <div class="card direct-chat direct-chat-primary direct-chat-messages flex-fill h-100" id="card-left">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between px-0">
+                Claim Documents
+            </div>
+            <!--/.card-header -->
+            <div class="card-body">
+                <div class="direct-chat-messages">
+                    <div id="caseAttachments">
+                        <button id="uploadBtn" class="btn btn-primary py-1 px-2 btn-sm mt-2" style="margin-bottom: 4px; font-size: 0.8rem;">Upload</button>
+                        <!-- FilePond File Input -->
+                        <input type="file" id="attachmentUpload" />
+                        <div id="uploadStatus"></div>
+                        <div class="mb-3">
+                            <h4 class="section-title"><i class="fas fa-paperclip me-2" style="margin-right: 8px;"></i>Attachments</h4>
+                        </div>
+                        <div id="attachment-list-container" style="position: relative;">
+                            <!-- Spinner OVERLAY (not part of loaded content) -->
+                            <div id="refreshSpinner" class="attachment-spinner-overlay fade-overlay" style="display: none;">
+                                <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                    <span class="sr-only">Loading...</span>
+                                </div>
+                                <div class="loader-text">
+                                    <span class="loader-message">Fetching case documents...</span>
+                                </div>
+                            </div>
+
+                            <!-- ✅ This gets replaced by AJAX -->
+                            <div id="attachment-list">
+                                @await Html.PartialAsync("_AttachmentList", @attachments)
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="chatViewer" class="chat-viewer d-none">
+                        <!-- Loading Overlay -->
+                        <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                                <span class="sr-only">Loading...</span>
+                            </div>
+                            <div class="loader-text">
+                                <span class="loader-message">
+                                    Loading referenced page...
+                                </span>
+                            </div>
+                        </div>
+                        <!-- PDF Header -->
+                        <div class="pdf-header d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+
+                            <!-- Left: Prev -->
+                            <div>
+                                <button id="prevPage" class="nav-btn" title="Previous">
+                                    <i class="fas fa-arrow-left"></i>
+                                </button>
+                            </div>
+
+                            <!-- Center: Doc Name + Page Info -->
+                            <div class="d-flex flex-column align-items-center text-center d-none d-md-flex">
+                                <span id="pdfDocName" class="font-weight-bold text-truncate" style="max-width: 250px;"></span>
+                                <small class="text-muted">
+                                    Page <span id="pageNum">1</span> / <span id="pageCount">--</span>
+                                </small>
+                            </div>
+
+                            <!-- Right: Next + Close -->
+                            <div class="d-flex align-items-center">
+                                <button id="nextPage" class="nav-btn mr-2" title="Next">
+                                    <i class="fas fa-arrow-right"></i>
+                                </button>
+                                <button id="btnCloseViewer" class="btn btn-sm btn-outline-danger" title="Close viewer">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Paging Toolbar -->
+                        <div id="pagingToolbar" style="display:none"
+                             class="d-flex justify-content-between align-items-center p-2 bg-white">
+                        </div>
+                        <div id="viewerBox" aria-live="polite" class="flex-1 d-flex flex-column min-vh-0">
+                            <!-- PDF Viewer Container (moved inside viewerBox) -->
+                            <div id="pdfViewerBox" class="d-flex flex-column flex-1 min-vh-0">
+                                <!-- Scrollable region that contains the canvas  -->
+                                <div class="pdfScroll flex-1 overflow-auto p-2">
+                                    <canvas id="pdfCanvas"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!--/.card-body -->
+        </div>
+        <!--/.card -->
+    </section>
+    <!-- section -->
+
+    <section id="sec-right" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 40%;">
+        @await Html.PartialAsync("_ChatAssistant", claimViewModel)
+    </section>
+    <!-- section -->
+
+</div>
+<!-- div equal-height -->
+
+<!-- Hidden CaseId -->
+<input type="hidden" id="claimPublicId" value="@claimPublicId" />
+
+<!-- Global variables -->
+<script>
+    let claimMetricsData = {};
+</script>
+
+<!-- Progress indicator functions -->
+<script>
+    function showLoading() {
+        document.getElementById("loading-overlay").style.display = "flex";
+    }
+
+    function hideLoading() {
+        document.getElementById("loading-overlay").style.display = "none";
+    }
+</script>
+
+<!-- Refresh Claim Metrics -->
+<script>
+    function showMetricsLoader() {
+        const spinner = document.getElementById("metricsSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideMetricsLoader() {
+        const spinner = document.getElementById("metricsSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+    
+    function renderClaimMetrics(data, containerSelector) {
+
+        // Coverage Check
+        document.getElementById('coverageCheck').textContent = data.AtFault?.Value ?? "--";
+        //document.getElementById('coverageNotes').textContent = data.AtFault?.Notes ?? "No details";
+
+        // Severity Check
+        document.getElementById('severityCheck').textContent = data.SeverityOfLoss?.Value ?? "--";
+        //document.getElementById('severityNotes').textContent = data.SeverityOfLoss?.Notes ?? "No details";
+
+        // Fraud Check
+        document.getElementById('fraudCheck').textContent = data.FraudIndication?.Value ? "Yes" : "No";
+        //document.getElementById('fraudNotes').textContent = data.FraudIndication?.Notes ?? "No details";
+
+        // Complexity Check
+        document.getElementById('complexityCheck').textContent = data.ClaimComplexity?.Value ?? "--";
+        //document.getElementById('complexityNotes').textContent = data.ClaimComplexity?.Notes ?? "No details";
+
+        // Subrogation / Litigation Propensity
+        document.getElementById('subrogationPropensity').textContent = data.LitigationPropensity?.Value ?? "--";
+        //document.getElementById('subrogationNotes').textContent = data.LitigationPropensity?.Notes ?? "No details";
+
+        // Settlement Cost
+        document.getElementById('possibleSettlementCost').textContent = data.LikelySettlementCost?.Value ?? "--";
+        //document.getElementById('settlementNotes').textContent = data.LikelySettlementCost?.Notes ?? "No details";
+    }
+
+    async function refreshClaimMetrics() {
+        try {
+            showMetricsLoader();
+
+            const apiResponse = await fetch("@claimPublicId/FetchMetrics", {
+                method: "GET"
+            });
+
+            if (!apiResponse.ok) {
+                throw new Error(`HTTP error! Status: ${apiResponse.status}`);
+            }
+
+            let data = await apiResponse.json();
+            if (typeof data === "string") {
+                try {
+                    data = JSON.parse(data);
+                } catch (err) {
+                    console.error("String response not JSON:", err);
+                }
+            }
+
+            // ✅ Reusable
+            claimMetricsData = data;
+            renderClaimMetrics(data, "#claimMetrics");
+
+            $("#docStatus").text("✅ Processing complete!");
+        }
+        catch (err) {
+            console.error("❌ Failed to refresh claim metrics", err);
+            $("#docStatus").text("❌ Error processing documents");
+        }
+        finally {
+            hideMetricsLoader();
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", async function () {
+        //await refreshClaimMetrics();
+    });
+
+    const metricIcons = {
+        AtFault: "⚖️",
+        NextSteps: "📝",
+        SeverityOfLoss: "🏥",
+        LikelySettlementCost: "💰",
+        LitigationPropensity: "📑",
+        FraudIndication: "🕵️",
+        ClaimComplexity: "🔧",
+        PolicyCoverageSummary: "📄",
+        PolicyPeriodCheck: "⏳",
+        InsuredNameMatch: "👤",
+        PolicyPremiumPaid: "💳",
+        WitnessStatementSummary: "👀",
+        AttorneyDemandSummary: "⚖️",
+        WitnessAttorneyConsistency: "🔍",
+        ClaimedExpensesSummary: "💵",
+        UncoveredExpenses: "❌",
+        UnrelatedExpenses: "🚫",
+        ExpenseDiscrepancies: "⚠️"
+    };
+
+    function prettyLabel(key) {
+        return key.replace(/([a-z])([A-Z])/g, "$1 $2");
+    }
+
+    // click listener
+    function buildMetricsModal(metrics, activeKey) {
+        const selector = $("#metricSelector").empty();
+
+        Object.keys(metrics).forEach((key) => {
+            const icon = metricIcons[key] || "📊"; // default
+            selector.append(
+                `<option value="${key}" ${key === activeKey ? "selected" : ""}>${icon} ${prettyLabel(key)}</option>`
+            );
+        });
+
+        function showMetric(key) {
+            const metric = metrics[key] || {};
+            const icon = metricIcons[key] || "📊";
+            const value = metric.Value ?? "--";
+            const confLabel = metric.ConfidenceLabel ?? "";
+            const confValue = metric.ConfidenceValue ?? null;
+
+            // Confidence badge color
+            let confClass = "secondary";
+            if (confValue >= 0.8) confClass = "success";
+            else if (confValue >= 0.5) confClass = "warning";
+            else if (confValue > 0) confClass = "danger";
+
+            const confBadge = confValue
+                ? `<span class="badge badge-${confClass} ml-2">${confLabel} (${(confValue * 100).toFixed(0)}%)</span>`
+                : "";
+
+            // Header with value + confidence
+            $(".modal-title").html(
+                `Claim Metrics – ${icon} ${prettyLabel(key)}
+             <span class="badge badge-primary ml-2">${value}</span>
+             ${confBadge}`
+            );
+
+            // Notes highlighted
+            $("#metricNotes").html(
+                metric.Notes
+                    ? `<div class="alert alert-info mb-3"><strong>Notes:</strong> ${metric.Notes}</div>`
+                    : `<div class="alert alert-secondary">No notes available</div>`
+            );
+
+            // Reasoning in bullet points
+            if (metric.Reasoning) {
+                const reasoningPoints = metric.Reasoning
+                    .split(/\[\d+\]/)
+                    .map(s => s.trim())
+                    .filter(s => s.length > 0);
+
+                $("#metricReasoning").html(
+                    `<strong>Reasoning:</strong><ul>` +
+                    reasoningPoints.map(p => `<li>${p}</li>`).join("") +
+                    `</ul>`
+                );
+            } else {
+                $("#metricReasoning").html("<em>No reasoning provided</em>");
+            }
+
+            // Evidence highlighted
+            $("#metricEvidence").html(
+                metric.Evidence
+                    ? `<div class="alert alert-warning mb-3"><strong>Evidence:</strong> ${metric.Evidence}</div>`
+                    : `<div class="alert alert-secondary">No evidence available</div>`
+            );
+
+            // Dropdown preselect
+            $("#metricSelector").val(key);
+        }
+
+        // Initial
+        showMetric(activeKey);
+
+        // Change handler
+        selector.off("change").on("change", function () {
+            showMetric(this.value);
+        });
+
+        $("#metricsModal").modal("show");
+    }
+
+    function openMetricModal(metrics, activeKey, clickEvent) {
+        buildMetricsModal(metrics, activeKey);
+
+        const modal = $("#metricsModal");
+        const dialog = modal.find(".modal-dialog");
+
+        if (clickEvent) {
+            const topOffset = clickEvent.clientY + window.scrollY + 20; // 20px below click
+            dialog.css({
+                "margin-top": topOffset + "px",
+                "margin-left": "auto",
+                "margin-right": "auto"
+            });
+        }
+
+        modal.modal("show");
+    }
+
+    $(".info-box").on("click", function (e) {
+        const metricKey = $(this).find(".info-box-text").text().replace(/\s+/g, "");
+        openMetricModal(claimMetricsData, metricKey, e);
+    });
+</script>
+
+<!-- PDF functions -->
+<script>
+    window.addEventListener("pdfjs-ready", () => {
+        console.log("PdfViewer ready, instantiating…");
+
+        // make it available everywhere
+        window.viewer = new PdfViewer({
+            containerId: "pdfViewerBox",
+            canvasId: "pdfCanvas",
+            pageNumId: "pageNum",
+            pageCountId: "pageCount"
+        });
+
+        // 🔹 Hook up buttons once viewer exists
+        document.getElementById("prevPage")
+            .addEventListener("click", () => window.viewer.prevPage());
+
+        document.getElementById("nextPage")
+            .addEventListener("click", () => window.viewer.nextPage());
+    });
+</script>
+
+<!-- Chat questions functions -->
+<script>
+    var connection = null;
+    var aiResponseBuffer = "";
+    var currentAiMessage = null;
+
+    let currentPdfFile = null;
+    let pdfDoc = null;
+    let currentPage = 1;
+
+    // Store loaded PDFs keyed by file name
+    const pdfCache = {}; // { fileName: { pdfDoc, numPages } }
+
+    const pdfViewerBox = document.getElementById('pdfViewerBox');
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    //const ctx = pdfCanvas.getContext('2d');
+
+    function showEmptyState(show) { emptyState.style.display = show ? '' : 'none'; }
+
+    $(document).ready(function () {
+
+        const chatUid = "123"; //`id${Date.now()}`;
+        
+        // Setup SignalR connection
+        connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chathub")
+            .build();
+
+        connection.start()
+            .then(() => {
+                console.log("✅ Connected to SignalR hub");
+
+                const chatId = chatUid;
+                const pageContext = "ClaimWorkspace";
+                const claimId = "CCL-68C84F69-55C7F5EA";//$("#claimPublicId").val();;
+
+                // join the chat group with context
+                return connection.invoke("JoinChat", chatId, pageContext, claimId);
+            })
+            .catch(err => console.error("SignalR error:", err.toString()));
+
+        // 🔸 Enter key submit
+        $("#userQuestion").on("keypress", function (e) {
+            if (e.which === 13 && !$("#sendButton").prop("disabled")) {
+                sendMessage();
+                return false;
+            }
+        });
+        
+        // 🔸 Click handler
+        $("#sendButton").on("click", sendMessage);
+
+        // 🔸 Streaming token updates
+        connection.on("ReceiveAIResponse", function (responseId, token) {
+            console.log("chunk:", responseId, token);
+
+            if (token === "[DONE]") {
+                console.log("✅ AI streaming complete");
+                $("#sendButton").prop("disabled", false);
+            } else {
+                // remove spinner if present
+                var spinner = currentAiMessage.siblings(".spinner-border");
+                if (spinner.length) spinner.remove();
+
+                aiResponseBuffer += token; //responseId;
+                currentAiMessage.html(formatText(aiResponseBuffer));
+                //console.log(formatText(aiResponseBuffer));
+                // scroll as chunks arrive
+                $("#chatMessages").scrollTop($("#chatMessages")[0].scrollHeight);
+            }
+        });
+
+        // 🔸 Final formatted response
+        connection.on("ReceiveAIResponseFinal", function (responseId, finalHtml) {
+            console.log(finalHtml);
+            const formattedHtml = finalHtml.replace(/\n/g, "<br/>");
+
+            currentAiMessage.html(formattedHtml);
+
+            // 1) Extract the References block (if present)
+            const refMatch = finalHtml.match(/<div class="references[\s\S]*$/i);
+            const referencesHtml = refMatch ? refMatch[0] : "";
+
+            // 2) Append references *after* the streamed content; DON'T overwrite
+            if (referencesHtml) {
+                currentAiMessage.parent().append(referencesHtml);
+            }
+
+            // 🔧 Fix: Re-enable send button after full response
+            $("#sendButton").prop("disabled", false);
+
+            const br = document.createElement("br");
+            currentAiMessage.parent().append(br);
+
+            // Insert the button after the streaming-text span
+            currentAiMessage.parent().append(button);
+
+            // Scroll the chat box to the bottom after the full response is received
+            $("#chatMessages").scrollTop($("#chatMessages")[0].scrollHeight);
+        });
+        // 🔸 Click on context reference link inside AI answer
+        
+       
+        $(document).on("click", ".context-link", function (e) {
+            e.preventDefault(); // prevent default anchor jump
+
+            const file = $(this).data("file");
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            // Option 1: Try data-page
+            const pageAttr = $(this).data("page");
+            if (pageAttr) {
+                const page = parseInt(pageAttr, 10);
+                if (!isNaN(page)) {
+                    if (file && !isNaN(page)) {
+
+                        // Update UI
+                        $('#pdfTitle').text(`${file} • Page ${page}`);
+
+                        $('#caseAttachments').addClass('d-none');
+
+                        // Reveal the viewer & activate split
+                        $('#chatViewer').removeClass('d-none');
+                        $('#chatSplit').addClass('has-viewer');
+
+                        pdfViewerBox.style.display = 'block';
+                        pagingToolbar.classList.add("d-flex");
+                        pagingToolbar.style.display = "flex";
+
+                        const claimPublicId = $("#claimPublicId").val();
+                        const caseId = document.body.getAttribute("data-caseid");
+                        const encodedFileName = encodeURIComponent(file);
+                        const fileUrl = `/Claims/${claimPublicId}/Document?fileName=${encodedFileName}`;
+
+                        // Build controller URL
+                        const pdfUrl = fileUrl;
+
+                        // Load and jump to correct page
+                        window.viewer.loadUrl(pdfUrl, page);                            
+                    } else {
+                        console.warn("❌ Missing file or invalid page number in context link.");
+                    }
+
+                    console.log(`🧭 Navigated to page ${page} (from data-page attr)`);
+                    return;
+                }
+            }
+
+            // (keep any other logic you had for other conditions here)
+        });
+        
+        $(document).on("click", ".btn-preview", function (e) {
+            e.preventDefault();
+
+            const file = $(this).data("file");
+            const pageAttr = $(this).data("page") || 1;
+            const page = parseInt(pageAttr, 10);
+
+            const span = document.getElementById("pdfDocName");
+            span.textContent = file;
+            span.title = file;
+
+            if (file && !isNaN(page)) {
+                // Update UI
+                $('#pdfTitle').text(`${file} • Page ${page}`);
+                $('#caseAttachments').addClass('d-none');
+                $('#chatViewer').removeClass('d-none');
+                $('#chatSplit').addClass('has-viewer');
+
+                pdfViewerBox.style.display = 'block';
+                pagingToolbar.classList.add("d-flex");
+                pagingToolbar.style.display = "flex";
+
+                const caseId = document.body.getAttribute("data-caseid");
+                const encodedFileName = encodeURIComponent(file);
+                const fileUrl = `/Claims/@claimPublicId/Document?fileName=${encodedFileName}`;
+
+                // Load and jump to page
+                window.viewer.loadUrl(fileUrl, page);
+
+                console.log(`👁️ Previewed ${file} (Page ${page})`);
+            } else {
+                console.warn("❌ Missing file or invalid page number for preview.");
+            }
+        });
+
+        $(document).on("click", ".btn-download", function (e) {
+            e.preventDefault();
+
+            const file = $(this).data("file");
+
+            if (file) {
+                const caseId = document.body.getAttribute("data-caseid");
+                const encodedFileName = encodeURIComponent(file);
+
+                // Build the download URL
+                const downloadUrl = `/Claims/@claimPublicId/Document?fileName=${encodedFileName}`;
+
+                console.log(`⬇️ Downloading: ${file}`);
+
+                // Trigger download by creating a hidden link
+                const link = document.createElement("a");
+                link.href = downloadUrl;
+                link.download = file; // suggest filename
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } else {
+                console.warn("❌ Missing file name for download.");
+            }
+        });
+
+        // 📎 Go to a specific page
+        function goToPdfPage(pageNumber, fileName = null) {
+            if (fileName) {
+                loadPdf(fileName, pageNumber);
+            } else if (pdfDoc) {
+                renderPage(pageNumber);
+            } else {
+                console.warn("⚠️ No PDF file specified and no document loaded.");
+            }
+        }
+
+        function loadPdf(fileName, pageNumber = 1) {
+
+            const claimPublicId = $("#claimPublicId").val();
+            const caseId = document.body.getAttribute("data-caseid");
+            const encodedFileName = encodeURIComponent(fileName);
+            const fileUrl = `/Cases/@claimPublicId/Document?fileName=${encodedFileName}`;
+
+            showLoading();
+
+            console.log(`📥 Loading PDF: ${fileName}...`);
+            pdfjsLib.getDocument(fileUrl).promise
+                .then(function (pdf) {
+                    if (!pdf) {
+                        hideLoading();
+                        throw new Error("PDF load failed — document is null");
+                    }
+
+                    // Clamp page number to valid range
+                    console.log(`From ${fileUrl}, fetching ${pageNumber} out of ${pdf.numPages}`);
+                    const validPage = Math.min(Math.max(pageNumber, 1), pdf.numPages);
+                    if (validPage !== pageNumber) {
+                        console.warn(`⚠ Page ${pageNumber} is out of range, using ${validPage} instead.`);
+                        return;
+                    }
+
+                    currentPdfFile = fileName;
+                    console.log(`✅ Loaded '${fileName}' with ${pdf.numPages} pages.`);
+                    showEmptyState(false);
+                    hideLoading();
+                    renderPage(pageNumber, pdf);
+                })
+                .catch(function (error) {
+                    hideLoading();
+                    console.error(`❌ Failed to load PDF '${fileName}':`, error);
+                });
+        }
+
+        function renderPage(pageNumber, pdfDocInstance) {
+            pdfDocInstance.getPage(pageNumber).then(function (page) {
+
+                const viewport = page.getViewport({ scale: 1.5 });
+
+                // Measure the actual container width (minus padding)
+                const containerWidth = pdfViewerBox.clientWidth - 16;
+                // Get unscaled page dimensions
+                const unscaledViewport = page.getViewport({ scale: 1 });
+                // Compute scale so PDF fits container width exactly
+                const scale = containerWidth / unscaledViewport.width;
+
+                //const viewport = page.getViewport({ scale: scale });
+
+                /*const canvas = document.getElementById("pdfCanvas");
+                const context = canvas.getContext("2d");
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;*/
+                pdfCanvas.height = viewport.height;
+                pdfCanvas.width = viewport.width;
+
+                /*page.render({
+                    canvasContext: context,
+                    viewport: viewport
+                });*/
+                const renderContext = {
+                    canvasContext: ctx,
+                    viewport: viewport
+                };
+                const span = document.getElementById("pdfDocName");
+                span.textContent = currentPdfFile;
+                span.title = currentPdfFile;
+
+                const small = document.getElementById("pdfPageInfo");
+                small.textContent = pageNumber;
+
+                page.render(renderContext);
+            });
+        }
+    });
+
+    // 💬 Send message
+    function sendMessage() {
+        const question = $("#userQuestion").val().trim();
+        if (question === "") return;
+
+        const chatBox = $("#chatMessages");
+        const timestamp = getFormattedTimestamp();
+        const uid = `id${Date.now()}`;
+
+        // user bubble
+        chatBox.append(`
+            <div class="question-box text-right">
+                <div>${escapeHtml(question)}</div>
+                <div class="meta">${timestamp}</div>
+            </div>
+        `);
+
+        // assistant placeholder bubble
+        chatBox.append(`
+            <div class="chat-block">
+                <div id="${uid}-answer" class="chat-message assistant tab-content"">
+                    <div class="message-content">
+                        <span class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+                        <span class="streaming-text">
+                            <i class="fas fa-robot"></i> Thinking
+                            <span class="dot one">.</span>
+                            <span class="dot two">.</span>
+                            <span class="dot three">.</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        `);
+
+        // hook streaming target
+        currentAiMessage = $(".chat-message.assistant").last().find(".streaming-text");
+        aiResponseBuffer = "";
+
+        $("#userQuestion").val("");
+        //$("#sendButton").prop("disabled", true);
+
+        // get context identifiers
+        const chatId = "123";
+        const pageContext = "ClaimWorkspace";
+        const caseId = "CCL-68C84F69-55C7F5EA"; //"$("#claimPublicId").val()";
+
+        connection.invoke("StreamAIResponse", chatId, question, uid)
+            .catch(err => {
+                console.error("❌", err.toString());
+                $("#sendButton").prop("disabled", false);
+            });
+
+        // scroll after sending
+        chatBox.scrollTop(chatBox[0].scrollHeight);
+    }
+
+    $('#btnCloseViewer').on('click', closePdfViewer);
+    
+    // Close viewer (return to single-column chat)
+    function closePdfViewer() {
+        
+        $('#caseAttachments').removeClass('d-none');
+
+      // Hide the viewer panel and reset layout
+      $('#chatViewer').addClass('d-none');
+      $('#chatSplit').removeClass('has-viewer');
+
+      // Reset UI content
+        $('#pdfDocName').text('').attr('title', '');
+      $('#pdfPageInfo').text('');
+      $('#pageNum').text('1');
+      $('#pageCount').text('--');
+      $('#pagingToolbar').hide();
+      $('#loading-overlay').hide();
+
+      // Clear PDF canvas
+      const canvas = document.getElementById('pdfCanvas');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      // Clear highlights
+      $('#highlightLayer').empty();
+
+      // Optional: show the empty state (if you toggle visibility)
+      $('#emptyState').show();
+    }
+</script>
+
+<!-- Helper functions -->
+<script>
+    // helper: timestamp
+    function getFormattedTimestamp() {
+        const now = new Date();
+        return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // helper: text formatter
+    function formatText(text) {
+        text = escapeHtml(text);
+        text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+        text = text.replace(/\n/g, "<br>");
+        text = text.replace(/- (.*?)(?=<br>|$)/g, "<ul><li>$1</li></ul>");
+        text = text.replace(/<\/ul><ul>/g, "");
+        text = text.replace(/\[(\d+)\]/g, (_, index) =>
+            `<a href="#page-marker-${index}" class="context-link">[${index}]</a>`
+        );
+        return text;
+    }
+
+    // helper: escape HTML
+    function escapeHtml(text) {
+        return $('<div/>').text(text).html();
+    }
+</script>
+
+<!-- Tab on Mobile -->
+<script>
+    // Tiny JS to keep tabs & dropdown in sync + show tools only on 1st tab
+    // sync: dropdown -> tabs
+    $('#tabSelectMobile').on('change', function () {
+        var target = $(this).val();
+        $('#custom-tabs-four-tab a[href="' + target + '"]').tab('show'); // triggers shown.bs.tab
+    });
+
+    // sync: tabs -> dropdown, and control ViewMode visibility
+    $('#custom-tabs-four-tab a[data-toggle="pill"]').on('shown.bs.tab', function (e) {
+        var target = $(e.target).attr('href');
+        // update dropdown
+        $('#tabSelectMobile').val(target);
+        // show View Mode only for Home
+        if (target === '#custom-tabs-four-details') {
+            $('#viewModeToggle').show();
+        } else {
+            $('#viewModeToggle').hide();
+        }
+    });
+
+    // initial visibility on load
+    (function init() {
+        var active = $('#custom-tabs-four-tab a.nav-link.active').attr('href') || '#custom-tabs-four-details';
+        $('#tabSelectMobile').val(active);
+        if (active === '#custom-tabs-four-details') $('#viewModeToggle').show(); else $('#viewModeToggle').hide();
+    })();
+</script>
+
+<!-- Document upload functions -->
+<script>
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+    document.addEventListener("DOMContentLoaded", function () {
+        initializeFilePondUploader({
+            inputSelector: "#attachmentUpload",
+            uploadButtonSelector: "#uploadBtn",
+            statusAreaSelector: "#uploadStatus",
+            postUrl: "@claimPublicId/AttachDocument", // Your actual upload endpoint
+            onUploadComplete: function () {
+                // Show spinner
+                $("#refreshSpinner").show();
+
+                // Reload attachment list, then refresh metrics
+                $("#attachment-list").load(location.href + " #attachment-list > *", async function () {
+                    // Hide spinner when done
+                    $("#refreshSpinner").hide();
+
+                    // ✅ Now refresh claim metrics
+                    //await refreshClaimMetrics();
+                });
+            }
+        });
+    });
+
+
+</script>
+
+<!-- Default questions chips -->
+@if (claimViewModel.ShowAIQuestions){
+    <script>
+        // Source array
+        const tLegalQuestionsWithTitles = [
+            { emoji: "📄", title: "At Fault Party", question: "Who is at fault and why?" },
+            { emoji: "🧑‍⚖️", title: "Attorney Demand", question: "-	What are the information submitted as part of the attorney demand document -	Are  there any expenses that are claimed as part of this document? ,if so summarize the expense -	Are there any expenses that and not covered by the policy? -	Are there any expenses that and not related to this claim?" },
+            { emoji: "🏥", title: "Litigation Propensity", question: "What could be the litigation propensity?" },
+            { emoji: "👁️", title: "Witness Testimony", question: "What do the witnesses report, and do their accounts support or contradict the claimant’s version of events?" },
+            { emoji: "🕵️", title: "Fraud Red Flags", question: "Are there any indicators of potential fraud or exaggeration in the claimant’s description or medical reports?" },
+            { emoji: "⏳", title: "Policy Check", question: "Does claim fall within policy period? Is the name of insured as per policy records? Is policy premium paid?" },
+            { emoji: "⏳", title: "Next ", question: "Does claim fall within policy period? Is the name of insured as per policy records? Is policy premium paid?" }
+        ];
+
+        const grid = document.getElementById('legalQuestionsGrid');
+
+        // 1) Hide-once helper
+        function hideWelcome() {
+            const el = document.getElementById('welcomeMessage');
+            if (!el) return;                 // already gone
+            el.classList.add('fade-out');
+            el.addEventListener('transitionend', () => el.remove(), { once: true });
+        }
+
+        function getBadgeColor(title) {
+            const lower = title.toLowerCase();
+            if (lower.includes("fee") || lower.includes("interest")) return "#D1FADF"; // green tint
+            if (lower.includes("limitation") || lower.includes("time")) return "#FDE68A"; // yellow tint
+            if (lower.includes("cause")) return "#FBCFE8"; // pink tint
+            if (lower.includes("party") || lower.includes("joinder")) return "#BFDBFE"; // blue tint
+            if (lower.includes("authorization")) return "#E9D5FF"; // purple tint
+            if (lower.includes("order")) return "#FCA5A5"; // red tint
+            if (lower.includes("document") || lower.includes("proof")) return "#FDE2E4"; // peach tint
+            if (lower.includes("denial") || lower.includes("admission")) return "#FFE4E6"; // light rose
+            if (lower.includes("agreement") || lower.includes("agreed")) return "#E0F2FE"; // sky tint
+            return "#E5E7EB"; // default gray
+        }
+
+        tLegalQuestionsWithTitles.forEach(item => {
+            const chip = document.createElement('span');
+            chip.className = 'example-chip';
+            chip.dataset.example = item.title; // optional data attribute
+            chip.title = item.question; // tooltip with full question
+            chip.innerHTML = `<span style="margin-right:4px;">${item.emoji}</span>${item.title}`;
+            chip.innerHTML = `<span class="emoji-badge">${item.emoji}</span>${item.title}`;
+            chip.innerHTML = `<span class="emoji-badge"
+                                        style="background-color:${getBadgeColor(item.title)}">${item.emoji}</span>${item.title}`;
+
+
+            chip.addEventListener('click', () => {
+                document.getElementById('userQuestion').value = item.question;
+                document.getElementById('sendButton').click();
+            });
+
+            grid.appendChild(chip);
+        });
+    </script>
+}
+
+<!-- Estimates -->
+<script>
+const data = {
+  "kpis": {
+		"approvalScore": 100,
+		"variancePercent": 0,
+		"coverageRisks": 3,
+		"timeSavedHours": 2
+	},
+	"financials": {
+		"original": {
+			"rcv": 12827.41,
+			"acv": 9112.42,
+			"netClaim": 6962.42
+		},
+		"reconciled": {
+			"rcv": 12827.41,
+			"acv": 9112.42,
+			"netClaim": 6962.42
+		},
+		"variance": {
+			"rcv": 0,
+			"acv": 0,
+			"netClaim": 0
+		}
+	},
+	"calculationTrace": {
+		"rcvBlocks": [
+			{
+				"block": "A",
+				"lineItemTotal": 10637.86,
+				"materialTax": 301.9,
+				"rcv": 10939.76
+			},
+			{
+				"block": "B",
+				"lineItemTotal": 1839.3,
+				"materialTax": 48.35,
+				"rcv": 1887.65
+			}
+		],
+		"rcvTotal": 12827.41,
+		"acvBlocks": [
+			{
+				"block": "A",
+				"acv": 7731.78,
+				"netClaim": 5581.78
+			},
+			{
+				"block": "B",
+				"acv": 1380.64,
+				"netClaim": 1380.64
+			}
+		],
+		"acvTotal": 9112.42,
+		"netClaimTotal": 6962.42,
+		"notes": "Parsed from estimate PDF text (Replacement Cost Value, Actual Cash Value, Net Claim sections)."
+	},
+	"charts": {
+		"pie": {
+			"validated": 14,
+			"adjusted": 0,
+			"excluded": 0
+		},
+		"bar": {
+			"labels": [
+				"Roof System",
+				"Valleys",
+				"Drip Edge",
+				"Pipe Jacks",
+				"Turtle Vents",
+				"Exhaust/Rain Caps",
+				"Gutters/Downspouts",
+				"Window Screens",
+				"Window Wrap",
+				"Debris",
+				"Labor Min."
+			],
+			"values": [
+				0,
+				0,
+				0,
+				0,
+				12,
+				12,
+				0,
+				0,
+				0,
+				0,
+				0
+			]
+		}
+	},
+	"lineItems": [
+		{
+			"id": 1,
+			"name": "Remove laminated shingles (dwelling)",
+			"originalQty": "17.96 SQ",
+			"reconciledQty": "17.96 SQ",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 90,
+			"links": [
+				"Pie",
+				"Bar",
+				"HeatMap"
+			],
+			"photos": [
+				"Roof slope test squares / hail strikes visible"
+			],
+			"analysisSummary": "Shingle removal justified by test squares; fully validated."
+		},
+		{
+			"id": 2,
+			"name": "Install laminated shingles (dwelling)",
+			"originalQty": "19.67 SQ (incl. waste)",
+			"reconciledQty": "19.67 SQ",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 90,
+			"links": [
+				"Pie",
+				"Bar",
+				"HeatMap"
+			],
+			"photos": [
+				"Roof slope images"
+			],
+			"analysisSummary": "Shingle install aligns with geometry and waste; validated."
+		},
+		{
+			"id": 3,
+			"name": "Hip/Ridge cap (dwelling)",
+			"originalQty": "74.59 LF",
+			"reconciledQty": "74.59 LF",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 85,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Hip/ridge replacement supported, fewer photos cause medium doc risk."
+		},
+		{
+			"id": 4,
+			"name": "Roofing felt 15 lb (dwelling)",
+			"originalQty": "17.96 SQ",
+			"reconciledQty": "17.96 SQ",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 85,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Felt install matches shingle tear-off scope; validated."
+		},
+		{
+			"id": 5,
+			"name": "Drip edge (dwelling)",
+			"originalQty": "180.76 LF",
+			"reconciledQty": "180.76 LF",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 85,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Drip edge replacement consistent with perimeter photos; validated."
+		},
+		{
+			"id": 6,
+			"name": "Pipe jack flashing",
+			"originalQty": "3 EA",
+			"reconciledQty": "3 EA",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 92,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Pipe jacks show direct hail damage; fully validated."
+		},
+		{
+			"id": 7,
+			"name": "Turtle vents (metal)",
+			"originalQty": "4 EA",
+			"reconciledQty": "4 EA",
+			"result": "Validated",
+			"coverageRisk": "Medium",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 88,
+			"links": [
+				"Pie",
+				"Bar",
+				"HeatMap"
+			],
+			"photos": [
+				"Close-ups show hail strikes"
+			],
+			"analysisSummary": "Metal vents damaged, but coverage depends on cosmetic exclusion."
+		},
+		{
+			"id": 8,
+			"name": "Exhaust cap up to 4\"",
+			"originalQty": "1 EA",
+			"reconciledQty": "1 EA",
+			"result": "Validated",
+			"coverageRisk": "Medium",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 85,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Exhaust cap struck by hail; flagged as medium coverage risk."
+		},
+		{
+			"id": 9,
+			"name": "Rain cap 4\"–5\" (R&R)",
+			"originalQty": "1 EA",
+			"reconciledQty": "1 EA",
+			"result": "Validated",
+			"coverageRisk": "Medium",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 85,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Rain cap shows impact; coverage dependent on cosmetic exclusion."
+		},
+		{
+			"id": 10,
+			"name": "Valley metal (W profile)",
+			"originalQty": "40.95 LF",
+			"reconciledQty": "41 LF",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 93,
+			"links": [
+				"Pie",
+				"Bar",
+				"HeatMap"
+			],
+			"analysisSummary": "Valley metal length reconciles with EagleView; validated."
+		},
+		{
+			"id": 11,
+			"name": "Downspout (front)",
+			"originalQty": "9 LF",
+			"reconciledQty": "9 LF",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 80,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Front downspout documented with hail, though fewer photos; validated."
+		},
+		{
+			"id": 12,
+			"name": "Downspout (right) + window screen",
+			"originalQty": "9 LF + 1 EA",
+			"reconciledQty": "9 LF + 1 EA",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 90,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Right downspout and screen have visible hail; validated."
+		},
+		{
+			"id": 13,
+			"name": "Rear gutter pan + downspouts + three window screens",
+			"originalQty": "52.33 LF pan + 18 LF downspouts + 3 EA screens",
+			"reconciledQty": "As original",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Low",
+			"confidence": 92,
+			"links": [
+				"Pie",
+				"Bar",
+				"HeatMap"
+			],
+			"analysisSummary": "Rear pan and screens show strikes; validated scope as-is."
+		},
+		{
+			"id": 14,
+			"name": "Wrap wood window frame & trim with aluminum (left)",
+			"originalQty": "1 EA",
+			"reconciledQty": "1 EA",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 80,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Window wrap replacement justified by impact photo; validated."
+		},
+		{
+			"id": 15,
+			"name": "Detached garage – roofing (install/felt/ridge/vents)",
+			"originalQty": "3.33 SQ + 3.01 SQ felt + 16.12 LF ridge + 2 EA vents",
+			"reconciledQty": "As original",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 85,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Garage roof accessories align with loss report; validated."
+		},
+		{
+			"id": 16,
+			"name": "Shed – limited shingle repairs (front slope)",
+			"originalQty": "7 EA remove + 7 EA install",
+			"reconciledQty": "As original",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 80,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Shed front slope shows minor damage; limited repairs validated."
+		},
+		{
+			"id": 17,
+			"name": "Debris haul (pickup incl. dump fees)",
+			"originalQty": "1 EA",
+			"reconciledQty": "1 EA",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 85,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Debris removal consistent with roof tear-off; validated."
+		},
+		{
+			"id": 18,
+			"name": "Siding labor minimum",
+			"originalQty": "1 EA",
+			"reconciledQty": "1 EA",
+			"result": "Validated",
+			"coverageRisk": "Low",
+			"guidelineRisk": "Low",
+			"documentationRisk": "Medium",
+			"confidence": 80,
+			"links": [
+				"Pie",
+				"Bar"
+			],
+			"analysisSummary": "Labor min present for siding; within guidelines, validated."
+		}
+	],
+	"insights": {
+		"summary": "Most roof and accessory items validated; 3 metal accessories flagged with cosmetic risk.",
+		"keyFindings": [
+			"All roof quantities reconcile to roof geometry.",
+			"Rear gutter pan/screens confirmed hail; other pans show no hail.",
+			"Metal accessories validated but carry coverage risk if cosmetic exclusion applies."
+		],
+		"financialImpact": "Reconciled = original totals; no variance.",
+		"policyNotes": "Cosmetic metal exclusion may apply to vents and caps.",
+		"documentationNotes": "Strong photo evidence for shingles/valleys; weaker for accessories.",
+		"recommendation": "Pay reconciled totals; escalate metal accessories if cosmetic exclusion applies."
+	}
+};
+
+// --- helper for risk badge ---
+function riskBadge(level) {
+  const cls = level === "Low" ? "badge-low" : (level === "Medium" ? "badge-medium" : "badge-high");
+  return `<span class="badge ${cls}">${level}</span>`;
+}
+
+// KPI Row (replaces the old small-box cards)
+// KPI Row (simplified: % + label only)
+document.getElementById('kpi-row').innerHTML = `
+  <div class="col-md-3 border-right">
+    <div>
+      <span class="${data.kpis.approvalScore >= 70 ? 'text-success' : 'text-danger'}">
+        <i class="fas ${data.kpis.approvalScore >= 70 ? 'fa-caret-up' : 'fa-caret-down'}"></i>
+        ${data.kpis.approvalScore}%
+      </span>
+    </div>
+    <div class="text-muted">APPROVAL SCORE</div>
+  </div>
+
+  <div class="col-md-3 border-right">
+    <div>
+      <span class="${data.kpis.variancePercent <= 0 ? 'text-success' : 'text-danger'}">
+        <i class="fas ${data.kpis.variancePercent <= 0 ? 'fa-caret-down' : 'fa-caret-up'}"></i>
+        ${Math.abs(data.kpis.variancePercent)}%
+      </span>
+    </div>
+    <div class="text-muted">VARIANCE (RCV)</div>
+  </div>
+
+  <div class="col-md-3 border-right">
+    <div>
+      <span class="text-warning">
+        <i class="fas fa-exclamation-triangle"></i> ${data.kpis.coverageRisks}
+      </span>
+    </div>
+    <div class="text-muted">COVERAGE RISKS</div>
+  </div>
+
+  <div class="col-md-3">
+    <div>
+      <span class="text-info">
+        <i class="fas fa-clock"></i> ${data.kpis.timeSavedHours} hrs
+      </span>
+    </div>
+    <div class="text-muted">TIME SAVED</div>
+  </div>
+`;
+
+// Financial Table
+const fin = data.financials;
+document.getElementById('financial-table').innerHTML = `
+  <thead><tr><th>Metric</th><th>Original ($)</th><th>Reconciled ($)</th><th>Variance</th></tr></thead>
+  <tbody>
+    <tr><td>RCV</td><td>${fin.original.rcv.toFixed(2)}</td><td>${fin.reconciled.rcv.toFixed(2)}</td><td>${fin.variance.rcv}%</td></tr>
+    <tr><td>ACV</td><td>${fin.original.acv.toFixed(2)}</td><td>${fin.reconciled.acv.toFixed(2)}</td><td>${fin.variance.acv}%</td></tr>
+    <tr><td>Net Claim</td><td>${fin.original.netClaim.toFixed(2)}</td><td>${fin.reconciled.netClaim.toFixed(2)}</td><td>${fin.variance.netClaim}%</td></tr>
+  </tbody>
+`;
+
+// Risk Heat Map
+let heatmapRows = `<thead><tr><th>Item</th><th>Coverage</th><th>Guidelines</th><th>Documentation</th><th>AI Confidence</th></tr></thead><tbody>`;
+data.lineItems.forEach(li => {
+  heatmapRows += `
+    <tr>
+      <td>${li.name}</td>
+      <td>${riskBadge(li.coverageRisk)}</td>
+      <td>${riskBadge(li.guidelineRisk)}</td>
+      <td>${riskBadge(li.documentationRisk)}</td>
+      <td><div class="progress"><div class="progress-bar bg-success" style="width:${li.confidence}%">${li.confidence}%</div></div></td>
+    </tr>`;
+});
+heatmapRows += "</tbody>";
+document.getElementById('heatmap-table').innerHTML = heatmapRows;
+
+// Line Item Validation Table
+let rows = `<thead><tr><th>#</th><th>Item</th><th>Original Qty</th><th>Reconciled Qty</th><th>Result</th><th>Coverage Risk</th><th>AI Confidence</th><th>Links</th></tr></thead><tbody>`;
+data.lineItems.forEach(li => {
+  const badgeClass = li.result === "Validated" ? "badge-success" : (li.result === "Adjusted" ? "badge-warning" : "badge-danger");
+  rows += `
+    <tr>
+      <td>${li.id}</td>
+      <td>${li.name}</td>
+      <td>${li.originalQty}</td>
+      <td>${li.reconciledQty}</td>
+      <td><span class="badge ${badgeClass}">${li.result}</span></td>
+      <td>${riskBadge(li.coverageRisk)}</td>
+      <td><div class="progress"><div class="progress-bar bg-success" style="width:${li.confidence}%">${li.confidence}%</div></div></td>
+      <td>${li.analysisSummary}</td>
+    </tr>`;
+});
+rows += "</tbody>";
+document.getElementById('line-item-table').innerHTML = rows;
+
+// Charts
+new Chart(document.getElementById('pieChart').getContext('2d'), {
+  type: 'pie',
+  data: { labels: ['Validated','Adjusted','Excluded'], datasets: [{ data: [data.charts.pie.validated,data.charts.pie.adjusted,data.charts.pie.excluded], backgroundColor: ['#28a745','#ffc107','#dc3545'] }] }
+});
+
+new Chart(document.getElementById('barChart').getContext('2d'), {
+  type: 'bar',
+  data: { labels: data.charts.bar.labels, datasets: [{ label: '% Adjustment', data: data.charts.bar.values, backgroundColor: ['#007bff','#28a745','#ffc107','#dc3545'] }] },
+  options: { scales: { y: { beginAtZero: true, min: -100, max: 0, ticks: { callback: v => v + "%" } } } }
+});
+
+// Insights
+const insights = data.insights;
+document.getElementById("insights-body").innerHTML = `
+  <p><strong>Summary:</strong> ${insights.summary}</p>
+  <ul>${insights.keyFindings.map(f => `<li>${f}</li>`).join("")}</ul>
+  <p><strong>Financial Impact:</strong> ${insights.financialImpact}</p>
+  <p><strong>Policy Notes:</strong> ${insights.policyNotes}</p>
+  <p><strong>Documentation Notes:</strong> ${insights.documentationNotes}</p>
+  <p><strong>Recommendation:</strong> ${insights.recommendation}</p>
+`;
+</script>

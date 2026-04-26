@@ -1,0 +1,32 @@
+﻿Ref: https://learn.microsoft.com/en-us/entra/external-id/tenant-configurations
+
+A tenant is a dedicated and trusted instance of Microsoft Entra ID that contains an organization's resources, including registered apps and a directory of users.
+
+There are two ways to configure a tenant, depending on how the organization intends to use the tenant and the resources they want to manage:
+1: A workforce tenant configuration is for your employees, internal business apps, and other organizational resources. You can invite external business partners and guests to your workforce tenant.
+2: An external tenant configuration is used exclusively for External ID scenarios where you want to publish apps to consumers or business customers
+
+Ref: https://learn.microsoft.com/en-us/entra/external-id/customers/concept-authentication-methods-customers
+
+=> This article applies to External ID in external tenants
+
+With Microsoft Entra External ID, you can create secure, customized sign-in experiences for your consumer- and business customer-facing apps. In an external tenant, there are several ways for users to sign up for your app.
+They can create an account using their email and either a password or a one-time passcode. Or, if you enable sign-in with Facebook, Google, Apple or a custom OIDC or SAML/WS-Fed identity provider (IdP), users can sign in using their credentials in the external identity provider. 
+A user object is created for them in your directory with the identity information collected during sign-up.
+
+-> identity providers that are available
+1: Email and password sign-in
+enabled by default
+	Sign-up: Users are prompted for an email address, which is verified at sign-up with a one-time passcode. 
+	Sign-in: After the user signs up and creates an account, they can sign in by entering their email address and password.
+	Password reset: If you enable email and password sign-in, a password reset link appears on the password page.
+2: Email with one-time passcode sign-in
+Email with one-time passcode is an option in your local account identity provider settings. With this option, the user signs in with a temporary passcode instead of a stored password each time they sign in.
+	Sign-up: Users can sign up with their email address and request a temporary code, which is sent to their email address. Then they enter this code to continue signing in.
+	Sign-in: After the user signs up and creates an account, each time they sign in they'll enter their email address and receive a temporary passcode.
+
+Ref: https://learn.microsoft.com/en-us/entra/external-id/customers/concept-branding-customers
+
+=> After creating a new external tenant, you can customize the appearance of your web-based applications for customers who sign in, sign up, or sign out to personalize their end-user experience. 
+
+TBD

@@ -1,0 +1,14 @@
+**** Send message to specific connection/ user
+https://stackoverflow.com/questions/74540397/signalr-mapping-user-id-to-connection-id-from-controller
+
+**** MS Reference
+https://learn.microsoft.com/en-us/aspnet/core/signalr/groups?view=aspnetcore-6.0
+
+**** Codemaze ref
+https://code-maze.com/how-to-send-client-specific-messages-using-signalr/
+
+**** Excellent visual from creator of SignalR
+https://github.com/SignalR/SignalR/issues/4446
+
+
+

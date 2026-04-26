@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Domain\Email\" />
+    <Folder Include="Domain\MicrosoftDocument\LegalCase\" />
+    <Folder Include="Domain\NewFolder1\" />
+    <Folder Include="Domain\NewFolder2\" />
+    <Folder Include="Domain\NewFolder\" />
+    <Folder Include="Entities\Infrastructure\Database\" />
+    <Folder Include="Entities\Infrastructure\GenerativeAI\Model\" />
+    <Folder Include="Abstractions\" />
+    <Folder Include="Interfaces\Billing\" />
+    <PackageReference Include="Azure.Search.Documents" Version="11.6.1" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.24.0" />
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.4.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication" Version="2.3.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Abstractions" Version="8.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Graph" Version="5.77.0" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,504 @@
+﻿@using ClaimsCoPilot.Models
+@model ClaimViewModel
+@{
+    var claimPublicId = ViewBag.claimPublicId;
+    var claim = ViewBag.ClaimDetail as CS.Services.ClaimsGenie.Entities.ClaimFNOLEntity;
+}
+
+<!-- Metrics row -->
+<style>
+    #metricsContent {
+        display: flex;
+        flex-wrap: nowrap; /* keep them in one row */
+        width: 100%;
+    }
+
+    #metrics-container {
+        height: 100%;
+        display: flex;
+        align-items: center; /* center vertically */
+    }
+
+    .metrics-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: stretch;
+        flex-wrap: nowrap; /* ✅ force one row */
+    }
+
+    .metric-box {
+        flex: 1; /* ✅ equal width */
+        margin: 0 6px;
+        min-width: 150px;
+        /* border: 1px solid #dee2e6; */
+        /* border-radius: 0.5rem; */
+        padding: 0.5rem;
+        background: #fff;
+        /* box-shadow: 0 2px 4px rgba(0,0,0,0.05); */
+        cursor: pointer;
+        transition: transform 0.2s ease;
+        text-align: center;
+    }
+
+        .metric-box:first-child {
+            margin-left: 0;
+        }
+
+        .metric-box:last-child {
+            margin-right: 0;
+            border-right: none;
+        }
+
+        .metric-box:hover {
+            transform: translateY(-3px);
+        }
+
+    .metric-value {
+        font-size: 0.75rem;
+    }
+
+    .metric-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05rem;
+    }
+
+    .metric-trend {
+        font-size: 0.8rem;
+    }
+   
+    .custom-list li {
+      text-indent: -1.2em;   /* pulls first line back */
+      padding-left: 1.2em;   /* pushes whole block right */
+    }
+    .reasoning-cols {
+      columns: 2;              /* two columns */
+      -webkit-columns: 2;      /* Safari */
+      -moz-columns: 2;         /* Firefox */
+      column-gap: 2rem;        /* space between columns */
+      list-style-position: inside;
+    }
+
+    .reasoning-label {
+      background: #fff;    /* light gray highlight */
+      padding: 3px 5px;
+      border-radius: 6px;
+      display: inline-block;  /* shrink highlight to text width */
+    }
+    .reasoning-cols {
+      columns: 2;
+      -webkit-columns: 2;
+      -moz-columns: 2;
+      column-gap: 2rem;
+      list-style-position: inside;
+    }
+
+    #metrics-container {
+        position: relative;
+    }
+
+</style>
+
+<div class="card metrics-container p-1" style="height: 80px !important;" id="metrics-card">
+    
+    <div class="card-body p-0">
+        
+        <div class="p-0 metrics-row bg-gradient-white" id="metrics-container">
+
+            <!-- Metrics will be appended here -->
+            <div id="metricsContent" class="d-flex flex-wrap p-0"></div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    const stepsMetricsRefresh = [
+        { id: 1, label: "Refreshing Claim Parameters" }
+    ];
+    let metrics = {};
+    let metricsSpinnerAgent = null;
+</script>
+
+<!-- Metrics -->
+<script>
+    // Store last known values in memory
+    let previousMetrics = {};
+
+    // Define order for non-numeric values
+    const severityRank = { "Low": 1, "Medium": 2, "High": 3 };
+    const litigationRank = { "Low": 1, "Medium": 2, "High": 3 };
+    const confidenceRank = { "Low": 1, "Medium": 2, "High": 3 };
+
+    const metricIcons = {
+        LiabilityCheck: "⚖️",
+        PolicyCheck: "🛡️",
+        NextSteps: "📝",
+        SeverityOfLoss: "🏥",
+        LossPropensity: "💰",
+        LitigationPropensity: "📑",
+        SIUAlert: "🕵️",
+        ClaimComplexity: "🔧",
+        PolicyCoverageSummary: "📄",
+        PolicyPeriodCheck: "⏳",
+        InsuredNameMatch: "👤",
+        PolicyPremiumPaid: "💳",
+        WitnessStatementSummary: "👀",
+        AttorneyDemandSummary: "⚖️",
+        WitnessAttorneyConsistency: "🔍",
+        ClaimedExpensesSummary: "💵",
+        UncoveredExpenses: "❌",
+        UnrelatedExpenses: "🚫",
+        ExpenseDiscrepancies: "⚠️"
+    };
+
+    function renderClaimMetrics(metrics, containerSelector = "#metricsContent") {
+        const $metricsContent = $(containerSelector);
+
+        // Clear only previously rendered metrics
+        $metricsContent.find(".metric-box").remove();
+
+        // Build row of metric boxes
+        Object.entries(metrics).forEach(([key, m]) => {
+            const icon = metricIcons[key] || "📊"; // fallback
+            if (m && m.Value != null) {
+                $metricsContent.append(`
+                    <div class="metric-box border-right p-2" data-key="${key}">
+                        <div class="d-flex align-items-center justify-content-center">
+                            <span class="metric-icon mr-1" style="font-size:1.2rem;">${icon}</span>
+                            <span class="metric-label text-muted small">
+                                ${key.replace(/([A-Z])/g, ' $1').trim().toUpperCase()}
+                            </span>
+                        </div>
+                        <div class="metric-value font-weight-bold text-center">
+                            ${String(m.Value).charAt(0).toUpperCase() + String(m.Value).slice(1)}
+                        </div>
+                    </div>
+                `);
+            }
+        });
+    }
+
+    $(document).on("click", ".metric-box", function () {
+        
+        const key = $(this).data("key");
+        const m = metrics[key] || {};
+
+        const kpidetails = document.getElementById("kpidetails");
+        kpidetails.style.display = "flex";
+
+        // Title with badge
+        const confValue = m.ConfidenceValue ?? null;
+        let confEmoji = "";
+        let confClass = "secondary";
+        if (confValue >= 0.8) {
+            confEmoji = "🔥";     // very confident
+            confClass = "success";
+        } else if (confValue >= 0.5) {
+            confEmoji = "👍";     // confident
+            confClass = "warning";
+        } else if (confValue > 0) {
+            confEmoji = "⚠️";     // low
+            confClass = "danger";
+        }
+
+        const confidencePercent = (confValue * 100).toFixed(0);
+
+        const confBadge = confValue
+        ? `
+          <div class="d-none d-flex justify-content-center align-items-center">
+            <span class="badge badge-${confClass} mr-2">
+              AI Confidence: ${confidencePercent}% ${confEmoji}
+            </span>
+            <div class="d-none progress flex-grow-1 mt-2" style="height: 10px; max-width:150px;">
+              <div class="progress-bar bg-${confClass}" role="progressbar" 
+                   style="width: ${confidencePercent}%;" 
+                   aria-valuenow="${confidencePercent}" aria-valuemin="0" aria-valuemax="100">
+              </div>
+            </div>
+          </div>
+        `
+        : "";
+
+        $("#metric-title").html(
+            `<strong>${key.replace(/([A-Z])/g, ' $1').trim().replace(/\w\S*/g,
+                txt => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+            )}</strong>
+             <span class="badge badge-primary ml-2">${m.Value ?? "--"}</span>
+             
+             <span class="badge badge-${confClass} ml-2">
+              AI Confidence: ${confidencePercent}% ${confEmoji}
+            </span>`
+        );
+
+        const cleanNotes = m.Notes?.replace(/^Notes:\s*/i, "") || "";
+        // Notes highlighted
+        $("#metric-notes").html(
+            m.Notes
+                ? `<div class=""><strong>📝 </strong> ${cleanNotes}</div>`
+                : `<div class="alert alert-secondary">No notes available</div>`
+        );
+
+        // Reasoning as bullet points
+        if (m.Reasoning) {
+            const reasoningPoints = m.Reasoning
+                .split(/\[\d+\]/)
+                .map(s => s.trim())
+                .filter(s => s.length > 0);
+
+            $("#metric-reasoning").html(
+                `<div class="reasoning-label text-center font-weight-bold mb-2">
+                  💡 Reasoning
+               </div>
+               <ul class="pl-3 mb-0 reasoning-cols">` +
+                 reasoningPoints.map(p => `<li><small>${p}</small></li>`).join("") +
+               `</ul>`
+            );
+            } else {
+                $("#metric-reasoning").html("<em>No reasoning provided</em>");
+            }
+
+        // Evidence highlighted
+        $("#metric-evidence").html(
+            (m.References && m.References.length)
+                ? `<div class="pl-2"><strong class="">📂 Evidence:</strong> <small>${m.References.join(", ")}</small></div>`
+                : `<div class="alert alert-secondary">No evidence available</div>`
+        );
+
+        //$("#metric-detail").slideDown();
+    });
+
+    function renderClaimMetrics_ORIGINAL(data, containerSelector) {
+
+        // Coverage Check
+        document.getElementById('coverageCheck').textContent = data.AtFault?.Value ?? "--";
+        //document.getElementById('coverageNotes').textContent = data.AtFault?.Notes ?? "No details";
+
+        // Severity Check
+        document.getElementById('severityCheck').textContent = data.SeverityOfLoss?.Value ?? "--";
+        //document.getElementById('severityNotes').textContent = data.SeverityOfLoss?.Notes ?? "No details";
+
+        // Fraud Check
+        document.getElementById('fraudCheck').textContent = data.FraudIndication?.Value ? "Yes" : "No";
+        //document.getElementById('fraudNotes').textContent = data.FraudIndication?.Notes ?? "No details";
+
+        // Complexity Check
+        document.getElementById('complexityCheck').textContent = data.ClaimComplexity?.Value ?? "--";
+        //document.getElementById('complexityNotes').textContent = data.ClaimComplexity?.Notes ?? "No details";
+
+        // Subrogation / Litigation Propensity
+        document.getElementById('subrogationPropensity').textContent = data.LitigationPropensity?.Value ?? "--";
+        //document.getElementById('subrogationNotes').textContent = data.LitigationPropensity?.Notes ?? "No details";
+
+        // Settlement Cost
+        document.getElementById('possibleSettlementCost').textContent = data.LikelySettlementCost?.Value ?? "--";
+        //document.getElementById('settlementNotes').textContent = data.LikelySettlementCost?.Notes ?? "No details";
+    }
+
+    // Update metric & detect trend
+    function updateMetric(elementId, newValue, trendId) {
+        const el = document.getElementById(elementId);
+        const trendEl = document.getElementById(trendId);
+        const oldValue = previousMetrics[elementId];
+
+        console.log(elementId + " : " + oldValue + " -> " + newValue);
+
+        // Update UI value
+        el.textContent = newValue ?? "--";
+
+        // Trend logic
+        if (oldValue !== undefined && typeof newValue === "number") {
+            if (newValue > oldValue) {
+                trendEl.innerHTML = `<span class="text-success">▲ Increased</span>`;
+            } else if (newValue < oldValue) {
+                trendEl.innerHTML = `<span class="text-danger">▼ Decreased</span>`;
+            } else {
+                trendEl.innerHTML = `<span class="text-warning">➖ No Change</span>`;
+            }
+        } else {
+            trendEl.innerHTML = `<span class="text-muted">● Initial</span>`;
+        }
+
+        // Save new value
+        previousMetrics[elementId] = newValue;
+    }
+
+    // Function to render metrics and compare values
+    function renderClaimMetrics_EXPERIMENTING_UPDATE(data) {
+        updateMetric("coverageCheck", data.LikelySettlementCost?.Value, "possibleSettlementCost");
+        updateMetric("severityCheck", data.SeverityOfLoss?.Value, "severityCheck");
+        updateMetric("litigationCheck", data.LitigationPropensity?.Value, "subrogationPropensity");
+        updateMetric("policyCoverage", data.PolicyCoverageSummary?.Value, "coverageCheck");
+    }
+
+    // helper for delay
+    function delay(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function refreshClaimMetrics() {
+        try {
+            
+            metricsSpinnerAgent = new AIProgressAgent($("#metrics-card"), stepsMetricsRefresh, {
+                agentLabel: "✨Claim Insights AI Agent"
+            });
+
+            metricsSpinnerAgent.showSpinner();
+
+            metricsSpinnerAgent.updateStep(1, "in-progress");
+
+            // wait 10 seconds before calling endpoint
+            await delay(10000);
+
+            const apiResponse = await fetch("/@Model.Tenant/claims/@claimPublicId/FetchMetrics", {
+                method: "GET"
+            });
+
+            if (!apiResponse.ok) {
+                throw new Error(`HTTP error! Status: ${apiResponse.status}`);
+            }
+
+            let data = await apiResponse.json();
+            if (typeof data === "string") {
+                try {
+                    data = JSON.parse(data);
+                } catch (err) {
+                    console.error("String response not JSON:", err);
+                }
+            }
+
+            // ✅ Reusable
+            claimMetricsData = data;
+            metrics = data;
+            renderClaimMetrics(data);
+
+            previousMetrics = data;
+
+            $("#docStatus").text("✅ Processing complete!");
+        }
+        catch (err) {
+            console.error("❌ Failed to refresh claim metrics", err);
+            $("#docStatus").text("❌ Error processing documents");
+        }
+        finally {
+            metricsSpinnerAgent.updateStep(1, "success");
+            metricsSpinnerAgent.finalize("success");
+        }
+    }
+
+    function prettyLabel(key) {
+        return key.replace(/([a-z])([A-Z])/g, "$1 $2");
+    }
+
+    // click listener
+    function buildMetricsModal(metrics, activeKey) {
+        const selector = $("#metricSelector").empty();
+
+        Object.keys(metrics).forEach((key) => {
+            const icon = metricIcons[key] || "📊"; // default
+            selector.append(
+                `<option value="${key}" ${key === activeKey ? "selected" : ""}>${icon} ${prettyLabel(key)}</option>`
+            );
+        });
+
+        function showMetric(key) {
+            const metric = metrics[key] || {};
+            const icon = metricIcons[key] || "📊";
+            const value = metric.Value ?? "--";
+            const confLabel = metric.ConfidenceLabel ?? "";
+            const confValue = metric.ConfidenceValue ?? null;
+
+            // Confidence badge color
+            let confClass = "secondary";
+            if (confValue >= 0.8) confClass = "success";
+            else if (confValue >= 0.5) confClass = "warning";
+            else if (confValue > 0) confClass = "danger";
+
+            const confBadge = confValue
+                ? `<span class="badge badge-${confClass} ml-2">${confLabel} (${(confValue * 100).toFixed(0)}%)</span>`
+                : "";
+
+            // Header with value + confidence
+            /*$(".modal-title").html(
+                `Claim Metrics – ${icon} ${prettyLabel(key)}
+                 <span class="badge badge-primary ml-2">${value}</span>
+                 ${confBadge}`
+            );*/
+
+            // Notes highlighted
+            $("#metricNotes").html(
+                metric.Notes
+                    ? `<div class="alert alert-info mb-3"><strong>Notes:</strong> ${metric.Notes}</div>`
+                    : `<div class="alert alert-secondary">No notes available</div>`
+            );
+
+            // Reasoning in bullet points
+            if (metric.Reasoning) {
+                const reasoningPoints = metric.Reasoning
+                    .split(/\[\d+\]/)
+                    .map(s => s.trim())
+                    .filter(s => s.length > 0);
+
+                $("#metricReasoning").html(
+                    `<strong>Reasoning:</strong><ul class="custom-list">` +
+                    reasoningPoints.map(p => `<li>${p}</li>`).join("") +
+                    `</ul>`
+                );
+            } else {
+                $("#metricReasoning").html("<em>No reasoning provided</em>");
+            }
+
+            // Evidence highlighted
+            $("#metricEvidence").html(
+                metric.Evidence
+                    ? `<div class="alert alert-warning mb-3"><strong>Evidence:</strong> ${metric.Evidence}</div>`
+                    : `<div class="alert alert-secondary">No evidence available</div>`
+            );
+
+            // Dropdown preselect
+            //$("#metricSelector").val(key);
+        }
+
+        // Initial
+        //showMetric(activeKey);
+
+        // Change handler
+        selector.off("change").on("change", function () {
+            showMetric(this.value);
+        });
+
+        $("#metricsModal").modal("show");
+    }
+
+    function openMetricModal(metrics, activeKey, clickEvent) {
+        buildMetricsModal(metrics, activeKey);
+
+        const modal = $("#metricsModal");
+        const dialog = modal.find(".modal-dialog");
+
+        if (clickEvent) {
+            const topOffset = clickEvent.clientY + window.scrollY + 20; // 20px below click
+            dialog.css({
+                "margin-top": topOffset + "px",
+                "margin-left": "auto",
+                "margin-right": "auto"
+            });
+        }
+
+        modal.modal("show");
+    }
+
+    $(".info-box").on("click", function (e) {
+        const metricKey = $(this).find(".info-box-text").text().replace(/\s+/g, "");
+        openMetricModal(claimMetricsData, metricKey, e);
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+        @if (Model.ClaimType == ClaimType.Fnol)
+        {
+            @:refreshClaimMetrics();
+        }
+    });
+</script>

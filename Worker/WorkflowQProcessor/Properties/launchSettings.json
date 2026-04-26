@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Workflow": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "devtest"
+      }
+    }
+  }
+}

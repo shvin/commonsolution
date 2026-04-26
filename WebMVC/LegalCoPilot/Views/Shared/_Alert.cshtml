@@ -1,0 +1,13 @@
+@* Views/Shared/_Alert.cshtml
+   Reusable alert block used inside _CaseDetail.cshtml.
+   Model: MyLexPilot.Models.Alert *@
+@model LegalCoPilot.Models.Alert
+
+@{
+    var icon = (Model.Type is "danger" or "warning") ? "⚠" : "ℹ";
+}
+
+<div class="al al-@Model.Type">
+    <span>@icon</span>
+    <span>@Model.Message</span>
+</div>

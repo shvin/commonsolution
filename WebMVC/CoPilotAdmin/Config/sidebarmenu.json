@@ -1,0 +1,54 @@
+{
+  "appName": "CoPilot Admin",
+  "appIcon": "shield-check",
+
+  "sections": [
+    {
+      "header": "CASE MANAGEMENT",
+      "visibleWhen": "NoCaseContext",
+      "items": [
+        {
+          "text": "Home",
+          "icon": "briefcase",
+          "controller": "Home",
+          "action": "Index",
+          "actions": "Index"
+        },
+        {
+          "text": "Create Case",
+          "icon": "file-plus",
+          "controller": "LegalAssistant",
+          "action": "NewCase"
+        }
+      ]
+    },
+    {
+      "header": "AI MODULES",
+      "visibleWhen": "NoCaseContext",
+      "items": [
+        {
+          "text": "Smart Case Setup",
+          "icon": "sparkles",
+          "controller": "LegalAssistant",
+          "action": "Upload"
+        },
+        {
+          "text": "Legal Assistant",
+          "icon": "message-square",
+          "controller": "LegalAssistant",
+          "action": "Chat"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Back to Cases",
+          "icon": "arrow-left",
+          "url": "/cases"
+        }
+      ],
+      "visibleWhen": "HasCaseContext"
+    }
+  ]
+}

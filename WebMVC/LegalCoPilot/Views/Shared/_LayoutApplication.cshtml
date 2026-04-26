@@ -1,0 +1,688 @@
+﻿@using System.Security.Principal
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using Microsoft.AspNetCore.Http
+@* @using CS.WebMVC.Shared.UI.Helpers  @* 👈 Added your Helper Namespace *@
+@using CS.WebMVC.Shared.WebShell.Helpers
+ *@@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+
+@inject IHttpContextAccessor HttpContextAccessor
+
+@{
+    ViewData["Title"] = "Welcome";
+    var chatId = ViewData["ChatId"] ?? Guid.NewGuid().ToString();
+    var pageContext = ViewData["PageContext"] ?? "Default";
+    //var caseId = ViewContext.RouteData.Values["casePublicId"]?.ToString();
+    var caseId = ViewData["CaseId"]?.ToString() ?? ViewContext.RouteData.Values["casePublicId"]?.ToString();
+    var user = HttpContextAccessor.HttpContext?.User;
+    var name = user?.Identity?.Name ?? "User";
+    var isAuthenticated = user?.Identity?.IsAuthenticated ?? false;
+    var path = Context.Request.Path.Value?.ToLower() ?? "";
+    var isCaseSetupAgent = path.Contains("/casesetupagent/");
+    var caseNavDisabledClass = isCaseSetupAgent ? "disabled-nav" : "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="x-ua-compatible" content="ie=edge" />
+
+    <title>LEXPilot | AI Assistant</title>
+
+    <!-- STYLES -->
+    <styles>
+        <!-- Google Fonts -->
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+        <!-- Font Awesome -->
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+        <!-- AdminLTE Theme style -->
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
+
+        <!-- Lucide Icons -->
+        <script src="https://unpkg.com/lucide@latest"></script>
+
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+        <!-- FilePond CSS -->
+        <link href="https://unpkg.com/filepond/dist/filepond.css" rel="stylesheet">
+        <link href="https://unpkg.com/filepond@4.32.7/dist/filepond.css" rel="stylesheet" />
+        <link href="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css" rel="stylesheet">
+
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf_viewer.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" integrity="sha384-xOolHFLEh07PJGoPkLv1IbcEPTNtaed2xpHsD9ESMhqIYd0nLMwNLD69Npy4HI+N" crossorigin="anonymous">
+
+        <link href="https://unpkg.com/tabulator-tables@5.4.4/dist/css/tabulator_bootstrap3.min.css" rel="stylesheet">
+    </styles>
+
+    <style>
+        :root {
+            --primary-color: #1967d2;
+            --secondary-color: #5f6368;
+        }
+
+        body {
+            background-color: #fff;
+            font-family: 'Inter', 'Roboto', 'Source Sans Pro', sans-serif; /* Prioritized Inter */
+            overflow: hidden;
+        }
+
+        .layout-header-height {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #dadce0;
+            box-sizing: border-box;
+            background-color: #fff;
+            width: 100%;
+            flex-shrink: 0;
+        }
+        .main-sidebar {
+            background-color: #fff !important;
+            border-right: 1px solid #dadce0;
+            box-shadow: none !important;
+            padding: 0 !important;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1038;
+            overflow: hidden !important;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            color: var(--primary-color) !important;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            height: 60px;
+            width: 100%;
+            padding: 0 1.5rem;
+            border-bottom: 1px solid #dadce0;
+            text-decoration: none;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+
+            .navbar-brand:hover {
+                color: var(--primary-color) !important;
+            }
+
+        .sidebar-flex-container {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 60px);
+            overflow: hidden;
+        }
+
+        .sidebar-menu-scroll {
+            flex-grow: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 1rem;
+        }
+
+        .sidebar-footer-static {
+            flex-shrink: 0;
+            background-color: #fff;
+            padding: 10px 1rem;
+            border-top: 1px solid transparent;
+        }
+
+        /* --- CUSTOM NAV STYLING --- */
+        .nav-sidebar .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px !important;
+            color: var(--secondary-color) !important;
+            text-decoration: none;
+            border-radius: 8px !important;
+            margin-bottom: 4px !important;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: background 0.2s, color 0.2s;
+            height: auto;
+        }
+            /* Hover State */
+            .nav-sidebar .nav-link:hover {
+                background-color: #f1f5f9 !important;
+                color: var(--primary-color) !important;
+            }
+            /* Active State - Matches Helper Return Value "active" */
+            .nav-sidebar .nav-link.active {
+                background-color: #eff6ff !important;
+                color: var(--primary-color) !important;
+                font-weight: 600 !important;
+                box-shadow: none !important;
+            }
+            /* Icon Styling */
+            .nav-sidebar .nav-link i,
+            .nav-sidebar .nav-link svg {
+                margin-right: 12px !important;
+                width: 18px;
+                font-size: 1rem;
+                text-align: center;
+                color: inherit;
+            }
+
+            .nav-sidebar .nav-link p {
+                min-width: 0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                margin: 0;
+                flex: 1;
+            }
+
+        .nav-header {
+            color: #9aa0a6;
+            font-size: 0.75rem;
+            font-weight: bold;
+            padding-left: 15px;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .user-avatar-circle {
+            width: 24px;
+            height: 24px;
+            background-color: #0288d1;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 500;
+            font-size: 12px;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        .content-wrapper {
+            background-color: #fff;
+            display: flex;
+            flex-direction: row;
+            height: 100vh;
+            margin-left: 250px;
+            transition: margin-left .3s ease-in-out;
+        }
+
+        /* Responsive Overrides */
+        @@media (max-width: 991px) {
+            .content-wrapper,
+            body.sidebar-collapse .content-wrapper,
+            body.sidebar-open .content-wrapper {
+                margin-left: 0 !important;
+                flex-direction: column;
+                overflow: hidden !important;
+                height: 100vh;
+            }
+        }
+
+        @@media (min-width: 992px) {
+            body.sidebar-collapse .content-wrapper {
+                margin-left: 4.6rem !important;
+            }
+
+            body.sidebar-collapse .main-sidebar:not(:hover) .nav-link p,
+            body.sidebar-collapse .main-sidebar:not(:hover) .nav-header,
+            body.sidebar-collapse .main-sidebar:not(:hover) .brand-text,
+            body.sidebar-collapse .main-sidebar:not(:hover) .user-avatar-circle + p {
+                display: none !important;
+            }
+
+            body.sidebar-collapse .main-sidebar:not(:hover) .nav-link {
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+                justify-content: center !important;
+                width: 4.6rem;
+                margin-left: -1rem;
+            }
+
+            body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand {
+                font-size: 0;
+                justify-content: center !important;
+            }
+
+                body.sidebar-collapse .main-sidebar:not(:hover) .navbar-brand svg {
+                    font-size: 1.5rem;
+                    margin-right: 0;
+                }
+
+            body.sidebar-collapse .main-sidebar:not(:hover) .nav-link i.nav-icon {
+                margin-right: 0 !important;
+            }
+        }
+
+        .dropdown-menu {
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+            font-size: 0.95rem;
+        }
+
+        .dropdown-item .emoji {
+            min-width: 1.5rem;
+            text-align: center;
+            line-height: 1;
+        }
+
+        .cs-overlay-host {
+            position: relative;
+        }
+
+        .cs-spinner-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.65);
+            backdrop-filter: blur(2px);
+            z-index: 999;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding-top: 40px;
+        }
+
+        .cs-spinner-overlay.sticky {
+            position: sticky;
+            top: 0;
+            min-height: 20px;
+            background: transparent;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .cs-spinner-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1.25rem 1.5rem;
+            /* border-radius: 10px; */
+            background: #ffffff;
+            /* box-shadow: 0 8px 30px rgba(0,0,0,0.08); */
+        }
+
+        .cs-spinner-text {
+            font-size: 0.85rem;
+            color: #6b7280;
+        }
+    </style>
+    <style>
+        .nav-link.disabled-nav {
+            pointer-events: none;
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .nav-link.disabled-nav i,
+        .nav-link.disabled-nav svg {
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body data-chatid="@chatId"
+      data-pagecontext="@pageContext"
+      data-caseid="@caseId"
+      class="hold-transition sidebar-mini layout-fixed">
+
+    <div class="wrapper">
+
+        <!-- 1. LEFT SIDEBAR -->
+        <aside class="main-sidebar">
+            <a class="navbar-brand" href="#">
+                @* <i data-lucide="shield-check" stroke-width="2.5"></i> *@
+                <img src="~/img/mylexpilot-cgpt-blue.png" alt="LexPilot Logo" class="brand-image" style="opacity:\.8; width:45px; height:auto">
+                MyLEXPilot
+            </a>
+
+            <div class="sidebar-flex-container">
+                <nav class="sidebar-menu-scroll">
+                    <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
+
+                        @if (string.Equals(pageContext, "NotCaseDetails"))
+                        {
+                            <!-- CASE MANAGEMENT HEADER -->
+                            <li class="nav-header">CASE MANAGEMENT</li>
+
+                            <!-- Item 1: My Cases -->
+                            <li class="nav-item">
+                                <a asp-controller="LegalAssistant" asp-action="Index"
+                                   class="nav-link @Url.MakeActiveClass("LegalAssistant", "Index,CaseDetails")">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></svg>
+                                    <p>My Cases</p>
+                                </a>
+                            </li>
+
+                            <!-- Item 2: Create Case -->
+                            <li class="nav-item">
+                                <a asp-controller="LegalAssistant" asp-action="NewCase"
+                                   class="nav-link @Url.MakeActiveClass("LegalAssistant", "NewCase")">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M9 15h6" /><path d="M12 18v-6" /></svg>
+                                    <p>Create Case</p>
+                                </a>
+                            </li>
+
+                            <!-- AI MODULES HEADER -->
+                            <li class="nav-header">AI Modules</li>
+
+                            <!-- Item 3: Process Case Document -->
+                            <li class="nav-item">
+                                <a asp-controller="LegalAssistant" asp-action="Upload"
+                                   class="nav-link @Url.MakeActiveClass("LegalAssistant", "Upload")">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" /></svg>
+                                    <p>Smart Case Setup</p>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a asp-controller="Drafting" asp-action="New"
+                                   class="nav-link @Url.MakeActiveClass("Drafting", "New")">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" /></svg>
+                                    <p>Legal Drafting</p>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a asp-controller="LegalAssistant" asp-action="Chat"
+                                   class="nav-link @Url.MakeActiveClass("LegalAssistant", "Chat")">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" /></svg>
+                                    <p>Legal Assistant</p>
+                                </a>
+                            </li>
+                        }
+                        @if (string.Equals(pageContext, "CaseDetails"))
+                        {
+                            <!-- Back to Cases : ALWAYS ENABLED -->
+                            <li class="nav-item mb-3">
+                                <a class="nav-link bg-light text-dark border"
+                                   href="/cases"
+                                   style="font-weight: 600;">
+                                    <i data-lucide="arrow-left"></i>
+                                    <p>Back to Cases</p>
+                                </a>
+                            </li>
+
+                            <!-- Case Assistant -->
+                            <li class="nav-item">
+                                <a asp-controller="LegalAssistant"
+                                   asp-action="CaseDetails"
+                                   asp-route-casePublicId="@caseId"
+                                   class="nav-link @Url.MakeActiveClass("LegalAssistant", "CaseDetails") @caseNavDisabledClass"
+                                   title="@(isCaseSetupAgent ? "Case setup is in progress" : "")">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                                         viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                                    </svg>
+                                    <p>Case Assistant</p>
+                                </a>
+                            </li>
+
+                            <!-- Case Notes -->
+                            <li class="nav-item">
+                                <a href="@(isCaseSetupAgent ? "javascript:void(0)" : $"{caseId}/diary")"
+                                   class="nav-link @Url.MakeActiveClass("LegalAssistant", "Diary") @caseNavDisabledClass"
+                                   title="@(isCaseSetupAgent ? "Case setup is in progress" : "")">
+                                    <i data-lucide="book-open-text"></i>
+                                    <p>Case Notes</p>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </nav>
+
+                <div class="border-top sidebar-footer-static">
+                    <ul class="nav nav-pills nav-sidebar flex-column">
+                        @if (User.Identity is not null && User.Identity.IsAuthenticated)
+                        {
+                            string fName = User.Claims?.FirstOrDefault(x => x.Type.Equals("family_name", StringComparison.OrdinalIgnoreCase))?.Value;
+                            string gName = User.Claims?.FirstOrDefault(x => x.Type.Equals("given_name", StringComparison.OrdinalIgnoreCase))?.Value;
+
+                            string userName = User.Identity.Name;
+                            string avatartName = "";
+
+                            @if (string.IsNullOrEmpty(fName) || string.IsNullOrEmpty(gName))
+                            {
+                                avatartName = userName.Substring(0, 2);
+                            }
+                            else
+                            {
+                                avatartName = string.Concat(@gName.Substring(0, 1), @fName.Substring(0, 1));
+                            }
+                            <!-- User Avatar Dropup -->
+                            <li class="nav-item mt-1 dropup">
+                                <!-- Toggle Link -->
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+                                    <div class="user-avatar-circle">@avatartName</div>
+                                    <p>@User.Identity.Name</p>
+                                </a>
+
+                                <!-- The Popup Menu -->
+                                <ul class="dropdown-menu">
+                                    <a asp-controller="Account" asp-action="Logout"
+                                       class="dropdown-item d-flex align-items-center py-2">
+                                        <span class="emoji" style="font-size: 1.0rem; margin-right: 8px;">🔓</span>
+                                        <span>Sign out</span>
+                                    </a>
+                                </ul>
+                            </li>
+                        }
+                    </ul>
+                </div>
+
+            </div>
+        </aside>
+
+        <div class="content-wrapper">
+
+            <!-- SignalR (early, non-blocking) -->
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+            @* <script>
+                (function () {
+
+                    if (window.__signalrStarted) return;
+                    window.__signalrStarted = true;
+
+                    console.log("🚀 SignalR init at", performance.now());
+
+                    window.startSignalR = function () {
+
+                        const body = document.body;
+                        if (!body) {
+                            setTimeout(window.startSignalR, 50);
+                            return;
+                        }
+
+                        const chatId = body.dataset.chatid;
+                        const pageContext = body.dataset.pagecontext;
+                        const caseId = body.dataset.caseid;
+
+                        // Only start SignalR on pages that actually have chat
+                        if (!chatId) {
+                            return;
+                        }
+
+                        window.connection = new signalR.HubConnectionBuilder()
+                            .withUrl("/chathub", {
+                                transport: signalR.HttpTransportType.WebSockets,
+                                skipNegotiation: true
+                            })
+                            .withAutomaticReconnect()
+                            .build();
+
+                        window.connection.start()
+                            .then(() =>
+                                window.connection.invoke("JoinChat", chatId, pageContext, caseId)
+                            )
+                            .catch(err => console.error("SignalR error:", err));
+                    };
+
+                    // Start immediately after HTML parse
+                    window.startSignalR();
+
+                })();
+            </script> *@
+            
+            <script>
+                (function () {
+
+                    // Step 1 — Prevent duplicate initialization
+                    // Prevent double initialization (SPA / partial reload safety)
+                    if (window.__signalrStarted) return;
+
+                    window.__signalrStarted = true;
+
+                    console.log("🚀 SignalR init at", performance.now());
+
+                    // Global state (explicit and intentional)
+                    window.connection = null;
+                    window.connectionReadyResolved = false;
+                    window.pendingChatMessages = [];
+
+                    // Public promise: pages wait on THIS, nothing else
+                    window.connectionReady = new Promise((resolve, reject) => {
+
+                        // Step 2 — Read body attributes
+                        const body = document.body;
+                        const chatId = body?.dataset.chatid;
+                        const pageContext = body?.dataset.pagecontext;
+                        const caseId = body?.dataset.caseid;
+
+                        // Page does not support chat
+                        if (!chatId) {
+                            console.log("ℹ️ No chat on this page");
+                            resolve(null);
+                            return;
+                        }
+
+                        // Step 3 — Build connection
+                        // Build connection (NO side effects yet: Connection is not started yet)
+                        const conn = new signalR.HubConnectionBuilder()
+                            .withUrl("/chathub", {
+                                transport: signalR.HttpTransportType.WebSockets,
+                                skipNegotiation: true
+                            })
+                            .withAutomaticReconnect()
+                            .build();
+
+                        // Expose connection ONCE
+                        window.connection = conn;
+
+                        // Step 4 — Start SignalR
+                        // Start SignalR
+                        conn.start()
+                            // Step 5 — After connection starts
+                            .then(() => conn.invoke("JoinChat", chatId, pageContext, caseId))
+                            // SignalR Calls the Hub: This is the first time the server hub method is called.
+                            .then(() => {
+                                console.log("✅ SignalR connected");
+                                window.connectionReadyResolved = true;
+                                resolve(conn);
+
+                                // 🔥 Flush any queued messages
+                                flushPendingMessages();
+                            })
+                            .catch(err => {
+                                console.error("❌ SignalR failed", err);
+                                reject(err);
+                            });
+                    });
+
+                    // -------- Helpers (layout-owned) --------
+
+                    async function flushPendingMessages() {
+                        if (!window.connectionReadyResolved) return;
+                        if (!window.pendingChatMessages.length) return;
+
+                        const conn = await window.connectionReady;
+                        if (!conn) return;
+
+                        while (window.pendingChatMessages.length > 0) {
+                            const payload = window.pendingChatMessages.shift();
+                            sendPayloadInternal(conn, payload);
+                        }
+                    }
+
+                    async function sendPayloadInternal(conn, payload) {
+                        const body = document.body;
+
+                        try {
+                            await conn.invoke(
+                                "StreamAIResponse",
+                                body.dataset.chatid,
+                                payload.question,
+                                payload.uid
+                            );
+                        } catch (err) {
+                            console.error("❌ Failed to send queued message", err);
+                        }
+                    }
+
+                    // Expose ONE safe send function for pages
+                    window.sendChatPayload = function (payload) {
+                        if (!window.connectionReadyResolved) {
+                            window.pendingChatMessages.push(payload);
+                            console.log("⏳ Message queued (SignalR not ready)");
+                            return;
+                        }
+
+                        window.connectionReady.then(conn => {
+                            if (!conn) return;
+                            sendPayloadInternal(conn, payload);
+                        });
+                    };
+
+                })();
+            </script>
+
+            @RenderBody()
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            
+            const caseId = document.body.getAttribute("data-caseid");
+
+        });
+    </script>
+
+    <script>
+        lucide.createIcons();
+    </script>
+
+    <!-- SCRIPTS -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+    <script src="https://unpkg.com/tabulator-tables@5.4.4/dist/js/tabulator.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+
+    <!-- FilePond -->
+    <script src="https://unpkg.com/filepond@4.32.7/dist/filepond.js"></script>
+    <script src="https://unpkg.com/filepond-plugin-file-validate-type/dist/filepond-plugin-file-validate-type.js"></script>
+    <script src="https://unpkg.com/filepond-plugin-file-validate-size/dist/filepond-plugin-file-validate-size.js"></script>
+
+    <!-- SignalR -->
+    <script src="https://cdn.jsdelivr.net/gh/JDMcKinstry/JavaScriptDateFormat@master/dateFormat.min.js"></script>
+
+    <!-- Custom Scripts -->
+    <script src="~/js/filepond-uploader.js"></script>
+    <script src="~/js/SpinnerService.js"></script>
+    <script src="~/js/DialogService.js"></script>
+    <script src="~/js/ai-chat/ai-chat.v1.0.0.js"></script>
+
+    <script type="module" src="~/js/pdf-bootstrap.js"></script>
+
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

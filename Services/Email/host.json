@@ -1,0 +1,16 @@
+﻿{
+  "version": "2.0",
+  "extensions": {
+    "serviceBus": {
+      "messageHandlerOptions": {
+        "maxConcurrentCalls": 16,
+        "autoComplete": false,
+        "maxAutoRenewDuration": "00:05:00"
+      },
+      "batchOptions": {
+        "maxMessageCount": 10,
+        "operationTimeout": "00:01:00"
+      }
+    }
+  }
+}

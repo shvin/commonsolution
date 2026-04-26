@@ -1,0 +1,299 @@
+﻿/* ==========================================================
+   Compact Header & Footer + Full-Height Flex Layout
+   For layout-top-nav + fixed navbar + fixed footer
+   ========================================================== */
+
+/* --- General background overrides --- */
+html, body {
+    height: 100%;
+    background-color: #fff !important;
+}
+
+body {
+    background-color: #fff !important;
+}
+
+.content-wrapper {
+    background-color: #fff !important;
+}
+
+/* --- Wrapper and flex layout adjustments --- */
+.wrapper {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Make content area fill viewport below header */
+.content-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0 !important; /* kill AdminLTE calc */
+    padding-bottom: 45px; /* matches footer height */
+}
+
+/* Ensure content fills the wrapper space */
+.content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+}
+
+    /* Keep container tall too */
+    .content > .container-fluid {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+/* ==========================================================
+   Compact NAVBAR / HEADER (layout-top-nav)
+   ========================================================== */
+
+.layout-top-nav .main-header.navbar {
+    min-height: 42px !important;
+    padding: 0 0.5rem !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+
+.layout-top-nav .brand-link {
+    height: 42px !important;
+    line-height: 42px !important;
+    padding: 0 10px !important;
+    display: flex;
+    align-items: center;
+}
+
+.layout-top-nav .brand-image {
+    height: 28px !important;
+    margin-top: -0.2rem !important;
+    margin-right: .3rem !important;
+    border-radius: 50%;
+}
+
+.layout-top-nav .navbar-nav > .nav-item > .nav-link {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+    line-height: 1.2 !important;
+    font-size: 0.95rem;
+}
+
+.layout-top-nav .navbar-toggler {
+    padding: 0.15rem 0.4rem !important;
+    font-size: 1rem !important;
+}
+
+.layout-top-nav .navbar-nav .dropdown-menu {
+    margin-top: 0.4rem !important;
+}
+
+/* Align content with reduced navbar height */
+.layout-top-nav.layout-navbar-fixed .wrapper .content-wrapper {
+    padding-top: 42px !important;
+}
+
+/* Slightly taller on mobile for touch targets */
+@media (max-width: 575.98px) {
+    .layout-top-nav .main-header.navbar {
+        min-height: 46px !important;
+    }
+
+    .layout-top-nav.layout-navbar-fixed .wrapper .content-wrapper {
+        padding-top: 46px !important;
+    }
+}
+
+/* ==========================================================
+   Compact FOOTER (fixed)
+   ========================================================== */
+
+.main-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 36px; /* compact footer height */
+    line-height: 36px;
+    padding: 0 20px;
+    background: #fff;
+    border-top: 1px solid #dee2e6;
+    z-index: 1030;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+}
+
+.layout-top-nav.layout-footer-fixed .wrapper .content-wrapper {
+    padding-bottom: 36px !important; /* match footer height */
+}
+
+/* ==========================================================
+   Equal-height row & card helpers
+   ========================================================== */
+
+.row.equal-height {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+}
+
+    .row.equal-height > [class*="col-"] {
+        display: flex;
+        min-height: 0;
+    }
+
+section.connectedSortable {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.row.equal-height .card {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.row.equal-height .card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* ==========================================================
+   Utilities
+   ========================================================== */
+
+.hidden {
+    display: none !important;
+}
+
+/* Link colors inside footer */
+.main-footer strong a {
+    color: #007bff;
+    text-decoration: none;
+}
+
+    .main-footer strong a:hover {
+        text-decoration: underline;
+    }
+
+/* ==========================================================
+   🧩 Navbar alignment fix
+   ========================================================== */
+
+/* Center all nav items vertically within reduced navbar */
+.layout-top-nav .main-header.navbar .navbar-nav > .nav-item > .nav-link {
+    display: flex;
+    align-items: center;
+    height: 42px; /* match navbar height */
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1 !important;
+}
+
+/* Also align brand & toggler */
+.layout-top-nav .main-header.navbar .navbar-brand,
+.layout-top-nav .main-header.navbar .navbar-toggler {
+    display: flex;
+    align-items: center;
+    height: 42px;
+}
+
+/* ==========================================================
+   🧩 Remove top white space before page content
+   ========================================================== */
+
+/* AdminLTE adds padding-top for fixed navbar; we already handle it */
+.layout-top-nav.layout-navbar-fixed .wrapper .content-wrapper {
+    padding-top: 42px !important; /* exact header height */
+}
+
+/* Kill any extra margin from .content or .container-fluid */
+.content,
+.content > .container-fluid {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+/* Optional: tighten default AdminLTE body spacing */
+.content-wrapper {
+    background-color: #f8f9fc !important; /* your gray body color */
+}
+
+/* ==========================================================
+   ✨ Final compact alignment fix for layout-top-nav
+   ========================================================== */
+
+/* 1️⃣ Tighten up the content-wrapper spacing */
+.layout-top-nav.layout-navbar-fixed .wrapper .content-wrapper {
+    padding-top: 44px !important; /* match true navbar height including border */
+}
+
+/* 2️⃣ Kill leftover spacing above page headers or content */
+.content-wrapper > .content,
+.content-wrapper > .content-header {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+/* AdminLTE sometimes inserts a .content-header automatically */
+.content-header {
+    background: transparent !important;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+}
+
+/* 3️⃣ Optional: make "Home" titles sit closer but not touching navbar */
+.content > .container-fluid > h1,
+.content > .container-fluid > .page-title {
+    margin-top: 0.5rem !important;
+}
+
+/* OLD — remove , .layout-top-nav .navbar-toggler from here */
+.layout-top-nav .navbar-nav > .nav-item > .nav-link,
+.layout-top-nav .navbar-brand /*, .layout-top-nav .navbar-toggler */ {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1 !important;
+}
+
+/* Use margin (not padding) to offset content under the fixed top-nav */
+.layout-top-nav.layout-navbar-fixed .wrapper .content-wrapper {
+    padding-top: 0 !important; /* kill the extra space */
+    margin-top: 44px !important; /* match your compact header height */
+}
+
+/* If you keep a taller mobile header, mirror that here */
+@media (max-width: 575.98px) {
+    .layout-top-nav.layout-navbar-fixed .wrapper .content-wrapper {
+        margin-top: 48px !important; /* match mobile header height */
+    }
+}
+
+/* Hide toggler on desktop (≥ 768px) */
+@media (min-width: 768px) {
+    .layout-top-nav .main-header .navbar-toggler {
+        display: none !important;
+    }
+}
+
+/* Show toggler on mobile (< 768px) and keep compact sizing */
+@media (max-width: 767.98px) {
+    .layout-top-nav .main-header .navbar-toggler {
+        display: flex !important; /* let it appear only on mobile */
+        align-items: center;
+        height: 44px; /* match navbar height */
+        padding: 0.15rem 0.4rem !important;
+        font-size: 1rem !important;
+    }
+}

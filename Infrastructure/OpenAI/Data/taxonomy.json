@@ -1,0 +1,190 @@
+{
+  "DocumentTaxonomy": [
+    {
+      "Id": 1,
+      "Name": "Agreements & Contracts",
+      "Icon": "📄",
+      "Description": "Define relationships, obligations, rights",
+      "Examples": [
+        "NDA",
+        "MSA",
+        "Lease",
+        "Employment contract",
+        "Vendor agreement",
+        "Shareholder agreement",
+        "Loan agreement",
+        "M&A agreement"
+      ],
+      "KeyTraits": [
+        "Clauses",
+        "Obligations",
+        "Parties",
+        "Terms & conditions"
+      ]
+    },
+    {
+      "Id": 2,
+      "Name": "Court & Litigation Documents",
+      "Icon": "⚖️",
+      "Description": "Generated during active legal disputes",
+      "Examples": [
+        "Petition / complaint",
+        "Written statement",
+        "AffIdavit",
+        "Judgment",
+        "Court order",
+        "Arbitral award"
+      ],
+      "KeyTraits": [
+        "Case facts",
+        "Arguments",
+        "Relief sought",
+        "Court metadata"
+      ]
+    },
+    {
+      "Id": 3,
+      "Name": "Corporate & Compliance",
+      "Icon": "🏛️",
+      "Description": "Regulatory and governance documents",
+      "Examples": [
+        "Incorporation docs",
+        "Board resolution",
+        "Share certificate",
+        "Compliance filing",
+        "Annual report"
+      ],
+      "KeyTraits": [
+        "Structured data",
+        "Entity info",
+        "Dates & filings"
+      ]
+    },
+    {
+      "Id": 4,
+      "Name": "Financial & Transactional",
+      "Icon": "💰",
+      "Description": "Money-related records and evIdence",
+      "Examples": [
+        "Invoice",
+        "Insurance claim",
+        "Bank statement",
+        "Payment receipt"
+      ],
+      "KeyTraits": [
+        "Amounts",
+        "Dates",
+        "Parties",
+        "Supporting evIdence"
+      ]
+    },
+    {
+      "Id": 5,
+      "Name": "EvIdence & Supporting Docs",
+      "Icon": "🧾",
+      "Description": "Auxiliary material that supports claims",
+      "Examples": [
+        "Emails",
+        "Photographs",
+        "Medical reports",
+        "Chat transcripts",
+        "Expert opinions"
+      ],
+      "KeyTraits": [
+        "Unstructured",
+        "Context-dependent",
+        "Requires interpretation"
+      ]
+    },
+    {
+      "Id": 6,
+      "Name": "Intellectual Property",
+      "Icon": "⚙️",
+      "Description": "Ownership and rights over creations",
+      "Examples": [
+        "Patent",
+        "Trademark",
+        "Copyright filing",
+        "IP license agreement"
+      ],
+      "KeyTraits": [
+        "Ownership",
+        "Scope of rights",
+        "Jurisdiction"
+      ]
+    },
+    {
+      "Id": 7,
+      "Name": "Personal, Identity & Property",
+      "Icon": "🪪",
+      "Description": "Who you are or what you own",
+      "Examples": [
+        "Will / testament",
+        "Aadhaar / Passport",
+        "Birth certificate",
+        "Power of attorney"
+      ],
+      "KeyTraits": [
+        "Identity",
+        "Ownership",
+        "Legal valIdity"
+      ]
+    },
+    {
+      "Id": 8,
+      "Name": "Real Estate & Land Records",
+      "Icon": "🏠",
+      "Description": "Property transactions and title docs",
+      "Examples": [
+        "Sale deed",
+        "Title search report",
+        "Encumbrance certificate",
+        "Mutation record",
+        "RERA filing",
+        "Development agreement"
+      ],
+      "KeyTraits": [
+        "Property details",
+        "Chain of title",
+        "Govt registration"
+      ]
+    },
+    {
+      "Id": 9,
+      "Name": "Notices & Pre-litigation",
+      "Icon": "📢",
+      "Description": "Formal communications before dispute",
+      "Examples": [
+        "Legal notice",
+        "Demand letter",
+        "Cease & desist",
+        "Sec 138 NI Act notice",
+        "Sec 80 CPC notice"
+      ],
+      "KeyTraits": [
+        "Pre-litigation",
+        "Demand / claim",
+        "Statutory deadline"
+      ]
+    },
+    {
+      "Id": 10,
+      "Name": "Regulatory & Government",
+      "Icon": "🏢",
+      "Description": "State/authority-issued orders and permits",
+      "Examples": [
+        "Tax assessment",
+        "GST order",
+        "SEBI / RBI circular",
+        "Show cause notice",
+        "License / permit",
+        "Environmental clearance"
+      ],
+      "KeyTraits": [
+        "Govt authority",
+        "Statutory basis",
+        "Compliance action"
+      ]
+    }
+  ]
+}

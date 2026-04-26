@@ -1,0 +1,759 @@
+﻿@using CS.Services.LegalGenie.Entities;
+@using Newtonsoft.Json;
+@model IEnumerable<LegalCaseEntity>;
+
+@{
+    ViewData["Title"] = "Home Page";
+    var casesJson = JsonConvert.SerializeObject(Model);
+    // Razor generates a strongly typed property named Model (capital M) 
+    // based on the @model directive at the top.
+}
+
+<link rel="stylesheet" href="~/css/index.css">
+
+<style>
+
+    .card {
+        box-shadow: none !important; /* remove shadow */
+        border: 1px solid #dee2e6; /* keep Bootstrap’s default border */
+    }
+
+    /* allow horizontal overflow inside the right card’s content area */
+    #card-right-tabs .card-body,
+    #card-right-tabs .card-body .tab-content {
+        overflow-x: visible; /* <-- stop clipping x-scroll */
+    }
+
+    .card-header {
+        padding: .25rem .5rem; /* reduce vertical & horizontal padding */
+        min-height: unset; /* remove min-height if AdminLTE sets one */
+    }
+
+        .card-header .card-title {
+            font-size: .9rem; /* optional: smaller title text */
+            line-height: 1.2; /* tighter spacing */
+        }
+
+    .nav-tabs .nav-link {
+        padding: .25rem .75rem; /* tighter tabs */
+        font-size: 0.9rem; /* slightly smaller text */
+    }
+    /* Remove default borders */
+    .nav-tabs {
+        border-bottom: none;
+    }
+
+        .nav-tabs .nav-link {
+            border: none !important;
+            background: transparent; /* flat look */
+            color: #495057; /* normal text color */
+        }
+
+            /* Active tab: blue underline */
+            .nav-tabs .nav-link.active {
+                border: none !important;
+                border-bottom: 2px solid #007bff; /* blue underline */
+                color: #007bff; /* active text color */
+                font-weight: 600; /* optional: bold text */
+            }
+
+            /* Hover state: subtle tint */
+            .nav-tabs .nav-link:hover {
+                color: #0056b3;
+            }
+
+    #sendButton {
+        background-color: #e9ecef; /* light grey */
+        border: none; /* optional: remove bootstrap border */
+        height: 38px;
+        width: 42px;
+        border-radius: 25%; /* makes it circular */
+        transition: background-color 0.2s ease;
+    }
+
+        #sendButton:hover {
+            background-color: #bdbdbd; /* medium grey */
+        }
+
+    #legalQuestionsGrid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr); /* exactly 3 columns */
+        gap: 1rem;
+    }
+
+    @@media (max-width: 992px) { /* for tablets and smaller */
+        #legalQuestionsGrid {
+            grid-template-columns: repeat(2, 1fr); /* 2 columns */
+        }
+    }
+
+    @@media (max-width: 576px) { /* for mobile */
+        #legalQuestionsGrid {
+            grid-template-columns: 1fr; /* single column */
+        }
+    }
+    /* Example chips */
+    .examples-strip {
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: .25rem;
+    }
+
+    .example-chip {
+        display: flex;
+        align-items: center;
+        padding: .25rem .5rem;
+        border-radius: 999px;
+        font-size: .7rem;
+        cursor: pointer;
+        background: var(--chip-bg);
+        color: var(--chip-text);
+        border: 1px solid #e0e7ff;
+        transition: transform .06s ease-in-out;
+        line-height: 1.2;
+    }
+
+    .emoji-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-right: .4rem;
+        border-radius: 50%;
+        font-size: .9rem;
+    }
+
+    .example-chip:hover {
+        /* transform: scale(1.03); */
+    }
+
+    .example-chip:hover {
+        /* transform: translateY(-1px); */
+    }
+</style>
+
+<!-- Main row -->
+<div class="row equal-height">
+    <!-- Left col -->
+    <section id="sec-right-tabs" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 60%;">
+        <!-- DIRECT CHAT -->
+        <div class="card direct-chat direct-chat-primary flex-fill h-100" id="card-right-tabs">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between px-0">
+                <!-- LEFT: Tabs (desktop) / Dropdown (mobile) -->
+                <div class="d-flex align-items-center">
+                    <!-- Tabs for ≥ md -->
+                    <ul class="nav nav-tabs mb-0 d-none d-md-flex" id="custom-tabs-four-tab" role="tablist">
+                        <li class="nav-item">
+                            <a class="nav-link active" data-toggle="tab" href="#custom-tabs-four-home" role="tab"
+                               aria-controls="custom-tabs-four-home" aria-selected="true">
+                                📂 Cases
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" data-toggle="tab" href="#custom-tabs-four-profile" role="tab"
+                               aria-controls="custom-tabs-four-profile" aria-selected="false">
+                                📔 Diaries
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" data-toggle="tab" href="#custom-tabs-four-settings" role="tab"
+                               aria-controls="custom-tabs-four-settings" aria-selected="false">
+                                ⚙️ Settings
+                            </a>
+                        </li>
+                    </ul>
+
+                    <!-- Dropdown for < md -->
+                    <select id="tabSelectMobile" class="custom-select custom-select-sm d-md-none"
+                            style="min-width: 140px;">
+                        <option value="#custom-tabs-four-home" selected>Home</option>
+                        <option value="#custom-tabs-four-profile">Profile</option>
+                        <option value="#custom-tabs-four-settings">Settings</option>
+                    </select>
+                </div>
+
+                <!-- RIGHT: View Mode Switch -->
+                <div class="card-tools d-flex align-items-center flex-shrink-0 ml-auto pr-5" id="viewModeToggle" style="padding: .25rem .75rem; font-size: 0.9rem;">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="viewModeSwitch" checked>
+                        <label class="form-check-label" for="viewModeSwitch">
+                            Card View
+                            <i class="fas fa-info-circle ml-1 text-muted" data-toggle="tooltip" title="Toggle between Card View and Table View"></i>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <!-- /.card-header -->
+            <div class="card-body px-0">
+                <div class="tab-content" id="custom-tabs-four-tabContent">
+                    <div class="tab-pane  show active  direct-chat-messages px-0" id="custom-tabs-four-home" role="tabpanel" aria-labelledby="custom-tabs-four-home-tab">
+                        <!-- Conversations are loaded here -->
+                        <div class="">
+
+                            <!-- Cards View -->
+                            <div id="cardsView">
+                                <div style="padding-left: 15px; padding-right: 20px;">
+                                    <div class="row no-gutters" id="cardsContainer">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Table View (Hidden Initially) -->
+                            <div id="tableView" style="display:none;">
+                                <div class="card-body table-responsive p-0">
+                                    <div id="example-table-theme" style="padding-left: 15px; padding-right: 20px;">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/.direct-chat-messages-->
+                    </div>
+                    <div class="tab-pane   direct-chat-messages" id="custom-tabs-four-profile" role="tabpanel" aria-labelledby="custom-tabs-four-profile-tab">
+                        <div class="direct-chat-messages1">
+                            2-Mauris tincidunt mi at erat gravida, eget tristique urna bibendum. Mauris pharetra purus ut ligula tempor, et vulputate metus facilisis. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia Curae; Maecenas sollicitudin, nisi a luctus interdum, nisl ligula placerat mi, quis posuere purus ligula eu lectus. Donec nunc tellus, elementum sit amet ultricies at, posuere nec nunc. Nunc euismod pellentesque diam.
+                            It seems the lag and ghosting might be happening when switching tabs due to issues with the CSS setup. The .tab-pane classes may be causing content to overlap while transitioning, especially involving flex layouts or overflow settings. More specifically, the transition on opacity combined with flex display settings could cause both the current and previous pane to be visible for a brief moment. I'll need to adjust or optimize the transitions to fix this.
+
+                            It seems there could be issues with tab ghosting due to how the display: none works with .fade transitions in Bootstrap. The flex display on .tab-content might disrupt the expected behavior by not properly hiding the previous pane when switching tabs. Normally, the prior tab should be hidden via display:none, but the flex setup may be interfering with that. I'll need to adjust to ensure the previous tab is hidden properly.
+
+                            Even though .tab-pane uses display: none by default, the overlapping tab content may be caused by position issues within .direct-chat-messages, possibly due to position or floats. It’s also possible that the "show active" transition is causing a brief moment where both tabs are visible. The presence of multiple overflow elements might contribute as well. I’ll need to adjust the CSS to fully hide the previous tab content when switching.
+
+                            It looks like the issue could be due to the .direct-chat-messages class being added to .tab-pane. The overflow and flex styles could be conflicting with the Bootstrap fade transition, potentially causing the lag. Even though Bootstrap should hide inactive tabs, the .fade class might briefly show both tabs during the transition, causing ghosting. I’ll review this transition behavior.
+
+                            It seems the problem is caused by the fade class and its behavior with Bootstrap's tab transitions. Adding fade may briefly cause overlap during the tab switch, showing both old and new content. A simple fix would be to remove the .fade class or use customized CSS to hide inactive panes effectively by only displaying those with .show. Also, ensure animations and CSS transitions are smooth by avoiding layout recalculations, and consider removing excess JavaScript plugins or scripts to reduce strain.
+                        </div>
+                    </div>
+                    <div class="tab-pane " id="custom-tabs-four-settings" role="tabpanel" aria-labelledby="custom-tabs-four-settings-tab">
+                        <div class="direct-chat-messages">
+                            4
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- /.card-body -->
+        </div>
+        <!--/.direct-chat -->
+    </section>
+    
+    <!-- /.Left col -->
+    <!-- right col (We are only adding the ID to make the widgets sortable)-->
+    <section id="sec-left" class="col p-2 connectedSortable flex-grow-1" style="flex: 0 0 40%;">
+        <!-- DIRECT CHAT -->
+        <div class="card direct-chat direct-chat-primary flex-fill h-100" id="card-left">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between px-0">
+                <!-- Title dead-center -->
+                <h3 class="card-title position-absolute start-50 translate-middle-x mb-0 pl-2">
+                    🧠 Ask your Assistant
+                </h3>
+
+                <!-- RIGHT: View Mode Switch -->
+                <div class="card-tools d-flex align-items-center flex-shrink-0 ml-auto pr-5" id="viewModeToggle" style="padding: .25rem .75rem; font-size: 0.9rem;">
+                    <div class="form-check form-switch" style="visibility:hidden">
+                        <input class="form-check-input" type="checkbox" id="" checked>
+                        <label class="form-check-label" for="viewModeSwitch">
+                            Card View
+                            <i class="fas fa-info-circle ml-1 text-muted" data-toggle="tooltip" title="Toggle between Card View and Table View"></i>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <!-- /.card-header -->
+            <div class="card-body">
+                <!-- Conversations are loaded here -->
+                <div class="direct-chat-messages" id="chatMessages">
+
+                    <!-- Welcome -->
+                    <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-4">
+                        <div id="welcomeMessage" class="welcome-message text-center mb-4">
+                            <h6 class="mb-3" style="font-size: 1.1rem;">👋 Welcome to your Legal Assistant</h6>
+                            <p class="text-muted mb-0" style="font-size: .95rem;">
+                                Pick a quick question below to jump-start, or type your own and hit Send.
+                            </p>
+                        </div>
+
+                        <div id="legalQuestionsGrid" class="examples-strip w-100 mt-4">
+                            <!-- Dynamically filled -->
+                        </div>
+                    </div>
+
+                </div>
+                <!--/.direct-chat-messages-->
+            </div>
+            <!-- /.card-body -->
+            <div class="card-footer bg-white" style="flex: 0 0 auto">
+                <div class="d-flex align-items-center"> <textarea id="userQuestion" class="form-control rounded-pill flex-grow-1" rows="1" placeholder="Type your query..." style="resize: none; min-height: 38px;"></textarea> <button class="btn btn-light d-flex align-items-center justify-content-center ml-2" type="button" id="sendButton" style="height: 38px;border: none"> <i class="fas fa-paper-plane"></i> </button> </div>
+            </div>
+            <!-- /.card-footer-->
+        </div>
+        <!--/.direct-chat -->
+    </section>
+    <!-- right col -->
+</div>
+<!-- /.row (main row) -->
+
+<style>
+    .grid-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px;
+        border-bottom: 1px solid #e0e0e0;
+    }
+
+        .grid-row:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+    .status-extracted {
+        color: green;
+    }
+
+    .status-open {
+        color: orange;
+    }
+
+    .grid-cell {
+        flex: 1;
+        padding: 0px;
+        text-align: left;
+        word-break: break-all;
+    }
+
+    .btn-documents {
+        background: linear-gradient(to right, #4facfe, #00f2fe);
+        color: white;
+        padding: 2px 8px; /* reduced vertical and horizontal padding */
+        border-radius: 10px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        font-size: 0.65rem; /* slightly smaller text */
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background 0.3s, transform 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-documents i {
+        font-size: 1rem;
+    }
+
+    .btn-documents:hover {
+        background: linear-gradient(to right, #00f2fe, #4facfe);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        text-decoration: none;
+        color: white;
+    }
+
+    .case-link {
+        color: #007bff;
+        text-decoration: none;
+        font-weight: 500;
+        transition: color 0.2s, text-decoration 0.2s;
+    }
+
+    .case-link:hover {
+        color: #0056b3;
+        text-decoration: underline;
+    }
+
+    /*Theme the Tabulator element*/
+    #example-table-theme {
+        /*background-color: #ccc;
+                    border: 1px solid #333;
+                    border-radius: 10px;*/
+        font-size: 0.75rem;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji;
+        /* Montserrat,sans-serif !important; */
+    }
+
+    #example-table-theme .tabulator-table {
+        padding-top: 0px;
+        padding-bottom: 0px;
+        font-size: 0.75rem;
+    }
+
+    /*Theme the header*/
+    #example-table-theme .tabulator-header {
+        /* padding: 5px 10px 5px 20px; */
+        line-height: 2.5;
+        font-weight: 600;
+        font-size: 13px;
+        color: #1c4e80 !important;
+        /*border-bottom: 2px solid #ced4da;*/
+    }
+
+    /*Allow column header names to wrap lines*/
+    #example-table-theme .tabulator-header .tabulator-col,
+    #example-table-theme .tabulator-header .tabulator-col-row-handle {
+        white-space: normal;
+    }
+
+    /*Color the table rows*/
+    #example-table-theme .tabulator-row {
+        /* padding: 5px 10px 5px 20px; */
+        line-height: 2.5;
+    }
+    /*Color the table rows*/
+    #example-table-theme .tabulator-tableHolder .tabulator-table .tabulator-row {
+        color: #fff;
+        font-size: 0.75rem;
+        background-color: #666;
+    }
+
+    /*Color even rows*/
+    #example-table-theme .tabulator-tableHolder .tabulator-table .tabulator-row:nth-child(even) {
+        background-color: #444;
+    }
+</style>
+
+<style>
+    .card-compact {
+        font-size: 0.7rem; /* smaller text */
+    }
+
+    .card-compact h6,
+    .card-compact p {
+        margin-bottom: .25rem; /* reduce spacing */
+        white-space: normal !important; /* allow wrapping */
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .card-compact .badge {
+        font-size: 0.6rem;
+        padding: 0.15em 0.3em;
+    }
+
+    .card-compact .btn-xs {
+        padding: 0.1rem 0.25rem;
+        font-size: 0.65rem;
+        border-radius: 0.2rem;
+    }
+
+        .card-compact .btn-xs i {
+            font-size: 0.65rem;
+        }
+
+    .card-compact .truncate-oneline {
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        display: block; /* or inline-block */
+    }
+
+    .card-compact h6,
+    .card-compact p,
+    .card-compact span {
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        display: block; /* ensures ellipsis works */
+    }
+</style>
+
+<style>
+    /* Keep header tight and aligned */
+    .card-header .nav-pills .nav-link {
+        padding: .25rem .6rem;
+    }
+
+    #tabSelectMobile {
+        max-width: 60vw;
+    }
+    /* prevent overflow on very small screens */
+    /* keep tableView flexible vertically */
+    #tableView {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+        /* horizontal scroll lives here */
+        #tableView .tabulator-scroll-x {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        /* make Tabulator use its own horizontal scroller too (header stays synced) */
+        #tableView .tabulator .tabulator-tableholder {
+            overflow-x: auto !important;
+        }
+    /* 1) Let the table area own the horizontal scrollbar */
+    #tableView {
+        overflow-x: auto; /* scroll HERE, not on the card */
+    }  
+
+        /* 2) Make Tabulator grow to content so #tableView needs to scroll */
+        #tableView .tabulator {
+            min-width: max-content; /* content can exceed the container width */
+        }
+
+            /* 3) Use the correct class for Tabulator’s internal holder */
+            #tableView .tabulator .tabulator-tableholder { /* lower-case 'h' */
+                overflow-x: auto !important; /* keep Tabulator’s native x-scroll too */
+            }
+            :root {
+        --hf-bg: #0b0f19; /* dark header tint */
+        --hf-card: #ffffff; /* card base */
+        --hf-soft: #f5f7fb; /* page background */
+        --hf-accent: #6c63ff; /* accent (Hugging Face-ish) */
+        --hf-accent-2: #4f46e5; /* accent hover */
+        --hf-text: #0f172a; /* primary text */
+        --hf-muted: #64748b; /* muted text */
+        --hf-border: #e5e7eb; /* subtle borders */
+        --chip-bg: #eef2ff; /* example chips bg */
+        --chip-text: #4338ca; /* example chips text */
+    }
+</style>
+
+@section Scripts {
+    <script>
+
+    function createDocumentsLink(cell, formatterParams) { //plain text value
+        const casePublicId = cell.getData().PublicId;
+
+        return `
+            <a href="/LegalAssistant/${casePublicId}/Documents"
+               class="btn-documents"
+               title="View Documents">
+               <i class="fas fa-file-alt"></i>  Documents
+            </a>
+        `;
+    };
+
+    function formatDate(cell, formatterParams) {
+        if (!cell.getValue()) return "";
+
+        const rawValue = cell.getValue();
+
+        // Parse and format without milliseconds and 'T'
+        const formatted = rawValue
+            .replace('T', ' ')                  // Replace 'T' with a space
+            .replace(/\.\d+Z$/, '')            // Remove milliseconds and 'Z'
+
+        return formatted;
+    }
+
+    const caseData = @Html.Raw(casesJson);
+
+    const table = new Tabulator("#example-table-theme", {
+        pagination: "local",
+        paginationSize: 5,
+        data: caseData,
+        layout: "fitData",
+        responsiveLayout: "false",
+        columns: [
+            { 
+                title: "Filed On", 
+                field: "FilingDate",
+                titleFormatter: function () {
+                    return `<div class="grid-cell">
+                                    🗓️ Filed On
+                                </div>`;
+                },
+                formatter: formatDate 
+            },
+            { 
+                title: "Case Number", 
+                field: "CaseNumber" ,
+                titleFormatter: function () {
+                    return `<div class="grid-cell">
+                                    🗂️ Case File
+                            </div>`;
+                },
+                formatter: function createCaseSummaryLink(cell, formatterParams) {
+                    const status = cell.getData().Status;
+                    let linkHtml = "";
+                    switch (status.toLowerCase()) {
+                        case "extracted":
+                        case "created":
+                            linkHtml = `<a class='case-link' title='View Case Details' target='_blank' href='/LegalAssistant/Cases/` + cell.getData().PublicId + `'><i class='fas fa-external-link-alt'></i>&nbsp; ` + cell.getValue() + "</a >";
+                            break;
+                        case "open":
+                            // NO Link
+                            break;
+                    }
+                    return linkHtml;
+                }
+            },
+            {
+                title: "Filed On",
+                field: "FilingDate",
+                titleFormatter: function () {
+                    return `<div class="grid-cell">
+                                        🗓️ Filed On
+                                    </div>`;
+                },
+                formatter: formatDate
+            }
+        ]
+    });
+</script>
+
+    <script>
+    
+    function renderCards(cases) {
+        let container = document.getElementById("cardsContainer");
+        container.innerHTML = "";
+
+        cases.forEach((c, idx) => {
+            // row number (2 cards per row)
+            let rowNum = Math.floor(idx / 2);
+
+            // alternate row styles
+            let rowClass = (rowNum % 2 === 0)
+                ? "bg-light border-left border-primary"
+                : "bg-white border-left border-secondary";
+
+            // left/right padding for the two cards
+            let colClass = (idx % 2 === 0) ? "pr-sm-1" : "pl-sm-1";
+
+            // workspace URL (adjust route if needed)
+            let workspaceUrl = `/LegalAssistant/Cases/${c.PublicId}`;
+
+            let card = `
+                  <div class="col-12 col-sm-6 ${colClass}">
+                    <a href="${workspaceUrl}" class="text-decoration-none text-reset">
+                      <div class="card shadow-sm mb-2 card-compact ${rowClass} hover-shadow">
+                        <div class="card-body p-2">
+
+                          <!-- Header -->
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                            <h6 class="mb-0 small truncate-oneline" style="max-width: 75%;">
+                              ⚖️ ${c.CaseNumber}
+                            </h6>
+                          </div>
+
+                          <!-- Title -->
+                          <p class="mb-1 font-weight-bold small truncate-oneline" title="${c.CaseTitle}">
+                            ${c.CaseTitle}
+                          </p>
+
+                          <!-- Meta -->
+                          <p class="text-muted small mb-1 truncate-oneline">${c.CourtName}</p>
+                          <p class="text-muted small mb-0 truncate-oneline">
+                            Filed: ${new Date(c.FilingDate).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                    </a>
+                  </div>`;
+            container.insertAdjacentHTML("beforeend", card);
+        });
+    }
+
+    // Call on page load
+    renderCards(caseData);
+</script>
+
+    <script>
+        document.getElementById("viewModeSwitch").addEventListener("change", function () {
+            if (this.checked) {
+                // Show cards, hide table
+                document.getElementById("cardsView").style.display = "block";
+                document.getElementById("tableView").style.display = "none";
+                //document.querySelector('label[for="viewModeSwitch"]').childNodes[0].textContent = " Card View";
+            } else {
+                // Show table, hide cards
+                document.getElementById("cardsView").style.display = "none";
+                document.getElementById("tableView").style.display = "block";
+                //document.querySelector('label[for="viewModeSwitch"]').childNodes[0].textContent = " Table View";
+            }
+        });
+    </script>
+
+    <script>
+        // Tiny JS to keep tabs & dropdown in sync + show tools only on 1st tab
+        // sync: dropdown -> tabs
+        $('#tabSelectMobile').on('change', function () {
+            var target = $(this).val();
+            $('#custom-tabs-four-tab a[href="' + target + '"]').tab('show'); // triggers shown.bs.tab
+        });
+
+        // sync: tabs -> dropdown, and control ViewMode visibility
+        $('#custom-tabs-four-tab a[data-toggle="pill"]').on('shown.bs.tab', function (e) {
+            var target = $(e.target).attr('href');
+            // update dropdown
+            $('#tabSelectMobile').val(target);
+            // show View Mode only for Home
+            if (target === '#custom-tabs-four-home') {
+                $('#viewModeToggle').show();
+            } else {
+                $('#viewModeToggle').hide();
+            }
+        });
+
+        // initial visibility on load
+        (function init() {
+            var active = $('#custom-tabs-four-tab a.nav-link.active').attr('href') || '#custom-tabs-four-home';
+            $('#tabSelectMobile').val(active);
+            if (active === '#custom-tabs-four-home') $('#viewModeToggle').show(); else $('#viewModeToggle').hide();
+        })();
+    </script>
+
+    <!-- Canned questions -->
+    <script>
+        // Source array
+        const tLegalQuestionsWithTitles = [
+            { emoji: "📊", title: "Case Volume", question: "How many cases have been filed across all courts in the dataset?" },
+            { emoji: "🏛️", title: "Court Distribution", question: "Which courts have the highest number of cases?" },
+            { emoji: "📅", title: "Filing Trends", question: "How many cases were filed each year from 2020 onwards?" },
+            { emoji: "⚖️", title: "Relief Patterns", question: "What are the most common types of reliefs sought across cases?" },
+            { emoji: "⏳", title: "Limitation Issues", question: "In how many cases were limitation period concerns raised?" },
+            { emoji: "👥", title: "Frequent Litigants", question: "Which plaintiffs or defendants appear in multiple cases?" },
+            { emoji: "📜", title: "Cause of Action Themes", question: "What are the recurring themes in causes of action across cases?" },
+            { emoji: "✅", title: "Common Admissions", question: "What admissions have been made frequently across different cases?" },
+            { emoji: "💵", title: "Financial Claims", question: "What is the range of suit valuations or damages claimed across cases?" },
+            { emoji: "⚖️", title: "Outcome Trends", question: "What are the outcomes (dismissed, settled, decreed) across different cases?" },
+            { emoji: "📂", title: "Document Completeness", question: "Are supporting documents consistently filed across cases?" },
+            { emoji: "💡", title: "Legal Issues", question: "What recurring legal issues are being contested across cases?" }
+        ];
+
+        const grid = document.getElementById('legalQuestionsGrid');
+
+        // 1) Hide-once helper
+        function hideWelcome() {
+            const el = document.getElementById('welcomeMessage');
+            if (!el) return;                 // already gone
+            el.classList.add('fade-out');
+            el.addEventListener('transitionend', () => el.remove(), { once: true });
+        }
+
+        function getBadgeColor(title) {
+            const lower = title.toLowerCase();
+            if (lower.includes("fee") || lower.includes("interest")) return "#D1FADF"; // green tint
+            if (lower.includes("limitation") || lower.includes("time")) return "#FDE68A"; // yellow tint
+            if (lower.includes("cause")) return "#FBCFE8"; // pink tint
+            if (lower.includes("party") || lower.includes("joinder")) return "#BFDBFE"; // blue tint
+            if (lower.includes("authorization")) return "#E9D5FF"; // purple tint
+            if (lower.includes("order")) return "#FCA5A5"; // red tint
+            if (lower.includes("document") || lower.includes("proof")) return "#FDE2E4"; // peach tint
+            if (lower.includes("denial") || lower.includes("admission")) return "#FFE4E6"; // light rose
+            if (lower.includes("agreement") || lower.includes("agreed")) return "#E0F2FE"; // sky tint
+            return "#E5E7EB"; // default gray
+        }
+
+        tLegalQuestionsWithTitles.forEach(item => {
+            const chip = document.createElement('span');
+            chip.className = 'example-chip';
+            chip.dataset.example = item.title; // optional data attribute
+            chip.title = item.question; // tooltip with full question
+            chip.innerHTML = `<span style="margin-right:4px;">${item.emoji}</span>${item.title}`;
+            chip.innerHTML = `<span class="emoji-badge">${item.emoji}</span>${item.title}`;
+            chip.innerHTML = `<span class="emoji-badge"
+                                    style="background-color:${getBadgeColor(item.title)}">${item.emoji}</span>${item.title}`;
+
+
+            chip.addEventListener('click', () => {
+                document.getElementById('userQuestion').value = item.question;
+                document.getElementById('sendButton').click();
+            });
+
+            grid.appendChild(chip);
+        });
+    </script>
+}
+
+

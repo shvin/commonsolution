@@ -1,0 +1,33 @@
+============================== Visual Studio
+
+=> Create new git project
+	
+	
+	Ref: https://stackoverflow.com/questions/16824994/git-in-visual-studio-add-existing-project
+	
+	[0] dotnet new mvc -au None -f netcoreapp3.1
+		dotnet new console --framework net6.0 --use-program-main
+		
+		Ref: https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-new
+	
+		Initialize git on local directory
+	[1]	git init
+		
+		add your project
+	[2]	git add .
+	
+	[3] Copy .gitattributes & .gitignore from related (type of) project
+	[4] git commit -m "1st time"
+	
+	[5] Create repo @ Github and copy URL
+	[6] git remote add origin <https://.../.git> 
+	
+	[7] git remote -v
+		Push changes to Git repo
+	[8] git push -f origin master
+	
+	[9] Add existing project to solution
+
+Ref: https://www.theserverside.com/video/How-to-use-the-git-remote-add-origin-command-to-push-remotely
+
+func init SCS.Microservices.AWS --worker-runtime dotnet

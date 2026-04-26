@@ -1,0 +1,74 @@
+﻿@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+}
+<!-- Content Wrapper -->
+<div class="content-wrapper">
+    <!-- Content Header -->
+    <section class="content-header">
+        <div class="container-fluid">
+            <h1 class="mb-2">⚙️ KPI Metadata Management</h1>
+        </div>
+    </section>
+
+    <!-- Main content -->
+    <section class="content">
+        <div class="container-fluid">
+            <div class="card card-primary card-outline">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title">KPI List</h3>
+                    <button class="btn btn-sm btn-primary" data-toggle="modal" data-target="#kpiModal">
+                        <i class="fas fa-plus"></i> Add KPI
+                    </button>
+                </div>
+
+                <div class="card-body table-responsive p-0">
+                    <table class="table table-hover text-nowrap">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>KPI Name</th>
+                                <th>Description</th>
+                                <th>Type</th>
+                                <th>Notes</th>
+                                <th>Active</th>
+                                <th style="width:120px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kpiTableBody">
+                            <!-- Rows injected dynamically -->
+                            <tr>
+                                <td>LitigationPropensity</td>
+                                <td>Likelihood that the claim will go to litigation</td>
+                                <td><span class="badge badge-info">string</span></td>
+                                <td><small>Attorney involvement...</small></td>
+                                <td>
+                                    <input type="checkbox" class="toggle-active" checked>
+                                </td>
+                                <td>
+                                    <button class="btn btn-xs btn-warning edit-btn" data-toggle="modal" data-target="#kpiModal">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>FraudIndication</td>
+                                <td>Potential fraud indicators</td>
+                                <td><span class="badge badge-secondary">boolean</span></td>
+                                <td><small>Suspicion summary...</small></td>
+                                <td>
+                                    <input type="checkbox" class="toggle-active">
+                                </td>
+                                <td>
+                                    <button class="btn btn-xs btn-warning edit-btn" data-toggle="modal" data-target="#kpiModal">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>

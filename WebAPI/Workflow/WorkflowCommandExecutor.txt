@@ -1,0 +1,396 @@
+﻿using CS.Base.Domain.Claim;
+using CS.Base.Domain.ClassificationAI;
+using CS.Base.Domain.DocumentAI.Interfaces;
+using CS.Base.Entities.Workflow;
+using CS.Base.Enums;
+using CS.Base.Interfaces.Storage;
+using CS.Infra.AzureStorage.Services;
+using CS.Infra.OpenAI.Interfaces;
+using CS.Services.ClaimsGenie.Commands;
+using CS.Services.ClaimsGenie.Interfaces;
+using CS.Services.ClassificationAI.Commands;
+using CS.Services.DocumentAI.Commands;
+using CS.Services.DocumentAI.Interfaces;
+using CS.Services.Shared.Workflows;
+using CS.Services.WorkflowEngine;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Graph.Models.IdentityGovernance;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using CS.Base.Helpers.Workflow;
+using CS.Infra.Pinecone;
+using CS.Services.LegalGenie.Commands;
+using CS.Services.DocumentExtraction.Commands;
+using CS.Base.Domain.DocumentExtraction;
+using DocumentAnalysis.Interfaces;
+using DocumentAnalysis.Services;
+using CS.Services.DocumentPreProcessing.Interfaces;
+using DocumentPreProcessing.Commands;
+using CS.Base.Domain.DocumentPreProcessing;
+using CS.Services.DocumentExtraction.Interfaces;
+using CS.Base.Domain.DocumentAI.Models;
+using CS.Services.DocumentIndexing.Commands;
+using CS.Services.DocumentIndexing.Factory;
+using CS.Base.Interfaces.Pdf;
+
+namespace Workflow
+{
+    public class WorkflowCommandExecutor
+    {
+        private readonly IWorkflowAuditService _workflowAuditService;
+        private readonly IDocumentExtractionStrategyFactory _strategyFactory;
+        private readonly IStorageService _blobStorageService;
+        private readonly IOpenAIExtractFNOLClient _openAIExtractFNOLClient;
+        private readonly IOpenAIClaimsClient _openAIClaimsClient;
+        private readonly IClaimService _claimService;
+        private readonly ILogger<WorkflowCommandExecutor> _logger;
+        private readonly PineconeRagService _pineconeRagService;
+        private readonly IPdfService _pdfService;
+        private readonly IPdfAnalysisService _pdfAnalysisService;
+        private readonly IFileTypeDetector _fileTypeDetector;
+        private readonly IDocumentSplitter _documentSplitter;
+        private readonly IExtractionStrategyFactory _strategyFactory1;
+        private readonly IDocumentExtractionLoggerService _documentExtractionLoggerService;
+        private readonly IndexingStrategyFactory _indexingStrategyFactory;
+        public WorkflowCommandExecutor(
+            IWorkflowAuditService workflowAuditService,
+            IDocumentExtractionStrategyFactory strategyFactory,
+            IStorageService blobStorageService,
+            IOpenAIExtractFNOLClient openAIExtractFNOLClient,
+            IOpenAIClaimsClient openAIClaimsClient,
+            IClaimService claimService,
+            IPdfService pdfService,
+            IPdfAnalysisService pdfAnalysisService,
+            IFileTypeDetector fileTypeDetector,
+            PineconeRagService pineconeRagService,
+            ILogger<WorkflowCommandExecutor> logger,
+            IExtractionStrategyFactory strategyFactory1,
+            IDocumentExtractionLoggerService documentExtractionLoggerService,
+            IDocumentSplitter documentSplitter,
+            IndexingStrategyFactory indexingStrategyFactory)
+        {
+            _workflowAuditService = workflowAuditService;
+            _strategyFactory = strategyFactory;
+            _blobStorageService = blobStorageService;
+            _openAIExtractFNOLClient = openAIExtractFNOLClient;
+            _openAIClaimsClient = openAIClaimsClient;
+            _claimService = claimService;
+            _pineconeRagService = pineconeRagService;
+            _logger = logger;
+            _pdfService = pdfService;
+            _pdfAnalysisService = pdfAnalysisService;
+            _fileTypeDetector = fileTypeDetector;
+            _documentSplitter = documentSplitter;
+            _strategyFactory1 = strategyFactory1;
+            _indexingStrategyFactory = indexingStrategyFactory;
+        }
+
+        public async Task ExecuteStepAsync(
+            WorkflowDefinitionStep step, WorkflowDefinition workflowDefinition, 
+            string publicId, WorkflowContext context, 
+            List<string>? allTexts, Dictionary<string, object>? metricSchemas,
+            List<NextActionTaskDto>? existingTasks)
+        {
+            switch (step.Name)
+            {
+                case "ExtractDocumentText":
+                    await ExecuteExtractDocumentText(step, workflowDefinition, publicId, context, allTexts);
+                    break;
+
+                case "CalculateClaimScore":
+                    //await ExecuteCalculateClaimScore(workflowDefinition, publicId, context, allTexts);
+                    break;
+
+                case "CreateClaimFromDocument":
+                    await ExecuteCreateClaimFromDocument(workflowDefinition, publicId, context, allTexts);
+                    break;
+
+                case "IndexDocument":
+                    await ExecuteIndexDocument(workflowDefinition, publicId, context);
+                    break;
+
+                case "CalculateClaimMetrics":
+                    await ExecuteCalculateClaimMetrics(workflowDefinition, publicId, context, metricSchemas);
+                    break;
+
+                case "DetermineClaimNextBestActions":
+                    await DetermineNextBestActions(workflowDefinition, publicId, context, existingTasks);
+                    break;
+                
+                case "DetermineCannedEmailTemplates":
+                    await DetermineCannedEmailTemplates(workflowDefinition, publicId, context);
+                    break;
+
+                case "DocumentAnalysis":
+                    await DocumentAnalysis(step, workflowDefinition, publicId, context);
+                    break;
+
+                case "DocumentPreProcessing":
+                    await DocumentPreProcessing(step, workflowDefinition, publicId, context);
+                    break;
+
+                case "DocumentExtraction":
+                    await DocumentExtractor(step, workflowDefinition, publicId, context);
+                    break;
+
+                case "DocumentIndexing":
+                    await DocumentIndexing(step, workflowDefinition, publicId, context);
+                    break;
+
+                default:
+                    _logger.LogWarning($"⚠️ Unknown step: {step.Name}");
+                    break;
+            }
+        }
+
+        private async Task ExecuteExtractDocumentText(
+            WorkflowDefinitionStep step,
+            WorkflowDefinition workflowDefinition,
+            string publicId,
+            WorkflowContext context,
+            List<string> allTexts)
+        {
+            string blobPath = step.GetInput("BlobPath");
+            string fileName = step.GetInput("FileName");
+
+            context.Set("BlobPath", blobPath);
+            context.Set("BlobFileName", fileName);
+
+            var azDocExtCmd = new AzureDocumentExtractionCommand(
+                workflowDefinition.SaaSTenantId,
+                publicId,
+                workflowDefinition.Description,
+                _strategyFactory,
+                _workflowAuditService,
+                _blobStorageService
+            );
+
+            await azDocExtCmd.ExecuteAsync(context);
+            var tempClaimText = context.Get<string>("ExtractedText");
+
+            // Add a header per doc so LLM knows boundaries
+            allTexts.Add($"### Document: {fileName}\n\n{tempClaimText}");
+        }
+
+        /*private async Task ExecuteCalculateClaimScore(
+            WorkflowDefinition workflowDefinition,
+            string publicId,
+            WorkflowContext context,
+            List<string> allTexts)
+        {
+            string claimText = string.Join(
+                $"{Environment.NewLine}{Environment.NewLine}--- END OF DOCUMENT ---{Environment.NewLine}{Environment.NewLine}",
+                allTexts);
+
+            context.Set("ClaimText", claimText);
+
+            var clmScrCommand = new CoverageCheck(
+                workflowDefinition.SaaSTenantId, publicId,
+                workflowDefinition.TargetEntityId,
+                workflowDefinition.Description,
+                _workflowAuditService, _openAIExtractFNOLClient, _claimService);
+
+            await clmScrCommand.ExecuteAsync(context);
+        }*/
+
+        private async Task ExecuteCreateClaimFromDocument(
+            WorkflowDefinition workflowDefinition,
+            string publicId,
+            WorkflowContext context,
+            List<string> allTexts)
+        {
+            string claimText = string.Join(
+                $"{Environment.NewLine}{Environment.NewLine}--- END OF DOCUMENT ---{Environment.NewLine}{Environment.NewLine}",
+                allTexts);
+
+            context.Set("EstimateExtractedText", claimText);
+
+            var fnolCommand = new ExtractClaimFNOLAsJSONCommand(
+                workflowDefinition.SaaSTenantId, publicId,
+                workflowDefinition.TargetEntityId,
+                workflowDefinition.Description,
+                _workflowAuditService, _openAIExtractFNOLClient, _claimService);
+
+            await fnolCommand.ExecuteAsync(context);
+        }
+
+        private async Task ExecuteIndexDocument(
+            WorkflowDefinition workflowDefinition,
+            string publicId,
+            WorkflowContext context)
+        {
+            var pinconeCommand = new PineconeCommand(
+                            workflowDefinition.SaaSTenantId, publicId
+                            , ""
+                            , workflowDefinition.TargetEntityId
+                            , _workflowAuditService, _pineconeRagService);
+
+            await pinconeCommand.ExecuteAsync(context);
+        }
+
+        private async Task ExecuteCalculateClaimMetrics(
+            WorkflowDefinition workflowDefinition,
+            string publicId,
+            WorkflowContext context,
+            Dictionary<string, object> metricSchemas)
+        {
+            string question = $"all documents";
+            
+            // 1. Query Pinecone for only this claim's chunks
+            var retrievedChunks = 
+                await _pineconeRagService.QueryPagesAsync(question, workflowDefinition.TargetEntityId, topK: 1000);
+
+            var claimText = string.Join("\n\n", retrievedChunks.Select((c, i) =>
+                $"[{i + 1}] 📄 {c.FileName}, Page {c.PageNumber} (Score: {c.Score:F2})\n{c.Text}"));
+
+            context.Set("ClaimText", claimText);
+            context.Set("MetricSchemas", metricSchemas);
+
+            var clmScrCommand = new CalculateClaimMetrics(
+                            workflowDefinition.SaaSTenantId, workflowDefinition.TargetEntityId
+                            , workflowDefinition.TargetEntityId
+                            , workflowDefinition.Description
+                            , _workflowAuditService, _openAIExtractFNOLClient, _claimService);
+
+            await clmScrCommand.ExecuteAsync(context);
+        }
+        private async Task DetermineNextBestActions(
+            WorkflowDefinition workflowDefinition,
+            string publicId,
+            WorkflowContext context,
+            List<NextActionTaskDto> existingTasks)
+        {
+            string question = $"all documents";
+
+            // 1. Query Pinecone for only this claim's chunks
+            var retrievedChunks =
+                await _pineconeRagService.QueryPagesAsync(question, workflowDefinition.TargetEntityId, topK: 1000);
+
+            var claimText = string.Join("\n\n", retrievedChunks.Select((c, i) =>
+                $"[{i + 1}] 📄 {c.FileName}, Page {c.PageNumber} (Score: {c.Score:F2})\n{c.Text}"));
+
+            context.Set("ClaimText", claimText);
+            context.Set("ExistingTasks", JsonConvert.SerializeObject(existingTasks));
+
+            var clmScrCommand = new DetermineClaimNextBestActions(
+                            workflowDefinition.SaaSTenantId, workflowDefinition.TargetEntityId
+                            , workflowDefinition.TargetEntityId
+                            , workflowDefinition.Description
+                            , _workflowAuditService, _openAIClaimsClient, _claimService);
+
+            await clmScrCommand.ExecuteAsync(context);
+        }
+
+        private async Task DetermineCannedEmailTemplates(
+            WorkflowDefinition workflowDefinition,
+            string publicId,
+            WorkflowContext context)
+        {
+            string question = $"all documents";
+
+            // 1. Query Pinecone for only this claim's chunks
+            var retrievedChunks =
+                await _pineconeRagService.QueryPagesAsync(question, workflowDefinition.TargetEntityId, topK: 1000);
+
+            var claimText = string.Join("\n\n", retrievedChunks.Select((c, i) =>
+                $"[{i + 1}] 📄 {c.FileName}, Page {c.PageNumber} (Score: {c.Score:F2})\n{c.Text}"));
+
+            context.Set("ClaimText", claimText);
+
+            var clmScrCommand = new DetermineCannedEmailTemplates(
+                            workflowDefinition.SaaSTenantId, workflowDefinition.TargetEntityId
+                            , workflowDefinition.TargetEntityId
+                            , workflowDefinition.Description
+                            , _workflowAuditService, _openAIClaimsClient, _claimService);
+
+            await clmScrCommand.ExecuteAsync(context);
+        }
+        private async Task DocumentAnalysis(
+            WorkflowDefinitionStep step, WorkflowDefinition workflowDefinition, string publicId, WorkflowContext context)
+        {
+            string blobPath = step.GetInput("BlobPath");
+            string fileName = step.GetInput("BlobFileName");
+
+            context.Set("BlobPath", blobPath);
+            context.Set("BlobFileName", fileName);
+
+            var splitPdfCmd = new DocumentAnalysisCommand(
+                workflowDefinition.SaaSTenantId, publicId, _workflowAuditService,
+                _blobStorageService, _pdfAnalysisService, _fileTypeDetector);
+
+            await splitPdfCmd.ExecuteAsync(context);
+            List<PageExtractionResult> splitFiles = context.Get<List<PageExtractionResult>>("splitFiles");
+        }
+        private async Task DocumentPreProcessing(
+            WorkflowDefinitionStep step, WorkflowDefinition workflowDefinition, string publicId, WorkflowContext context)
+        {
+            string blobPath = step.GetInput("BlobPath");
+            string fileName = step.GetInput("BlobFileName");
+
+            context.Set("BlobPath", blobPath);
+            context.Set("BlobFileName", fileName);
+
+            var splitPdfCmd = new DocumentPreProcessingCommand(
+                workflowDefinition.SaaSTenantId, publicId, _workflowAuditService,
+                _blobStorageService, _documentSplitter);
+
+            await splitPdfCmd.ExecuteAsync(context);
+            IReadOnlyList<DocumentBatch> splitFiles = context.Get<IReadOnlyList<DocumentBatch>>("SplitFiles");
+            int numberOfBatches = context.Get<int>("NumberOfBatches");
+
+            int i = 1;
+            foreach (var batch in splitFiles)
+            {
+                Console.WriteLine($"Batch #{i++} : Pages from {batch.StartPage} to {batch.EndPage}. File : {batch.FileName}");
+            }
+
+            Boolean isSplit = context.Get<Boolean>("IsSplit");
+        }
+        private async Task DocumentExtractor(
+            WorkflowDefinitionStep step, WorkflowDefinition workflowDefinition, string publicId, WorkflowContext context)
+        {
+            string blobPath = step.GetInput("BlobPath");
+            string fileName = step.GetInput("BlobFileName");
+
+            context.Set("BlobPath", blobPath);
+            context.Set("BlobFileName", fileName);
+
+            var splitPdfCmd = new DocumentExtractionCommand(
+                workflowDefinition.SaaSTenantId, publicId, _workflowAuditService,
+                _blobStorageService, _strategyFactory1, _documentExtractionLoggerService);
+
+            await splitPdfCmd.ExecuteAsync(context);
+            IReadOnlyList<DocumentBatch> splitFiles = context.Get<IReadOnlyList<DocumentBatch>>("SplitFiles");
+            int numberOfBatches = context.Get<int>("NumberOfBatches");
+
+            int i = 1;
+            foreach (var batch in splitFiles)
+            {
+                Console.WriteLine($"Batch #{i++} : Pages from {batch.StartPage} to {batch.EndPage}. File : {batch.FileName}");
+            }
+
+            var pages = context.Get<List<DocumentPage>>("ExtractedPages");
+            foreach (DocumentPage page in pages)
+            {
+                //Console.WriteLine($"Page {page.PageNumber} has {page.Text.Substring(0, 10)}");
+            }
+
+            Boolean isSplit = context.Get<Boolean>("IsSplit");
+        }
+        private async Task DocumentIndexing(
+            WorkflowDefinitionStep step, WorkflowDefinition workflowDefinition, string publicId, WorkflowContext context)
+        {
+            string blobPath = step.GetInput("BlobPath");
+            string fileName = step.GetInput("BlobFileName");
+
+            context.Set("BlobPath", blobPath);
+            context.Set("BlobFileName", fileName);
+
+            var indexDocumentCommand = new IndexDocumentCommand(
+                workflowDefinition.SaaSTenantId, publicId, _workflowAuditService,
+                _blobStorageService, workflowDefinition.TargetEntityId, _indexingStrategyFactory);
+
+            await indexDocumentCommand.ExecuteAsync(context);
+        }
+    }
+}

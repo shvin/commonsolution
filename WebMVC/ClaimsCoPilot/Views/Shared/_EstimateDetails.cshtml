@@ -1,0 +1,422 @@
+﻿@*
+    
+*@
+
+<div class="card direct-chat direct-chat-primary direct-chat-messages flex-fill h-100" id="card-left">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between px-0">
+        Line Item Validation (11 Items)
+    </div>
+    <!-- /.card-header -->
+    <div class="card-body" style="padding: 0rem !important;">
+        <!-- Tabs navigation -->
+        <ul class="nav nav-tabs mb-2" id="lineItemTabs" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link active" id="ai-tab" data-toggle="tab" href="#roofTable" role="tab">
+                    🏠 Roof Line Items
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="roof-tab" data-toggle="tab" href="#aiTable" role="tab">
+                    🤖 AI Validation
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="summary-tab" data-toggle="tab" href="#summaryTable" role="tab">
+                    📝 Summary
+                </a>
+            </li>
+        </ul>
+
+        <!-- Tabs content -->
+        <div class="tab-content border border-top-0 p-0" id="lineItemTabsContent">
+            <!-- First Tab -->
+            <div class=" tab-pane fade show active" id="roofTable" role="tabpanel">
+                <div class="direct-chat-messages p-0">
+                    <table class="table table-bordered text-center" id="roof-line-item-table"></table>
+                </div>
+            </div>
+
+            <!-- Second Tab -->
+            <div class="tab-pane fade" id="aiTable" role="tabpanel">
+                <div class="direct-chat-messages p-0">
+                    <table class="table table-bordered text-center" id="line-item-table"></table>
+                </div>
+            </div>
+
+            <!-- Third Tab (Summary) -->
+            <div class="tab-pane fade" id="summaryTable" role="tabpanel">
+                <div class="direct-chat-messages p-3">
+                    <div class="row">
+                        <!-- Evidence / Coverage / Guidelines -->
+                        <div class="col-lg-6 mb-3">
+                            <h6 class="text-uppercase text-muted mb-2">Evidence & Rules</h6>
+                            <ul class="list-unstyled mb-3">
+                                <li class="mb-2">
+                                    <strong>Evidence baseline:</strong>
+                                    Photo Report shows hail impacts to slopes, vents, and valleys; Loss Report documents <strong>12 hits</strong> per test square on front/rear/left and <strong>5 on right</strong>
+                                    (<em>→ replace 3 slopes, repair right</em>), supporting most roof system items.
+                                </li>
+                                <li class="mb-2">
+                                    <strong>Coverage PDF:</strong>
+                                    Demonstrates <strong>AA-Dwelling</strong> coverage and deductible math; it does not itself enumerate cosmetic exclusions; those typically live in policy forms/notes (separate from this PDF).
+                                </li>
+                                <li class="mb-0">
+                                    <strong>Guidelines:</strong>
+                                    Apply <strong>≥14 hits = replace</strong> / <strong>&lt;14 = repair</strong> by slope, tie quantities to Hover measurements
+                                    (<strong>2,290 sf</strong>; ridges ~<strong>106 ft</strong>; valleys ~<strong>41 ft</strong>), and flag cosmetic metals (vents, caps, valley/drip) for functional justification.
+                                </li>
+                            </ul>
+                        </div>
+
+                        <!-- Key Components Validation -->
+                        <div class="col-lg-6 mb-3">
+                            <h6 class="text-uppercase text-muted mb-2">Key Components Validation</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered mb-0">
+                                    <thead class="thead-light">
+                                        <tr>
+                                            <th style="width: 30%">Component</th>
+                                            <th>Assessment</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Shingles/Felt</td>
+                                            <td><strong>Adjust</strong> to 3-slope replacement only; add <em>right slope repair</em> line.</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ridge Cap (74.59 LF)</td>
+                                            <td><span class="badge badge-success">Supported</span> — ridges cross all slopes; full replacement acceptable.</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Drip Edge (180.76 LF)</td>
+                                            <td>Should scale to eaves + rakes of <strong>3 slopes (~230 LF)</strong> vs full 307 LF.</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Pipe Jack / Turtle Vents / Exhaust / Rain Cap</td>
+                                            <td>Present in photos, but may be <em>cosmetic</em> — retain only with <strong>functional damage</strong> evidence.</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Valley Metal (40.95 LF)</td>
+                                            <td><span class="badge badge-success">Valid</span> — entire valley system (~<strong>41 LF</strong>) aligns with Hover.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Line -->
+                        <div class="col-12">
+                            <div class="p-3 border rounded bg-light">
+                                <h6 class="mb-2">✅ Bottom Line</h6>
+                                <ul class="mb-0">
+                                    <li><strong>Scope Refinement:</strong> Replace <strong>3 slopes</strong> (~16–17 SQ) + repair right slope.</li>
+                                    <li><strong>Metal Components:</strong> Require photo evidence of <em>functional</em> damage; else excluded as cosmetic.</li>
+                                    <li><strong>Quantities:</strong> Tie to Hover — ridges <strong>106 ft</strong>, valleys <strong>41 ft</strong>, perimeters <strong>307 ft</strong> → reduce to 3-slope.</li>
+                                    <li><strong>Coverage:</strong> Dwelling (AA) covers roof system; cosmetic exclusions may apply to metals.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- /.card-body -->
+</div>
+
+<!-- Estimates -->
+<script>
+    function showProcessingOverlay() {
+        const overlay = document.getElementById("kpi-overlay");
+
+        // Swap content to spinner + yellow badge
+        overlay.innerHTML = `
+            <div class="spinner-border text-primary mb-2" role="status">
+              <span class="sr-only">Loading...</span>
+            </div>
+            <h4><span class="badge badge-warning">Processing...</span></h4>
+          `;
+        // Show spinner for 2s, then inject KPI cards and fade overlay
+        setTimeout(() => {
+            // Inject KPI cards
+            document.getElementById('kpi-cards').innerHTML = `
+                  <div class="col-lg-3 col-6"><div class="small-box bg-success"><div class="inner"><h3>${data.kpis.approvalScore}%</h3><p>Approval Score</p></div><div class="icon"><i class="fas fa-check-circle"></i></div></div></div>
+                  <div class="col-lg-3 col-6"><div class="small-box bg-danger"><div class="inner"><h3>${data.kpis.variancePercent}%</h3><p>Variance (RCV)</p></div><div class="icon"><i class="fas fa-dollar-sign"></i></div></div></div>
+                  <div class="col-lg-3 col-6"><div class="small-box bg-warning"><div class="inner"><h3>${data.kpis.coverageRisks}</h3><p>Coverage Risks</p></div><div class="icon"><i class="fas fa-exclamation-triangle"></i></div></div></div>
+                  <div class="col-lg-3 col-6" style="display:none"><div class="small-box bg-info"><div class="inner"><h3>${data.kpis.timeSavedHours} hrs</h3><p>Time Saved</p></div><div class="icon"><i class="fas fa-stopwatch"></i></div></div></div>
+                `;
+
+            // Fade + zoom out overlay
+            overlay.style.opacity = "0";
+            overlay.style.transform = "scale(0.8)";
+            setTimeout(() => overlay.style.display = "none", 500);
+        }, 45000); // spinner visible for 2s
+    }
+    // ---------------- Inline JSON (all 11 items) ----------------
+    const data = {
+        "kpis": { "approvalScore": 73, "variancePercent": -17, "coverageRisks": 3, "timeSavedHours": 2 },
+        "financials": {
+            "original": { "rcv": 12477.16, "acv": 9112.42, "netClaim": 7581.78 },
+            "reconciled": { "rcv": 10350.00, "acv": 7600.00, "netClaim": 6100.00 },
+            "variance": { "rcv": -17, "acv": -16, "netClaim": -19 }
+        },
+        "charts": {
+            "pie": { "validated": 5, "adjusted": 3, "excluded": 3 },
+            "bar": { "labels": ["Roof System", "Valleys", "Drip Edge", "Metal Accessories"], "values": [-25, 0, -25, -100] }
+        },
+        "lineItems": [
+            { "id": 1, "name": "Shingles", "originalQty": "19.67 SQ", "reconciledQty": "16–17 SQ", "result": "Adjusted", "coverageRisk": "Low", "guidelineRisk": "Medium", "documentationRisk": "Low", "confidence": 90, "links": ["Pie", "Bar"] },
+            { "id": 2, "name": "Felt", "originalQty": "17.96 SQ", "reconciledQty": "16–17 SQ", "result": "Adjusted", "coverageRisk": "Low", "guidelineRisk": "Low", "documentationRisk": "Low", "confidence": 95, "links": ["Pie", "Bar"] },
+            { "id": 3, "name": "Ridge Cap", "originalQty": "74.59 LF", "reconciledQty": "74.59 LF", "result": "Validated", "coverageRisk": "Low", "guidelineRisk": "Low", "documentationRisk": "Low", "confidence": 90, "links": ["Pie"] },
+            { "id": 4, "name": "Drip Edge", "originalQty": "180.76 LF", "reconciledQty": "~230 LF", "result": "Adjusted", "coverageRisk": "Medium", "guidelineRisk": "Low", "documentationRisk": "Low", "confidence": 75, "links": ["Bar", "HeatMap"] },
+            { "id": 5, "name": "Pipe Jack Flashings ⚠", "originalQty": "3 EA", "reconciledQty": "3 EA (conditional)", "result": "Coverage Risk", "coverageRisk": "High", "guidelineRisk": "Medium", "documentationRisk": "Medium", "confidence": 60, "links": ["HeatMap"] },
+            { "id": 6, "name": "Turtle Vents ⚠", "originalQty": "4 EA", "reconciledQty": "4 EA (conditional)", "result": "Coverage Risk", "coverageRisk": "High", "guidelineRisk": "Medium", "documentationRisk": "Medium", "confidence": 55, "links": ["HeatMap"] },
+            { "id": 7, "name": "Exhaust Cap ⚠", "originalQty": "1 EA", "reconciledQty": "1 EA (conditional)", "result": "Coverage Risk", "coverageRisk": "High", "guidelineRisk": "Medium", "documentationRisk": "Medium", "confidence": 58, "links": ["HeatMap"] },
+            { "id": 8, "name": "Rain Cap ⚠", "originalQty": "1 EA", "reconciledQty": "1 EA (conditional)", "result": "Coverage Risk", "coverageRisk": "High", "guidelineRisk": "Medium", "documentationRisk": "Medium", "confidence": 58, "links": ["HeatMap"] },
+            { "id": 9, "name": "Valley Metal Removal", "originalQty": "40.95 LF", "reconciledQty": "40.95 LF", "result": "Validated", "coverageRisk": "Low", "guidelineRisk": "Low", "documentationRisk": "Low", "confidence": 92, "links": ["Pie", "Bar"] },
+            { "id": 10, "name": "Valley Metal Replacement", "originalQty": "40.95 LF", "reconciledQty": "40.95 LF", "result": "Validated", "coverageRisk": "Low", "guidelineRisk": "Low", "documentationRisk": "Low", "confidence": 92, "links": ["Pie", "Bar"] },
+            { "id": 11, "name": "Ridge / Waste Adj.", "originalQty": "System adj.", "reconciledQty": "System adj.", "result": "Validated", "coverageRisk": "Low", "guidelineRisk": "Low", "documentationRisk": "Low", "confidence": 85, "links": ["Pie"] }
+        ]
+    };
+    // --- helper for risk badge ---
+    function riskBadge(level) {
+        const cls = level === "Low" ? "badge-low" : (level === "Medium" ? "badge-medium" : "badge-high");
+        return `<span class="badge ${cls}">${level}</span>`;
+    }
+    // Line Item Validation Table
+    // Line Item Validation Table
+    let rows = `
+          <thead class="thead-light">
+                <tr class="text-sm">
+              <th>#</th>
+              <th>Item</th>
+              <th>Orig Qty</th>
+              <th>Recon Qty</th>
+              <th>Result</th>
+              <th>Covg Risk</th>
+              <th>AI Confidence</th>
+            </tr>
+          </thead>
+          <tbody>
+        `;
+
+    data.lineItems.forEach(li => {
+        // Add emojis with badges
+        let resultEmoji = "❌";
+        let badgeClass = "badge-danger";
+
+        if (li.result === "Validated") {
+            resultEmoji = "✅";
+            badgeClass = "badge-success";
+        } else if (li.result === "Adjusted") {
+            resultEmoji = "⚠️";
+            badgeClass = "badge-warning";
+        }
+
+        rows += `
+            <tr class="text-sm">
+              <td>${li.id}</td>
+              <td>${li.name}</td>
+              <td>${li.originalQty}</td>
+              <td>${li.reconciledQty}</td>
+              <td><span>${resultEmoji} ${li.result}</span></td>
+              <td>${riskBadge(li.coverageRisk)}</td>
+              <td>
+                <div class="progress" style="height: 20px;">
+                  <div class="progress-bar bg-success" role="progressbar"
+                       style="width:${li.confidence}%">
+                    ${li.confidence}%
+                  </div>
+                </div>
+              </td>
+
+            </tr>
+          `;
+    });
+
+    rows += "</tbody>";
+
+    // Inject into table with Bootstrap classes
+    document.getElementById('line-item-table').innerHTML = rows;
+    document.getElementById('line-item-table').className = "table table-striped table-hover table-sm text-left";
+
+    // ================== Roof Line Items Table (11 rows from PDF) ==================
+    const dataPdf = {
+        lineItems: [
+            {
+                id: 1,
+                name: "Remove Laminated - comp. shingle rfg. - w/ felt",
+                quantity: "17.96 SQ",
+                unit: "60.62",
+                rcv: "1,088.74",
+                ageLife: "0/30 yrs",
+                condition: "Avg.",
+                depPct: "NA",
+                deprec: "0.00",
+                acv: "1,088.74"
+            },
+            {
+                id: 2,
+                name: "Laminated - comp. shingle rfg. - w/out felt",
+                quantity: "19.67 SQ",
+                unit: "266.56",
+                rcv: "5,243.24",
+                ageLife: "10/30 yrs",
+                condition: "Avg.",
+                depPct: "33.33%",
+                deprec: "1,747.75",
+                acv: "3,495.49"
+            },
+            {
+                id: 3,
+                name: "Hip / Ridge cap - Standard profile composition",
+                quantity: "74.59 LF",
+                unit: "6.57",
+                rcv: "490.06",
+                ageLife: "10/30 yrs",
+                condition: "Avg.",
+                depPct: "33.33%",
+                deprec: "163.35",
+                acv: "326.71"
+            },
+            {
+                id: 4,
+                name: "Roofing felt - 15 lb.",
+                quantity: "17.96 SQ",
+                unit: "38.16",
+                rcv: "685.35",
+                ageLife: "10/20 yrs",
+                condition: "Avg.",
+                depPct: "50%",
+                deprec: "342.68",
+                acv: "342.67"
+            },
+            {
+                id: 5,
+                name: "Drip edge",
+                quantity: "180.76 LF",
+                unit: "3.06",
+                rcv: "553.13",
+                ageLife: "10/35 yrs",
+                condition: "Avg.",
+                depPct: "28.57%",
+                deprec: "158.04",
+                acv: "395.09"
+            },
+            {
+                id: 6,
+                name: "Flashing - pipe jack",
+                quantity: "3.00 EA",
+                unit: "54.30",
+                rcv: "162.90",
+                ageLife: "10/35 yrs",
+                condition: "Avg.",
+                depPct: "28.57%",
+                deprec: "46.54",
+                acv: "116.36"
+            },
+            {
+                id: 7,
+                name: "Roof vent - turtle type - Metal",
+                quantity: "4.00 EA",
+                unit: "73.56",
+                rcv: "294.24",
+                ageLife: "10/35 yrs",
+                condition: "Avg.",
+                depPct: "28.57%",
+                deprec: "84.07",
+                acv: "210.17"
+            },
+            {
+                id: 8,
+                name: "Exhaust cap - through roof - up to 4\"",
+                quantity: "1.00 EA",
+                unit: "99.33",
+                rcv: "99.33",
+                ageLife: "10/35 yrs",
+                condition: "Avg.",
+                depPct: "28.57%",
+                deprec: "28.38",
+                acv: "70.95"
+            },
+            {
+                id: 9,
+                name: "R&R Rain cap - 4\" to 5\"",
+                quantity: "1.00 EA",
+                unit: "58.86",
+                rcv: "58.86",
+                ageLife: "10/35 yrs",
+                condition: "Avg.",
+                depPct: "28.57%",
+                deprec: "15.19",
+                acv: "43.67"
+            },
+            {
+                id: 10,
+                name: "Remove Valley metal - (W) profile",
+                quantity: "40.95 LF",
+                unit: "0.67",
+                rcv: "27.44",
+                ageLife: "0/35 yrs",
+                condition: "Avg.",
+                depPct: "NA",
+                deprec: "0.00",
+                acv: "27.44"
+            },
+            {
+                id: 11,
+                name: "Valley metal - (W) profile",
+                quantity: "40.95 LF",
+                unit: "7.46",
+                rcv: "305.49",
+                ageLife: "10/35 yrs",
+                condition: "Avg.",
+                depPct: "28.57%",
+                deprec: "87.28",
+                acv: "218.21"
+            }
+        ]
+    };
+    let roofRows = `
+          <thead class="thead-light">
+            <tr class="text-sm">
+              <th>#</th>
+              <th>Description</th>
+              <th>Quantity</th>
+              <th>Unit</th>
+              <th>RCV</th>
+              <th>Age/Life</th>
+              <th>Cond.</th>
+              <th>Dep %</th>
+              <th>Deprec.</th>
+              <th>ACV</th>
+            </tr>
+          </thead>
+          <tbody>
+        `;
+
+    dataPdf.lineItems.forEach(li => {
+        roofRows += `
+            <tr class="text-sm">
+              <td>${li.id}</td>
+              <td>${li.name}</td>
+              <td>${li.quantity}</td>
+              <td>${li.unit}</td>
+              <td>${li.rcv}</td>
+              <td>${li.ageLife}</td>
+              <td>${li.condition}</td>
+              <td>${li.depPct}</td>
+              <td>${li.deprec}</td>
+              <td>${li.acv}</td>
+            </tr>
+          `;
+    });
+
+    roofRows += "</tbody>";
+
+    document.getElementById('roof-line-item-table').innerHTML = roofRows;
+    document.getElementById('roof-line-item-table').className =
+        "table table-striped table-hover table-sm text-left";
+
+</script>

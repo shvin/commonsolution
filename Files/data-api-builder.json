@@ -1,0 +1,203 @@
+﻿{
+  "$schema": "https://github.com/Azure/data-api-builder/releases/latest/download/dab.draft.schema.json",
+  "data-source": {
+    "database-type": "mssql",
+    "connection-string": "@env('DbConnectionString')"
+  },
+  "runtime": {
+    "rest": {
+      "enabled": true,
+      "path": "/api",
+      "request-body-strict": false
+    },
+    "graphql": {
+      "enabled": true,
+      "path": "/graphql",
+      "allow-introspection": true
+    },
+    "host": {
+      "cors": {
+        "origins": [],
+        "allow-credentials": false
+      },
+      "mode": "production"
+    }
+  },
+  "entities": {
+    "event": {
+      "source": {
+        "object": "CS.Event",
+        "type": "table",
+        "parameters": {},
+        "key-fields": []
+      },
+      "graphql": {
+        "enabled": true,
+        "type": {
+          "singular": "event",
+          "plural": "event"
+        }
+      },
+      "rest": {
+        "enabled": true
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": [
+            {
+              "action": "read"
+            }
+          ]
+        }
+      ]
+    },
+    "vendor": {
+      "source": {
+        "object": "CS.Event",
+        "type": "table",
+        "parameters": {},
+        "key-fields": []
+      },
+      "graphql": {
+        "enabled": true,
+        "type": {
+          "singular": "event",
+          "plural": "event"
+        }
+      },
+      "rest": {
+        "enabled": true
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": [
+            {
+              "action": "read"
+            }
+          ]
+        }
+      ]
+    },
+    "GetAllEsignRequests": {
+      "source": {
+        "object": "CS.USP_CS_AllEsignRequests",
+        "type": "stored-procedure"
+      },
+      "rest": {
+        "enabled": true,
+        "methods": [
+          "get"
+        ]
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": [
+            {
+              "action": "execute"
+            }
+          ]
+        }
+      ]
+    },
+    "GetAdobeSignWebhookLogOfEventPublicID": {
+      "source": {
+        "object": "CS.USP_AdobeSignWebhookLog_Of_EventPublicID",
+        "type": "stored-procedure",
+        "parameters": {
+          "EventPublicID": ""
+        }
+      },
+      "rest": {
+        "enabled": true,
+        "methods": [
+          "get"
+        ]
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": [
+            {
+              "action": "execute"
+            }
+          ]
+        }
+      ]
+    },
+    "GetAdobeSignErrorOfEventPublicID": {
+      "source": {
+        "object": "CS.USP_AdobeSignErrorLog_Of_EventPublicID",
+        "type": "stored-procedure",
+        "parameters": {
+          "EventPublicID": ""
+        }
+      },
+      "rest": {
+        "enabled": true,
+        "methods": [
+          "get"
+        ]
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": [
+            {
+              "action": "execute"
+            }
+          ]
+        }
+      ]
+    },
+    "GetAllTranscriptionRequests": {
+      "source": {
+        "object": "CS.USP_CS_AllTranscriptionRequests",
+        "type": "stored-procedure"
+      },
+      "rest": {
+        "enabled": true,
+        "methods": [
+          "get"
+        ]
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": [
+            {
+              "action": "execute"
+            }
+          ]
+        }
+      ]
+    },
+    "GetTranscriptionErrorOfEventPublicID": {
+      "source": {
+        "object": "CS.USP_TranscriptionErrorLog_Of_EventPublicID",
+        "type": "stored-procedure",
+        "parameters": {
+          "EventPublicID": ""
+        }
+      },
+      "rest": {
+        "enabled": true,
+        "methods": [
+          "get"
+        ]
+      },
+      "permissions": [
+        {
+          "role": "anonymous",
+          "actions": [
+            {
+              "action": "execute"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

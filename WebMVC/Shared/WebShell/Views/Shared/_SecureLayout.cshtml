@@ -1,0 +1,70 @@
+﻿@using Microsoft.Extensions.Options
+@using WebShell.Options
+@using WebShell.Services
+@inject IWebShellContext ShellContext
+@inject IOptions<WebShellOptions> ShellOptions
+
+@using System.Security.Principal
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+
+@using CS.WebMVC.Shared.WebShell.Helpers
+
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+
+@inject IHttpContextAccessor HttpContextAccessor
+
+@{
+    var pageTitle = ViewData["Title"]?.ToString();
+    var fullTitle = ShellContext.GetFullTitle(pageTitle);
+
+    var chatId = ViewData["ChatId"] ?? Guid.NewGuid().ToString();
+    var pageContext = ViewData["PageContext"] ?? "Default";
+    var chatEntityId = ViewContext.RouteData.Values["entityPublicId"]?.ToString();
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    @await Html.PartialAsync("_Head", fullTitle)
+</head>
+<body   class="hold-transition sidebar-mini layout-fixed"
+        data-chat-enabled="@(ViewBag.ChatEnabled == true ? "true" : "false")"
+        data-chatid="@chatId"
+        data-pagecontext="@pageContext"
+        data-caseid="@chatEntityId">
+
+    <div class="wrapper">
+
+        <partial name="_Sidebar" />
+        
+        <div class="content-wrapper">
+            
+            @RenderBody()
+
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const chatEntityId = document.body.getAttribute("data-chatEntityId");
+
+        });
+    </script>
+
+    @await Html.PartialAsync("_PublicFooter")
+
+    @await Html.PartialAsync("_Scripts.UI")
+    @await Html.PartialAsync("_Scripts.Core")
+
+    @await Html.PartialAsync("_Scripts.Extensions")
+
+    @await Html.PartialAsync("_Scripts.Custom")
+
+    @RenderSection("Scripts", required: false)
+
+</body>
+
+</html>

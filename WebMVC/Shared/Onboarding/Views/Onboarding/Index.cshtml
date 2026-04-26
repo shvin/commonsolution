@@ -1,0 +1,435 @@
+@using Onboarding.Models
+@model OnboardingViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+}
+
+    <div class="page">
+        <div class="card">
+            <div class="brand">
+                <div class="brand-dot"></div>
+                <span class="brand-name">MyLexPilot</span>
+            </div>
+
+            <!-- State 1: Loading -->
+            <div class="state active" id="state-loading">
+                <div class="loading-visual">
+                    <div class="orbit-ring">
+                        <svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="36" cy="36" r="30" stroke="#dde3f5" stroke-width="3" />
+                            <path d="M36 6 A30 30 0 0 1 66 36" stroke="#1a56db" stroke-width="3" stroke-linecap="round" />
+                        </svg>
+                        <div class="orbit-center"></div>
+                    </div>
+                </div>
+                <p class="state-eyebrow">Setting up</p>
+                <h1 class="state-title">Creating your account…</h1>
+                <p class="state-body">We're preparing your workspace. This only takes a moment.</p>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progress-bar"></div>
+                </div>
+            </div>
+
+            <!-- State 2: New user success -->
+            <div class="state" id="state-new">
+                <div class="success-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                </div>
+                <p class="state-eyebrow">Account ready</p>
+                <h1 class="state-title">Welcome aboard, @Model.Name!</h1>
+                <p class="state-body">Your workspace has been set up. Everything is ready for you.</p>
+                <a href="@Model.ReturnUrl" class="btn-cta">Go to Dashboard</a>
+                <div class="d-none redirect-row">
+                    <span class="redirect-dot"></span>
+                    Redirecting in <span id="countdown-new">4</span>s
+                </div>
+            </div>
+
+            <!-- State 3: Existing user success -->
+            <div class="state" id="state-existing">
+                <div class="welcome-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                </div>
+                <p class="state-eyebrow">Already onboarded</p>
+                <h1 class="state-title">Welcome back, @Model.Name.</h1>
+                <p class="state-body">Good to see you again. Picking up right where you left off.</p>
+                <a href="@Model.ReturnUrl" class="btn-cta">Go to Dashboard</a>
+                <div class="d-none redirect-row">
+                    <span class="redirect-dot"></span>
+                    Redirecting in <span id="countdown-existing">4</span>s
+                </div>
+            </div>
+
+            <!-- State 4: Error -->
+            <div id="state-error" class="state">
+                <div class="error-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" y1="8" x2="12" y2="12" />
+                        <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                </div>
+                <p class="state-eyebrow">Setup failed</p>
+                <h1 class="state-title">Something went wrong.</h1>
+                <p class="state-body">We couldn't complete your account setup. Our team has been notified.</p>
+                <a href="mailto:support@example.com" class="support-link">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                        <polyline points="22,6 12,13 2,6" />
+                    </svg>
+                    Contact Support
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showState(name) {
+            document.querySelectorAll('.state').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById('state-' + name);
+            if (target) { target.classList.add('active'); }
+        }
+
+        function animateProgress() {
+            const bar = document.getElementById('progress-bar');
+            let w = 0;
+            const iv = setInterval(() => {
+                w += Math.random() * 8;
+                if (w >= 85) { clearInterval(iv); w = 85; }
+                bar.style.width = w + '%';
+            }, 300);
+            return iv;
+        }
+
+        function startCountdown(id, seconds, url) {
+            const el = document.getElementById(id);
+            let s = seconds;
+            const iv = setInterval(() => {
+                s--;
+                if (s <= 0) {
+                    clearInterval(iv);
+                window.location.replace = url;
+                }
+                if (el) el.textContent = s;
+            }, 1000);
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const progressIv = animateProgress();
+
+            fetch("/Onboarding/Process", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                }
+            })
+                .then(response => {
+                    if (!response.ok) throw new Error("Onboarding failed");
+                    return response.json();
+                })
+                .then(data => {
+                    clearInterval(progressIv);
+                    document.getElementById('progress-bar').style.width = '100%';
+
+                    if (data.status === "AlreadyExists") {
+                        showState('existing');
+                        startCountdown('countdown-existing', 3, "@Model.ReturnUrl");
+                    } else {
+                        showState('new');
+                        startCountdown('countdown-new', 4, "@Model.ReturnUrl");
+                    }
+                })
+                .catch(err => {
+                    clearInterval(progressIv);
+                    showState('error');
+                });
+        });
+    </script>
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+    *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    :root {
+        --brand:      #1a56db;
+        --brand-dark: #1035a8;
+        --ink:        #111827;
+        --ink-light:  #6b7280;
+        --sage:       #6b8f71;
+        --rose:       #d4625a;
+        --border:     #e5e7eb;
+        --shadow:     rgba(0, 0, 0, 0.07);
+    }
+
+    /* ── Background geometry ── */
+    body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        background:
+            radial-gradient(ellipse 60% 55% at 85% 10%, rgba(26,86,219,.08) 0%, transparent 70%),
+            radial-gradient(ellipse 50% 45% at 10% 90%, rgba(16,53,168,.06) 0%, transparent 65%);
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .page {
+        position: relative;
+        z-index: 1;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 2rem;
+    }
+
+    /* ── Card ── */
+    .card {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        width: 100%;
+        max-width: 480px;
+        padding: 2rem 2.5rem 2rem;
+        box-shadow: 0 2px 8px var(--shadow), 0 16px 48px var(--shadow);
+        position: relative;
+        overflow: hidden;
+    }
+
+        /* Top accent stripe */
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--brand) 0%, var(--brand-dark) 100%);
+            border-radius: 20px 20px 0 0;
+        }
+
+    /* ── Brand mark ── */
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .brand-dot {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
+        flex-shrink: 0;
+    }
+
+    .brand-name {
+        font-size: .78rem;
+        font-weight: 600;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--ink-light);
+    }
+
+    /* ── State panels ── */
+    .state {
+        display: none;
+        animation: fadeUp .45s ease both;
+    }
+
+        .state.active {
+            display: block;
+        }
+
+    @@keyframes fadeUp {
+        from { opacity: 0; transform: translateY(12px); }
+        to   { opacity: 1; transform: translateY(0);    }
+    }
+
+    /* ── Loading state ── */
+    .loading-visual {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.25rem;
+    }
+
+    .orbit-ring {
+        position: relative;
+        width: 64px;
+        height: 64px;
+    }
+
+        .orbit-ring svg {
+            width: 64px;
+            height: 64px;
+            animation: spin 1.6s linear infinite;
+        }
+
+    @@keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    .orbit-center {
+        position: absolute;
+        inset: 50%;
+        transform: translate(-50%, -50%);
+        width: 18px;
+        height: 18px;
+        background: var(--brand);
+        border-radius: 50%;
+    }
+
+    /* ── Typography ── */
+    .state-eyebrow {
+        font-size: .68rem;
+        font-weight: 600;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: var(--ink-light);
+        margin-bottom: .4rem;
+    }
+
+    .state-title {
+        font-family: 'DM Serif Display', serif;
+        font-size: 1.65rem;
+        line-height: 1.15;
+        color: var(--ink);
+        margin-bottom: .5rem;
+    }
+
+    .state-body {
+        font-size: .88rem;
+        line-height: 1.6;
+        color: var(--ink-light);
+        font-weight: 300;
+    }
+
+    /* ── Progress bar ── */
+    .progress-track {
+        height: 3px;
+        background: var(--border);
+        border-radius: 2px;
+        margin-top: 1.25rem;
+        overflow: hidden;
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--brand), var(--brand-dark));
+        border-radius: 2px;
+        width: 0%;
+        transition: width .6s ease;
+    }
+
+    /* ── State icons ── */
+    .success-icon,
+    .welcome-icon,
+    .error-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.25rem;
+    }
+
+    .success-icon {
+        background: linear-gradient(135deg, #f0faf2 0%, #d4edda 100%);
+        border: 1px solid #a8d5b5;
+    }
+
+        .success-icon svg { width: 24px; height: 24px; color: var(--sage); }
+
+    .welcome-icon {
+        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        border: 1px solid #bfdbfe;
+    }
+
+        .welcome-icon svg { width: 24px; height: 24px; color: var(--brand); }
+
+    .error-icon {
+        background: linear-gradient(135deg, #fdf2f2 0%, #fad4d4 100%);
+        border: 1px solid #f0a8a8;
+    }
+
+        .error-icon svg { width: 24px; height: 24px; color: var(--rose); }
+
+    /* ── CTA button ── */
+    .btn-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        margin-top: 1.25rem;
+        padding: .7rem 1.4rem;
+        background: var(--brand);
+        color: #fff;
+        border: none;
+        border-radius: 9px;
+        font-family: 'DM Sans', sans-serif;
+        font-size: .87rem;
+        font-weight: 500;
+        letter-spacing: .02em;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background .2s, transform .15s;
+    }
+
+        .btn-cta:hover {
+            background: var(--brand-dark);
+            transform: translateY(-1px);
+            color: #fff;
+        }
+
+    /* ── Redirect countdown ── */
+    .redirect-row {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        margin-top: .875rem;
+        font-size: .8rem;
+        color: var(--ink-light);
+        font-weight: 400;
+    }
+
+    .redirect-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--brand);
+        animation: pulse 1s ease infinite;
+    }
+
+    @@keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50%       { opacity: .3; }
+    }
+
+    /* ── Support link ── */
+    .support-link {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        font-size: .85rem;
+        color: var(--rose);
+        text-decoration: none;
+        font-weight: 500;
+        margin-top: 1.25rem;
+        padding: .45rem .9rem;
+        border: 1px solid rgba(212,98,90,.25);
+        border-radius: 8px;
+        transition: background .2s;
+    }
+
+        .support-link:hover { background: rgba(212,98,90,.06); }
+</style>

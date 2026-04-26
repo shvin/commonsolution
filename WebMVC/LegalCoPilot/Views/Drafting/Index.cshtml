@@ -1,0 +1,311 @@
+﻿@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Drafting";
+    Layout = "~/Views/Shared/_LayoutApplication.cshtml";
+    var draftPublicId = ViewBag.DraftPublicId;
+    ViewBag.ChatEnabled = true;
+    ViewData["CaseId"] = "draftingassistant";
+    ViewData["PageContext"] = "DraftingAssistant";
+}
+<!-- Google Fonts for the Legal Aesthetic -->
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<!-- Page Layout -->
+<style>
+    .main-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .main-column-header {
+        height: 60px;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        background-color: #fff;
+        border-bottom: 1px solid #dadce0;
+        box-sizing: border-box;
+        flex-shrink: 0;
+    }
+
+    .main-column-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px 20px 0px 20px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+    }
+
+    .right-column {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+</style>
+
+<style>
+    :root {
+        --ink: #0f0e0d;
+        --parchment: #f7f7f7;
+        --cream: #ffffff;
+        --gold: #b8922a;
+        --gold-light: #d4a843;
+        --gold-pale: #f0e0b0;
+        --shadow: rgba(15,14,13,0.12);
+        --muted: #8a8070;
+        --border: #ddd5c0;
+    }
+
+    .main-column {
+        font-family: 'DM Mono', monospace;
+        background: var(--cream);
+        color: var(--ink);
+    }
+    .upload-card {
+        width: 100%;
+        max-width: 520px;
+        margin: 0 auto;
+        animation: fadeUp 0.6s ease both;
+    }
+
+    .card-heading {
+        font-family: 'Cormorant Garamond', serif;
+        font-size: 2.6rem;
+        font-weight: 300;
+        line-height: 1.15;
+        color: var(--ink);
+        margin-bottom: 10px;
+    }
+
+        .card-heading em {
+            font-style: italic;
+            color: var(--gold);
+        }
+
+    .card-sub {
+        font-size: 0.75rem;
+        color: var(--muted);
+        letter-spacing: 0.05em;
+        line-height: 1.7;
+        margin-bottom: 36px;
+    }
+</style>
+
+<div class="main-column">
+
+    <!-- MANDATORY HEADER -->
+    <div class="main-column-header">
+        
+        <div class="d-flex align-items-center">
+            <a class="nav-link p-0 mr-3 text-muted"
+               data-widget="pushmenu" href="#">
+                <i class="fas fa-bars"></i>
+            </a>
+
+            <span class="mr-2 font-weight-bold">Draft Legal Document</span>
+        </div>
+
+    </div>
+
+    <!-- MAIN BODY -->
+    <div class="main-column-wrapper">
+        
+        <!-- Scrollable Chat -->
+        <div class="chat-area-wrapper" id="chatMessages">
+
+            <div class="upload-card">
+
+                <h1 class="card-heading">Upload your<em> legal document</em></h1>
+                <p class="card-sub">
+                    Import a Word document to begin clause extraction and editing.<br>
+                    Supported format: .docx &nbsp;·&nbsp; Max size: 25 MB
+                </p>
+
+                <input type="file" id="attachmentUpload" />
+
+            </div>
+
+            <!-- Welcome Screen & Suggestions -->
+            <div id="chatWelcomeContainer" class="d-flex flex-column justify-content-center align-items-center h-100 p-1">
+
+                <div class="w-100" style="max-width: 600px; padding: 0 15px;">
+                    <!-- Loading Spinner (Hidden by default) -->
+                    <div id="loading" style="display:none;">Analyzing document structure...</div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Footer Input -->
+    <div class="prompt-footer d-none">
+    </div>
+
+</div>
+
+<!-- Hidden CaseId -->
+<input type="hidden" id="casePublicId" value="@draftPublicId" />
+
+<!-- Document upload functions -->
+<script>
+
+    let clauseJsonFileName = null;
+
+    let currentNodeId = null;
+    let currentNodeText = null;
+
+    function showAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.add("show");
+        spinner.style.display = "flex";
+    }
+
+    function hideAttachmentSpinner() {
+        const spinner = document.getElementById("refreshSpinner");
+        spinner.classList.remove("show");
+        setTimeout(() => {
+            spinner.style.display = "none";
+        }, 300); // match CSS transition duration
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const draftPublicId = "@draftPublicId";
+        const documentUrl = "";
+        var fileName = "";
+
+        const pond = initializeSingleFilePondUploader2Storage({
+
+            // File input
+            inputSelector: "#attachmentUpload",
+
+            // Optional status area
+            statusAreaSelector: "#uploadStatus",
+
+            postUrl: "",
+
+            // Allowed types
+            acceptedFileTypes: [
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".docx"
+            ],
+
+            fileValidateTypeLabelExpectedTypes: "Allowed files: DOCX",
+
+            // ✅ Called ONLY when upload starts
+            // Generates fresh SAS every time
+            getUploadUrl: async function (file) {
+
+                fileName = file.name;
+
+                const response = await fetch(
+                    `/Drafting/CreateUploadSas?fileName=${encodeURIComponent(file.name)}&draftPublicId=${draftPublicId}`,
+                    { method: "GET" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to create upload SAS");
+                }
+
+                //documentUrl = response.text();
+
+                return await response.text();
+            },
+            
+            // ✅ Called AFTER Azure upload succeeds
+            onPostUpload: async function (uploadResult) {
+
+                //showAttachmentSpinner();
+
+                const response = await fetch(`/Drafting/${draftPublicId}/${encodeURIComponent(fileName)}/ExtractClauses/`, {
+                    method: "GET"
+                });
+
+                //hideAttachmentSpinner();
+
+                // Navigate to another action
+                window.location.href = `/Drafting/${draftPublicId}/${encodeURIComponent(fileName)}/EditClauses`;
+            },
+            
+
+           /* 
+           // ✅ UI refresh or additional actions
+            onUploadComplete: function (file) {
+
+                showAttachmentSpinner();
+
+                const response1 = fetch(
+                    `/Drafting/${draftPublicId}/${encodeURIComponent(fileName)}/ExtractClauses/`,
+                    { method: "GET" }
+                );
+
+                if (!response1.ok) {
+                    throw new Error("Failed extract clauses");
+                }
+
+                console.log(response1.text);
+
+                hideAttachmentSpinner();
+            }
+            */
+        });
+
+        pond.on('addfile', (error, fileItem) => {
+            if (error) {
+                console.error('File add error', error);
+                return;
+            }
+
+            // fileItem.file is the actual File object
+            const file = fileItem.file;
+
+            // Show your "Loading..." spinner here
+            document.getElementById('loading').style.display = 'block';
+
+            // 3. Create FormData and send to your C# endpoint
+            const formData = new FormData();
+            formData.append('file', file);
+
+            fetch('/Drafting/ParsePreview', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(treeData => {
+                    // 4. Invoke your UI function to show the tree
+                    renderDocumentTree(treeData);
+                })
+                .catch(err => {
+                    console.error("Parsing failed", err);
+                })
+                .finally(() => {
+                    document.getElementById('loading').style.display = 'none';
+                });
+        });
+
+        function renderDocumentTree(nodes) {
+            console.log("Tree received:", nodes);
+            // Logic to update your UI/Sidebar with the tree
+        }
+
+    });
+
+</script>

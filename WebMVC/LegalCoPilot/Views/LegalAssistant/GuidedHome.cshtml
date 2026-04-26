@@ -1,0 +1,602 @@
+@using CS.Base.Domain.Case
+@{
+    Layout = "~/Views/Shared/_LayoutHomeClaude.cshtml";
+    ViewData["Title"] = "Home";
+    ViewData["PageContext"] = "NotCaseDetails";
+
+    var givenName   = ViewBag.GivenName as string ?? "there";
+    var recentCases = ViewBag.RecentCases as List<LegalCaseDto> ?? new List<LegalCaseDto>();
+}
+
+<style>
+    /* ── Page shell — no outer scroll ───────────────────────────────── */
+    .gh-wrap {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        padding: 20px 28px 16px;
+        gap: 14px;
+        background: var(--bg-page);
+    }
+
+    /* ── Welcome Banner ─────────────────────────────────────────────── */
+    .gh-banner {
+        flex-shrink: 0;
+        background: linear-gradient(130deg, #1a56db 0%, #1035a8 65%, #0d237a 100%);
+        border-radius: 14px;
+        padding: 18px 28px;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .gh-banner::before {
+        content: '';
+        position: absolute; right: -40px; top: -50px;
+        width: 180px; height: 180px; border-radius: 50%;
+        border: 40px solid rgba(255, 255, 255, 0.06);
+        pointer-events: none;
+    }
+
+    .gh-banner::after {
+        content: '';
+        position: absolute; right: 55px; bottom: -80px;
+        width: 200px; height: 200px; border-radius: 50%;
+        border: 40px solid rgba(255, 255, 255, 0.04);
+        pointer-events: none;
+    }
+
+    .gh-banner-text { position: relative; z-index: 1; }
+
+    .gh-banner-heading {
+        font-family: 'DM Serif Display', serif;
+        font-size: 1.45rem; font-weight: 400;
+        margin: 0 0 4px; color: #fff; line-height: 1.2;
+    }
+
+    .gh-banner-sub {
+        font-size: 0.875rem;
+        color: rgba(255, 255, 255, 0.75);
+        margin: 0;
+    }
+
+    .gh-banner-icon {
+        position: relative; z-index: 1;
+        opacity: 0.15; flex-shrink: 0; margin-left: 20px;
+    }
+
+    /* ── Section Label ──────────────────────────────────────────────── */
+    .gh-section-label {
+        flex-shrink: 0;
+        font-size: 10px; font-weight: 700;
+        letter-spacing: 0.13em; text-transform: uppercase;
+        color: var(--text-muted);
+    }
+
+    /* ── 2×2 Card Grid ──────────────────────────────────────────────── */
+    .gh-grid {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 11px;
+    }
+
+    @@media (max-width: 900px) { .gh-grid { grid-template-columns: 1fr; grid-template-rows: unset; } }
+
+    /* ── ID Card (horizontal) ───────────────────────────────────────── */
+    .id-card {
+        background: #fff;
+        border-radius: 13px;
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: row;
+        overflow: hidden;
+        transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    .id-card:hover {
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.10);
+        transform: translateY(-2px);
+    }
+
+    /* Left colour stripe with shimmer */
+    .id-stripe {
+        width: 4px;
+        flex-shrink: 0;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .id-stripe::after {
+        content: '';
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.55) 50%, transparent 100%);
+        background-size: 100% 200%;
+        animation: vshim 2.8s ease-in-out infinite;
+    }
+
+    @@keyframes vshim {
+        0%   { background-position: 0 -200%; }
+        100% { background-position: 0 200%; }
+    }
+
+    /* Agent icon column */
+    .id-icon-col {
+        width: 88px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 14px 8px;
+    }
+
+    /* The coloured agent icon box */
+    .agent-box {
+        width: 56px; height: 56px;
+        border-radius: 12px;
+        display: flex; align-items: center; justify-content: center;
+        position: relative;
+        flex-shrink: 0;
+        transition: transform 0.2s;
+    }
+
+    .id-card:hover .agent-box { transform: scale(1.05); }
+
+    .id-card:hover .agent-box::before {
+        animation: rpulse 1.7s ease-in-out infinite;
+        opacity: 1;
+    }
+
+    .agent-box::before {
+        content: '';
+        position: absolute; inset: -4px;
+        border-radius: 16px; opacity: 0;
+        transition: opacity 0.2s;
+    }
+
+    @@keyframes rpulse {
+        0%, 100% { box-shadow: 0 0 0 0px var(--glow, rgba(26, 86, 219, 0.3)); }
+        50%       { box-shadow: 0 0 0 6px var(--glow, rgba(26, 86, 219, 0.07)); }
+    }
+
+    /* AI badge pinned to icon box */
+    .ai-dot {
+        position: absolute; top: -5px; right: -5px;
+        width: 18px; height: 18px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 7px; font-weight: 800; color: #fff;
+        border: 2.5px solid #fff; z-index: 2;
+        animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.55s both;
+    }
+
+    @@keyframes pop {
+        from { transform: scale(0); }
+        to   { transform: scale(1); }
+    }
+
+    /* Agent name label */
+    .agent-name {
+        font-size: 9px; font-weight: 700;
+        letter-spacing: 0.06em; text-transform: uppercase;
+        text-align: center; line-height: 1.3;
+    }
+
+    /* Thin dashed divider between icon col and content */
+    .id-divider {
+        width: 1px;
+        background: var(--border-light);
+        flex-shrink: 0;
+        margin: 12px 0;
+    }
+
+    /* Right content area */
+    .id-content {
+        flex: 1;
+        min-width: 0;
+        padding: 14px 16px 14px 14px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* Type pill */
+    .id-pill {
+        display: inline-flex; align-items: center; gap: 4px;
+        font-size: 9px; font-weight: 700;
+        letter-spacing: 0.08em; text-transform: uppercase;
+        padding: 2px 7px; border-radius: 20px;
+        width: fit-content; margin-bottom: 5px;
+    }
+
+    .id-title {
+        font-size: 0.85rem; font-weight: 600;
+        color: var(--text-primary); line-height: 1.3; margin-bottom: 5px;
+    }
+
+    .id-desc {
+        font-size: 0.73rem; color: var(--text-secondary);
+        line-height: 1.55; flex: 1;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    /* Footer row with CTA buttons */
+    .id-footer {
+        display: flex; align-items: center; gap: 7px;
+        margin-top: 10px; flex-shrink: 0;
+    }
+
+    .id-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        gap: 5px; padding: 7px 13px;
+        border-radius: 7px; font-size: 12px; font-weight: 500;
+        font-family: 'DM Sans', sans-serif;
+        cursor: pointer; border: none; text-decoration: none;
+        color: #fff; transition: filter 0.15s;
+        white-space: nowrap;
+    }
+
+    .id-btn:hover { filter: brightness(0.9); color: #fff; }
+
+    .id-btn.ghost {
+        background: transparent !important;
+        color: var(--text-secondary);
+        border: 1px solid var(--border);
+    }
+
+    .id-btn.ghost:hover { background: var(--bg-page) !important; color: var(--brand); filter: none; }
+
+    /* SVG animation helpers */
+    .ai-node { animation: nb 2.5s ease-in-out infinite; }
+    .ai-node:nth-of-type(2) { animation-delay: 0.4s; }
+    .ai-node:nth-of-type(3) { animation-delay: 0.8s; }
+    .ai-node:nth-of-type(4) { animation-delay: 1.2s; }
+    .ai-node:nth-of-type(5) { animation-delay: 1.6s; }
+
+    @@keyframes nb { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }
+
+    .ai-edge { stroke-dasharray: 4 3; animation: ef 2s linear infinite; }
+    @@keyframes ef { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
+
+    /* ── Recent Activity Cards ──────────────────────────────────────── */
+    .gh-recent-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 10px;
+    }
+
+    @@media (max-width: 900px) { .gh-recent-grid { grid-template-columns: repeat(2, 1fr); } }
+    @@media (max-width: 620px) { .gh-recent-grid { grid-template-columns: 1fr; } }
+
+    .rc-card {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        transition: box-shadow 0.15s;
+    }
+
+    .rc-card:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07); }
+
+    .rc-title {
+        font-size: 0.82rem; font-weight: 600;
+        color: var(--text-primary); line-height: 1.35;
+        overflow: hidden; display: -webkit-box;
+        -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    }
+
+    .rc-meta {
+        display: flex; align-items: center;
+        gap: 8px; flex-wrap: wrap; margin-bottom: 4px;
+    }
+
+    .rc-badge {
+        font-size: 0.68rem; font-weight: 600;
+        padding: 2px 8px; border-radius: 20px;
+    }
+
+    .rc-badge-active   { background: #ecfdf5; color: #065f46; }
+    .rc-badge-setup    { background: #eff6ff; color: #1e40af; }
+    .rc-badge-review   { background: #fffbeb; color: #92400e; }
+    .rc-badge-failed   { background: #fef2f2; color: #991b1b; }
+    .rc-badge-default  { background: #f3f4f6; color: #374151; }
+
+    .rc-date { font-size: 0.71rem; color: var(--text-muted); }
+
+    .rc-open {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 6px 12px; border-radius: 6px;
+        font-size: 12px; font-weight: 500;
+        background: var(--brand-light); color: var(--brand);
+        border: 1px solid var(--brand-mid);
+        text-decoration: none; transition: all 0.12s;
+        width: fit-content; margin-top: 4px;
+    }
+
+    .rc-open:hover { background: var(--brand); color: #fff; }
+
+    .gh-view-all { text-align: right; margin-top: 4px; }
+
+    .gh-view-all a {
+        font-size: 13px; color: var(--brand); font-weight: 500;
+    }
+
+    .gh-view-all a:hover { text-decoration: underline !important; }
+</style>
+
+<div class="gh-wrap">
+
+    <!-- ── Welcome Banner ─────────────────────────────────────────── -->
+    <div class="gh-banner">
+        <div class="gh-banner-text">
+            <h1 class="gh-banner-heading">Welcome back, @givenName.</h1>
+            <p class="gh-banner-sub">What would you like to work on today?</p>
+        </div>
+        <div class="gh-banner-icon">
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="white"
+                 stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2v20" /><path d="M3 9h18" />
+                <path d="M5 9 3 17h4l-2-8Z" /><path d="M19 9l-2 8h4l-2-8Z" />
+                <path d="M9 22h6" />
+            </svg>
+        </div>
+    </div>
+
+    <!-- ── Section Label ───────────────────────────────────────────── -->
+    <div class="gh-section-label">Choose your next action</div>
+
+    <!-- ── 2×2 ID-Card Grid ────────────────────────────────────────── -->
+    <div class="gh-grid">
+
+        <!-- Card 1 · Start a New Case -->
+        <div class="id-card">
+            <div class="id-stripe" style="background:#1a56db;"></div>
+            <div class="id-icon-col" style="background:#f0f4ff;">
+                <div class="agent-box" style="background:#dce8ff; --glow:rgba(26,86,219,.22);">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                        <rect x="6" y="4" width="14" height="18" rx="3" stroke="#1a56db" stroke-width="2" fill="#eef2ff"/>
+                        <line x1="10" y1="9"  x2="16" y2="9"  stroke="#1a56db" stroke-width="1.5" stroke-linecap="round"/>
+                        <line x1="10" y1="13" x2="16" y2="13" stroke="#1a56db" stroke-width="1.5" stroke-linecap="round"/>
+                        <line x1="10" y1="17" x2="13" y2="17" stroke="#1a56db" stroke-width="1.5" stroke-linecap="round"/>
+                        <path d="M21 18l-1.6 3.8L15.5 23l3.4 1.7L21 28l1.6-3.8L26.5 23l-3.4-1.7Z"
+                              fill="#1a56db" class="ai-node"/>
+                    </svg>
+                    <span class="ai-dot" style="background:#1a56db;">AI</span>
+                </div>
+                <div class="agent-name" style="color:#1a56db;">Case<br/>Agent</div>
+            </div>
+            <div class="id-divider"></div>
+            <div class="id-content">
+                <div class="id-pill" style="background:#eef2ff;color:#1a56db;">
+                    <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor">
+                        <path d="M5 0l1.1 2.7 2.9.3-2.1 1.9.6 2.8L5 6.4l-2.5 1.3.6-2.8L1 3l2.9-.3z"/>
+                    </svg>
+                    AI-Assisted
+                </div>
+                <div class="id-title">Start a New Case</div>
+                <div class="id-desc">
+                    Create a workspace to manage documents, parties, and key events.
+                    Best for fresh matters without an existing document on hand.
+                </div>
+                <div class="id-footer">
+                    <a href="/cases/NewCase" class="id-btn" style="background:var(--brand);">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                            <path d="M12 18v-6"/><path d="M9 15h6"/>
+                        </svg>
+                        Setup Form
+                    </a>
+                    <a href="/cases/Upload" class="id-btn ghost">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="17 8 12 3 7 8"/>
+                            <line x1="12" y1="3" x2="12" y2="15"/>
+                        </svg>
+                        Upload Doc
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 2 · Smart Case Setup -->
+        <div class="id-card">
+            <div class="id-stripe" style="background:#0e9f6e;"></div>
+            <div class="id-icon-col" style="background:#edfaf4;">
+                <div class="agent-box" style="background:#d1fae5; --glow:rgba(14,159,110,.22);">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                        <line x1="7"  y1="11" x2="16" y2="16" stroke="#0e9f6e" stroke-width="1.5" class="ai-edge"/>
+                        <line x1="7"  y1="21" x2="16" y2="16" stroke="#0e9f6e" stroke-width="1.5" class="ai-edge" style="animation-delay:.5s"/>
+                        <line x1="16" y1="16" x2="25" y2="11" stroke="#0e9f6e" stroke-width="1.5" class="ai-edge" style="animation-delay:.9s"/>
+                        <line x1="16" y1="16" x2="25" y2="21" stroke="#0e9f6e" stroke-width="1.5" class="ai-edge" style="animation-delay:1.3s"/>
+                        <circle cx="7"  cy="11" r="3"   fill="#0e9f6e" class="ai-node"/>
+                        <circle cx="7"  cy="21" r="3"   fill="#0e9f6e" class="ai-node" style="animation-delay:.6s"/>
+                        <circle cx="16" cy="16" r="4.2" fill="#065f46"/>
+                        <circle cx="16" cy="16" r="2"   fill="#0e9f6e"/>
+                        <circle cx="25" cy="11" r="3"   fill="#0e9f6e" class="ai-node" style="animation-delay:1s"/>
+                        <circle cx="25" cy="21" r="3"   fill="#0e9f6e" class="ai-node" style="animation-delay:1.4s"/>
+                    </svg>
+                    <span class="ai-dot" style="background:#0e9f6e;">AI</span>
+                </div>
+                <div class="agent-name" style="color:#065f46;">Smart<br/>Setup</div>
+            </div>
+            <div class="id-divider"></div>
+            <div class="id-content">
+                <div class="id-pill" style="background:#eef2ff;color:#1a56db;">
+                    <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor">
+                        <path d="M5 0l1.1 2.7 2.9.3-2.1 1.9.6 2.8L5 6.4l-2.5 1.3.6-2.8L1 3l2.9-.3z"/>
+                    </svg>
+                    AI-Powered
+                </div>
+                <div class="id-title">Smart Case Setup</div>
+                <div class="id-desc">
+                    Upload a filing, contract, or judgment — AI extracts parties, key dates,
+                    clauses, and obligations to build your workspace automatically.
+                </div>
+                <div class="id-footer">
+                    <a href="/cases/Upload" class="id-btn" style="background:var(--brand);">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="17 8 12 3 7 8"/>
+                            <line x1="12" y1="3" x2="12" y2="15"/>
+                        </svg>
+                        Upload &amp; Analyze
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 3 · AI Legal Assistant -->
+        <div class="id-card">
+            <div class="id-stripe" style="background:#7c3aed;"></div>
+            <div class="id-icon-col" style="background:#f5f2ff;">
+                <div class="agent-box" style="background:#ede9fe; --glow:rgba(124,58,237,.22);">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                        <rect x="5" y="6" width="16" height="11" rx="4" stroke="#7c3aed" stroke-width="2" fill="none"/>
+                        <path d="M10 22l3-3h7a3 3 0 0 0 3-3v-5"
+                              stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+                        <circle cx="10"   cy="11.5" r="1.5" fill="#7c3aed" class="ai-node"/>
+                        <circle cx="13.5" cy="11.5" r="1.5" fill="#7c3aed" class="ai-node" style="animation-delay:.35s"/>
+                        <circle cx="17"   cy="11.5" r="1.5" fill="#7c3aed" class="ai-node" style="animation-delay:.7s"/>
+                    </svg>
+                    <span class="ai-dot" style="background:#7c3aed;">AI</span>
+                </div>
+                <div class="agent-name" style="color:#6d28d9;">AI<br/>Assistant</div>
+            </div>
+            <div class="id-divider"></div>
+            <div class="id-content">
+                <div class="id-pill" style="background:#eef2ff;color:#1a56db;">
+                    <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor">
+                        <path d="M5 0l1.1 2.7 2.9.3-2.1 1.9.6 2.8L5 6.4l-2.5 1.3.6-2.8L1 3l2.9-.3z"/>
+                    </svg>
+                    AI Chat
+                </div>
+                <div class="id-title">Ask the AI Assistant</div>
+                <div class="id-desc">
+                    Ask natural-language questions about your uploaded case documents.
+                    Get instant, context-aware answers powered by your own files.
+                </div>
+                <div class="id-footer">
+                    <a href="/cases" class="id-btn" style="background:var(--brand);">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="20" height="14" x="2" y="7" rx="2"/>
+                            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+                        </svg>
+                        Open My Cases
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 4 · Draft Legal Documents -->
+        <div class="id-card">
+            <div class="id-stripe" style="background:#d97706;"></div>
+            <div class="id-icon-col" style="background:#fef9ec;">
+                <div class="agent-box" style="background:#fef3c7; --glow:rgba(217,119,6,.22);">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                        <rect x="5" y="4" width="16" height="20" rx="3" stroke="#d97706" stroke-width="2" fill="#fffbeb"/>
+                        <line x1="9" y1="9"  x2="17" y2="9"  stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
+                        <line x1="9" y1="13" x2="14" y2="13" stroke="#d97706" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="9" y1="17" x2="17" y2="17" stroke="#d97706" stroke-width="1.6"
+                              stroke-linecap="round" stroke-dasharray="2.5 2"/>
+                        <line x1="9" y1="21" x2="12" y2="21" stroke="#d97706" stroke-width="1.6" stroke-linecap="round"/>
+                        <path d="M21 18l5-5-2.5-2.5-5 5 .6 3Z" fill="#d97706" class="ai-node" style="animation-delay:.3s"/>
+                        <line x1="19.5" y1="21" x2="18" y2="23" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <span class="ai-dot" style="background:#d97706;">AI</span>
+                </div>
+                <div class="agent-name" style="color:#92400e;">Drafting<br/>Agent</div>
+            </div>
+            <div class="id-divider"></div>
+            <div class="id-content">
+                <div class="id-pill" style="background:#eef2ff;color:#1a56db;">
+                    <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor">
+                        <path d="M5 0l1.1 2.7 2.9.3-2.1 1.9.6 2.8L5 6.4l-2.5 1.3.6-2.8L1 3l2.9-.3z"/>
+                    </svg>
+                    AI Drafting
+                </div>
+                <div class="id-title">Draft Legal Documents</div>
+                <div class="id-desc">
+                    AI-powered clause suggestions, before-and-after diff tracking, and
+                    iterative feedback. Write or review from scratch or a template.
+                </div>
+                <div class="id-footer">
+                    <a href="/Drafting/New" class="id-btn" style="background:var(--brand);">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                        </svg>
+                        Start Drafting
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /gh-grid -->
+
+    <!-- ── Recent Activity (conditional) ───────────────────────────── -->
+    @if (recentCases.Any())
+    {
+        <div class="gh-section-label" style="margin-top:4px;">Pick up where you left off</div>
+        <div class="gh-recent-grid">
+            @foreach (var c in recentCases)
+            {
+                var title       = (!string.IsNullOrWhiteSpace(c.CauseTitle) ? c.CauseTitle : c.CaseTitle) ?? "Untitled Case";
+                var statusLabel = c.CaseUIStatusLabel ?? "";
+                var badgeCss    = c.CaseUIStatus == CS.Base.Enums.CaseUIStatus.Active
+                                    ? "rc-badge-active"
+                                    : (c.CaseUIStatus == CS.Base.Enums.CaseUIStatus.SetupQueued ||
+                                       c.CaseUIStatus == CS.Base.Enums.CaseUIStatus.SetupInProgress)
+                                        ? "rc-badge-setup"
+                                        : c.CaseUIStatus == CS.Base.Enums.CaseUIStatus.SetupNeedsReview
+                                            ? "rc-badge-review"
+                                            : c.CaseUIStatus == CS.Base.Enums.CaseUIStatus.SetupFailed
+                                                ? "rc-badge-failed"
+                                                : "rc-badge-default";
+                var caseUrl     = (c.CaseUIStatus == CS.Base.Enums.CaseUIStatus.SetupInProgress &&
+                                   c.SetupWorkflow?.WorkflowPublicId != null)
+                                    ? $"/cases/{c.PublicId}/casesetupagent/{c.SetupWorkflow.WorkflowPublicId}"
+                                    : $"/cases/{c.PublicId}/Insights";
+                <div class="rc-card">
+                    <div class="rc-title">@title</div>
+                    <div class="rc-meta">
+                        @if (!string.IsNullOrWhiteSpace(statusLabel))
+                        {
+                            <span class="rc-badge @badgeCss">@statusLabel</span>
+                        }
+                        <span class="rc-date">@c.CreatedOn.ToString("MMM d, yyyy")</span>
+                    </div>
+                    <a href="@caseUrl" class="rc-open">
+                        Open
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+                        </svg>
+                    </a>
+                </div>
+            }
+        </div>
+        <div class="gh-view-all">
+            <a href="/cases">View all my cases &rarr;</a>
+        </div>
+    }
+
+</div>

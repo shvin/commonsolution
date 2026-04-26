@@ -1,0 +1,552 @@
+﻿@using CS.Base.Domain.SaaS
+@using CS.Base.Helpers.Tabulator
+@using CS.Infrastructure.AzureTableStorage.Entities;
+@using System.Text.Json
+
+@model IEnumerable<BaseTableEntity>
+
+@{
+    var meta = ViewBag.Meta as AdminEntityMetadata;
+    var columnsJson = Json.Serialize(TabulatorColumnBuilder.Build(meta));
+    var actions = meta?.RowActions;
+}
+
+<div class="chat-column">
+    <!-- Header -->
+    <div class="layout-header-height px-3 justify-content-between">
+        <div class="d-flex align-items-center">
+            <a class="nav-link p-0 mr-3 text-muted" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+            <span class="mr-2 font-weight-bold">All Cases</span>
+            <span class="badge badge-pill badge-light border text-muted">Total: <span id="total-count">0</span></span>
+        </div>
+        <div class="d-flex align-items-center">
+            
+        </div>
+    </div>
+
+    <!-- Scrollable Chat -->
+    <div class="chat-area-wrapper" id="chatMessages">
+        <div class="tabulator-tableholder">
+        <div id="example-table-theme"></div>
+        </div>
+    </div>
+
+    <!-- Footer Input -->
+    <div class="d-none prompt-footer">
+        <div class="prompt-input-wrapper">
+            <input type="text" class="prompt-input" id="userQuestion" placeholder="Type your query here...">
+            <button class="btn btn-light d-flex align-items-center justify-content-center ml-2" type="button" id="sendButton" style="height: 38px;border: none"> <i class="fas fa-paper-plane"></i> </button>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/tabulator-tables@5.6.0/dist/js/tabulator.min.js"></script>
+
+    <script>
+
+        const columns = @Html.Raw(columnsJson);
+        const rowActions = @Html.Raw(Json.Serialize(actions));
+
+        if (rowActions && rowActions.length > 0) {
+            columns.push({
+                title: "Actions",
+                field: "_actions",
+                hozAlign: "center",
+                headerSort: false,
+                width: 120,
+
+                formatter: function (cell) {
+                    const row = cell.getRow().getData();
+
+                    let items = "";
+
+                    rowActions.forEach(action => {
+                        const sourceField =
+                            action.sourceField.charAt(0).toLowerCase() +
+                            action.sourceField.slice(1);
+
+                        const value = row[sourceField];
+                        if (!value) return;
+
+                        const url =
+                            `/${action.targetArea}/${action.targetController}/${action.targetAction}` +
+                            `?${action.queryParam}=${encodeURIComponent(value)}`;
+
+                        items += `
+                                <a class="${action.cssClass}" href="${url}">
+                                    ${action.label}
+                                </a>`;
+                    });
+
+                    if (!items) return "";
+
+                    return `
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-actions dropdown-toggle"
+                                        type="button"
+                                        data-toggle="dropdown">
+                                    Actions
+                                </button>
+                                <div class="dropdown-menu">
+                                    ${items}
+                                </div>
+                            </div>
+                        `;
+                }
+            });
+        }
+
+        function cleanDate(dateString) {
+            if (!dateString) return "-";
+            try {
+                const date = new Date(dateString);
+                return new Intl.DateTimeFormat('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                }).format(date);
+            } catch (e) {
+                return dateString;
+            }
+        }
+
+        const table = new Tabulator("#example-table-theme", {
+            ajaxURL: "@Url.Action("GridData")",
+            ajaxResponse: (url, params, response) => {
+                return response;
+            },
+            editable: false,
+            layout: "fitColumns",
+            pagination: "local",
+            paginationSize: 20,
+            columns: columns,
+            cellClick: false,
+            rowClick: function (e, row) {
+                openEdit(row.getData().rowKey);
+            }
+        });
+
+        function openEdit(id) {
+            window.location.href = "@Url.Action("Edit")?id=" + id;
+        }
+
+        function openCreate() {
+            window.location.href = "@Url.Action("Create")";
+        }
+    </script>
+}
+
+<!-- Page Layout -->
+<style>
+    .chat-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .layout-header-height {
+        height: 60px;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid #dadce0;
+        box-sizing: border-box;
+        background-color: #fff;
+        width: 100%;
+        flex-shrink: 0;
+    }
+
+    .chat-area-wrapper {
+        flex: 1;
+        /* overflow-y: auto; */
+        overflow: hidden; /* Hide scroll on wrapper, let Tabulator handle it */
+        /* padding: 10px; */
+        padding: 0; /* Remove padding to touch edges */
+        display: flex;
+        flex-direction: column;
+        /* scroll-behavior: smooth; */
+        position: relative;
+    }
+
+    .settings-column {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .settings-tab-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+
+    .settings-column .nav-tabs .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: #5f6368;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+        .settings-column .nav-tabs .nav-link.active {
+            border-color: #1967d2;
+            color: #1967d2;
+            background: transparent;
+        }
+
+    .chat-container {
+        padding: 20px;
+        flex: 1;
+    }
+
+    .msg-row {
+        display: flex;
+        margin-bottom: 20px;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .msg-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        margin-right: 15px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    .msg-user .msg-avatar {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+
+    .msg-ai .msg-avatar {
+        background: linear-gradient(135deg, #4285f4, #9b72cb);
+        color: #fff;
+    }
+
+    .msg-content {
+        flex: 1;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #3c4043;
+        padding-top: 3px;
+    }
+
+    .prompt-footer {
+        padding: 18px;
+        background: #fff;
+        width: 100%;
+        box-sizing: border-box;
+        border-top: 1px solid transparent;
+    }
+
+    .prompt-input-wrapper {
+        background-color: #f1f3f4;
+        border-radius: 24px;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        transition: background 0.2s;
+        width: 100%;
+    }
+
+        .prompt-input-wrapper:focus-within {
+            background-color: #fff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+
+    .prompt-input {
+        border: none;
+        background: transparent;
+        width: 100%;
+        outline: none;
+        font-size: 1rem;
+    }
+
+    .send-btn {
+        cursor: pointer;
+        color: #dadce0;
+        transition: color 0.2s;
+    }
+
+        .send-btn.active {
+            color: #1967d2;
+        }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: Chat Column takes available space (approx 60%) */
+        .chat-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* FIX: Settings Column gets fixed height (approx 40%) */
+        .settings-column {
+            width: 100%;
+            height: 40vh; /* FIXED HEIGHT prevents expansion */
+            flex: none; /* Don't grow/shrink */
+            border-left: none;
+            border-top: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Ensure inner content scrolls within the 40vh */
+        .settings-tab-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+    }
+    /* Custom Badges */
+    .badge-custom {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 110px;
+        height: 26px;
+        padding: 0 10px;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        white-space: nowrap;
+    }
+
+        .badge-custom i {
+            width: 14px;
+            text-align: center;
+            margin-right: 6px;
+            flex-shrink: 0;
+        }
+
+    .badge-extracted {
+        background-color: #e6f4ea;
+        color: #137333;
+    }
+    /* Green */
+    .badge-created {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+    /* Blue */
+    .badge-manual {
+        background-color: #fef7e0;
+        color: #b06000;
+    }
+    /* Orange */
+    .badge-default {
+        background-color: #f1f3f4;
+        color: #5f6368;
+    }
+    /* Grey */
+
+    /* Case Title Styling */
+    .case-title-main {
+        font-weight: 600;
+        /* color: #1a73e8; */
+        margin-bottom: 2px;
+        display: block;
+        line-height: 1.2;
+        font-size: 0.75em;
+    }
+
+    .case-sub-text {
+        font-size: 0.75em;
+        color: #80868b;
+    }
+
+    /* Action Button */
+    .btn-view-case {
+        padding: 6px 12px;
+        border-radius: 4px;
+        background-color: #fff;
+        border: 1px solid #dadce0;
+        color: #5f6368;
+        font-size: 0.85rem;
+        text-decoration: none;
+        transition: all 0.2s;
+    }
+
+        .btn-view-case:hover {
+            background-color: #f1f3f4;
+            color: #1a73e8;
+            border-color: #1a73e8;
+        }
+</style>
+
+<style>
+    
+
+    /* Custom Badges */
+    .badge-custom {
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+    }
+
+    .badge-extracted {
+        background-color: #e6f4ea;
+        color: #137333;
+    }
+    /* Green */
+    .badge-created {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+
+    .color-created {
+        color: #1967d2;
+    }
+    /* Blue */
+
+    .badge-manual {
+        background-color: #fef7e0;
+        color: #b06000;
+    }
+
+    .color-manual {
+        color: #b06000;
+    }
+    /* Orange */
+
+    .badge-default {
+        background-color: #f1f3f4;
+        color: #5f6368;
+    }
+    /* Grey */
+
+    /* Case Title Styling */
+    .case-title-main {
+        font-weight: 600;
+        /* color: #1a73e8; */
+        margin-bottom: 2px;
+        display: block;
+        font-size: 0.80rem;
+        line-height: 1.4;
+    }
+
+    .case-title-sub {
+        font-size: 0.85em;
+        color: #80868b;
+    }
+
+    /* Action Button */
+    .btn-view-case {
+        padding: 6px 12px;
+        border-radius: 4px;
+        background-color: #fff;
+        border: 1px solid #dadce0;
+        color: #5f6368;
+        text-decoration: none;
+        transition: all 0.2s;
+    }
+
+        .btn-view-case:hover {
+            background-color: #f1f3f4;
+            color: #1a73e8;
+            border-color: #1a73e8;
+        }
+
+    /* 🔧 Allow dropdowns to escape Tabulator rows */
+    .tabulator-row,
+    .tabulator-cell {
+        overflow: visible !important;
+    }
+
+</style>
+<style>
+    /* ===== Actions Dropdown Button ===== */
+.btn-actions {
+    background-color: #ffffff;
+    border: 1px solid #d0d5dd;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #344054;
+    transition: all 0.15s ease-in-out;
+}
+
+.btn-actions:hover,
+.btn-actions:focus {
+    background-color: #f9fafb;
+    border-color: #98a2b3;
+    color: #101828;
+    box-shadow: 0 2px 6px rgba(16, 24, 40, 0.08);
+}
+
+/* ===== Dropdown Menu ===== */
+.tabulator .dropdown-menu {
+    min-width: 160px;
+    padding: 6px 0;
+    border-radius: 10px;
+    border: 1px solid #e4e7ec;
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+    animation: dropdownFade 120ms ease-out;
+}
+
+/* ===== Dropdown Items ===== */
+.tabulator .dropdown-item {
+    font-size: 13px;
+    padding: 6px 14px;
+    color: #344054;
+    transition: background 0.12s ease;
+}
+
+.tabulator .dropdown-item:hover {
+    background-color: #f2f4f7;
+    color: #101828;
+}
+
+/* Optional: destructive action */
+.tabulator .dropdown-item.danger {
+    color: #d92d20;
+}
+
+.tabulator .dropdown-item.danger:hover {
+    background-color: #fdecea;
+}
+
+/* ===== Animation ===== */
+@@keyframes dropdownFade {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+    .tabulator-cell span[title] {
+        cursor: help;
+        color: #344054;
+    }
+
+        .tabulator-cell span[title]::after {
+            content: " ⓘ";
+            font-size: 11px;
+            color: #98a2b3;
+        }
+
+</style>

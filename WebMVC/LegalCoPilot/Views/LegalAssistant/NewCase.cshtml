@@ -1,0 +1,277 @@
+﻿@model CS.Base.Domain.Case.AddCaseRequest
+
+@{
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+    ViewBag.Title = "New Legal Case";
+    ViewData["PageContext"] = "NotCaseDetails";
+}
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<!-- Page Layout -->
+<style>
+    .single-column-view {
+        flex: 1; /* Stretches to fill content-wrapper perfectly */
+        min-height: 0;
+        overflow-y: auto; /* Turns on the scrollbar ONLY for this 1-column page */
+        padding: 24px; /* Optional: gives your content some breathing room */
+    }
+    .chat-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+        position: relative;
+    }
+
+    .chat-area-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        scroll-behavior: smooth;
+    }
+
+    .settings-column {
+        width: 40%;
+        min-width: 300px;
+        height: 100%;
+        border-left: 1px solid #dadce0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .settings-tab-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+
+    .settings-column .nav-tabs .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: #5f6368;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+        .settings-column .nav-tabs .nav-link.active {
+            border-color: #1967d2;
+            color: #1967d2;
+            background: transparent;
+        }
+
+    .chat-container {
+        padding: 20px;
+        flex: 1;
+    }
+
+    .msg-row {
+        display: flex;
+        margin-bottom: 20px;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .msg-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        margin-right: 15px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    .msg-user .msg-avatar {
+        background-color: #e8f0fe;
+        color: #1967d2;
+    }
+
+    .msg-ai .msg-avatar {
+        background: linear-gradient(135deg, #4285f4, #9b72cb);
+        color: #fff;
+    }
+
+    .msg-content {
+        flex: 1;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #3c4043;
+        padding-top: 3px;
+    }
+
+    .prompt-footer {
+        padding: 18px;
+        background: #fff;
+        width: 100%;
+        box-sizing: border-box;
+        border-top: 1px solid transparent;
+    }
+
+    .prompt-input-wrapper {
+        background-color: #f1f3f4;
+        border-radius: 24px;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        transition: background 0.2s;
+        width: 100%;
+    }
+
+        .prompt-input-wrapper:focus-within {
+            background-color: #fff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+
+    .prompt-input {
+        border: none;
+        background: transparent;
+        width: 100%;
+        outline: none;
+        font-size: 1rem;
+    }
+
+    .send-btn {
+        cursor: pointer;
+        color: #dadce0;
+        transition: color 0.2s;
+    }
+
+        .send-btn.active {
+            color: #1967d2;
+        }
+
+    /* --- RESPONSIVE / MOBILE FIX --- */
+    @@media (max-width: 991px) {
+        /* FIX: Chat Column takes available space (approx 60%) */
+        .chat-column {
+            flex: 1;
+            min-height: 0; /* Crucial: Allows flex child to shrink if needed */
+            width: 100%;
+            border-bottom: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* FIX: Settings Column gets fixed height (approx 40%) */
+        .settings-column {
+            width: 100%;
+            height: 40vh; /* FIXED HEIGHT prevents expansion */
+            flex: none; /* Don't grow/shrink */
+            border-left: none;
+            border-top: 1px solid #dadce0;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Ensure inner content scrolls within the 40vh */
+        .settings-tab-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+    }
+</style>
+
+@section TopHeader {
+    <span class="page-title">
+        Create Case
+    </span>
+    @* <div class="header-spacer"></div>
+    <div class="header-actions">
+        <button class="btn btn-outline">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+            Search
+        </button>
+        <button class="btn btn-primary">+ New Case</button>
+    </div> *@
+}
+
+<div class="single-column-view">
+    <!-- 🧠 Tip Panel -->
+    <div class="alert alert-info d-flex align-items-center mb-4" style="border-radius: 8px;">
+        <i class="fas fa-lightbulb text-primary mr-2" style="font-size: 1.3rem;"></i>
+        <div>
+            <strong>Tip:</strong> Fill in the case details manually and later
+            upload case documents to let AI process them.
+        </div>
+    </div>
+
+    <!-- Section Title -->
+    <div class="mb-3 border-bottom pb-1">
+        <h4 class="section-title mb-0 text-primary fw-bold" style="font-size: 15px;">
+            ⚖️ Case Summary
+        </h4>
+    </div>
+
+    <form method="post" asp-action="CreateCase">
+        <div class="row m-0">
+            <!-- Left Column -->
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label asp-for="CaseNumber" class="form-label" title="Unique case identifier assigned by the court">
+                        <i class="fas fa-id-badge mr-1"></i> Case Number
+                    </label>
+                    <input asp-for="CaseNumber" class="form-control" placeholder="e.g. 2025-CA-01987" />
+                    <span asp-validation-for="CaseNumber" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Source" class="form-label" title="Origin or source of this case (e.g. uploaded document, manual entry)">
+                        <i class="fas fa-layer-group mr-1"></i> Source
+                    </label>
+                    <input asp-for="Source" class="form-control" placeholder="e.g. Document upload, Court record" />
+                    <span asp-validation-for="Source" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="CaseTitle" class="form-label" title="Provide a clear descriptive title for this case">
+                        <i class="fas fa-heading mr-1"></i> Case Title
+                    </label>
+                    <input asp-for="CaseTitle" class="form-control" placeholder="e.g. ABC Corp vs XYZ Ltd" />
+                    <span asp-validation-for="CaseTitle" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <!-- Right Column -->
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label asp-for="CaseType" class="form-label" title="Specify the type of case">
+                        <i class="fas fa-balance-scale mr-1"></i> Case Type
+                    </label>
+                    <input asp-for="CaseType" class="form-control" placeholder="e.g. Civil, Criminal, Tax" />
+                    <span asp-validation-for="CaseType" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="CourtName" class="form-label" title="Enter the name of the court handling this case">
+                        <i class="fas fa-landmark mr-1"></i> Court
+                    </label>
+                    <input asp-for="CourtName" class="form-control" placeholder="e.g. Supreme Court of Delhi" />
+                    <span asp-validation-for="CourtName" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="JudgeName" class="form-label" title="Presiding judge for this case">
+                        <i class="fas fa-user-tie mr-1"></i> Judge
+                    </label>
+                    <input asp-for="JudgeName" class="form-control" placeholder="e.g. Justice R. Kumar" />
+                    <span asp-validation-for="JudgeName" class="text-danger small"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fas fa-save mr-1"></i> Create
+            </button>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,268 @@
+@using CS.WebMVC.Shared.AppSidebar.Models
+@using Microsoft.Extensions.Options
+@using System.Security.Claims
+@inject IOptions<WebShellOptions> ShellOptions
+@{
+    var opts      = ShellOptions.Value;
+
+    // Per-request values (set by each controller action) take precedence;
+    // WebShellOptions defaults are used as fallback.
+    var activeNav  = ViewData["ActiveNav"]    as string ?? "";
+    var userName   = ViewData["UserName"]     as string ?? opts.DefaultUserName;
+    var userEmail  = ViewData["UserEmail"]    as string ?? opts.DefaultUserEmail;
+    var orgName    = ViewData["OrgName"]      as string ?? opts.DefaultOrgName;
+    var initials   = ViewData["UserInitials"] as string ?? opts.DefaultUserInitials;
+
+    // Derive initials from name if not supplied
+    if (string.IsNullOrWhiteSpace(initials) && !string.IsNullOrWhiteSpace(userName))
+    {
+        var parts = userName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        initials  = parts.Length >= 2
+            ? $"{parts[0][0]}{parts[^1][0]}".ToUpper()
+            : userName[..Math.Min(2, userName.Length)].ToUpper();
+    }
+
+    // Current simulated role (for pre-selecting the role-switcher dropdown)
+    var currentRole = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+}
+
+<!-- WebShell Sidebar -->
+<div class="claude-sidebar d-flex flex-column" id="sidebar">
+
+    <!-- Brand area — icon · name/tagline · collapse button (right) -->
+    <div class="sidebar-brand">
+        <div class="sidebar-brand-icon">
+            <svg width="16" height="16" viewBox="0 0 100 100" fill="none">
+                @Html.Raw(opts.AppIconSvg)
+            </svg>
+        </div>
+        <div class="sidebar-brand-text">
+            <span class="brand-name">@opts.AppName</span>
+            @if (!string.IsNullOrEmpty(opts.AppTagLine))
+            {
+                <span class="brand-tag">@opts.AppTagLine</span>
+            }
+        </div>
+        <button class="sidebar-toggle-btn" id="toggleSidebar" title="Collapse sidebar">
+            <svg width="18" height="18" fill="none" viewBox="0 0 24 24">
+                <rect x="2" y="3" width="20" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M9 3v18" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+        </button>
+    </div>
+
+    <div class="sidebar-top">
+
+        @* Render each configured nav section, filtered by the current user's roles *@
+        @foreach (var navSection in opts.NavSections)
+        {
+            @* Only include items the current user is allowed to see *@
+            var visibleItems = navSection.Items
+                .Where(i => i.AllowedRoles.Length == 0
+                         || i.AllowedRoles.Any(r => User.IsInRole(r)))
+                .ToList();
+
+            @* Skip the entire section if no items are visible *@
+            if (!visibleItems.Any()) { continue; }
+
+            <div class="nav-section">@navSection.Label</div>
+
+            @foreach (var item in visibleItems)
+            {
+                var isActive = !string.IsNullOrEmpty(item.NavKey) && item.NavKey == activeNav;
+                var activeClass = isActive ? "active" : "";
+
+                @if (!string.IsNullOrEmpty(item.Href))
+                {
+                    <a href="@item.Href"
+                       class="sidebar-item d-flex align-items-center gap-2 w-100 text-start @activeClass"
+                       data-label="@item.Label" title="">
+                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24" style="flex-shrink:0;">
+                            @Html.Raw(item.IconSvg)
+                        </svg>
+                        <span class="sidebar-label">@item.Label</span>
+                    </a>
+                }
+                else
+                {
+                    <button class="sidebar-item d-flex align-items-center gap-2 w-100 text-start @activeClass"
+                            data-label="@item.Label" title="">
+                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24" style="flex-shrink:0;">
+                            @Html.Raw(item.IconSvg)
+                        </svg>
+                        <span class="sidebar-label">@item.Label</span>
+                    </button>
+                }
+            }
+        }
+
+    </div>
+
+    @* ── Role-switcher widget (dev / demo only) ─────────────────────────── *@
+    @if (opts.ShowRoleSwitcher && opts.SimulatedRoles.Count > 0)
+    {
+        <div class="role-switcher-panel" title="Simulated role switcher — dev only">
+            <div class="role-switcher-header">
+                <svg width="13" height="13" fill="none" viewBox="0 0 24 24">
+                    <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2v-4M9 21H5a2 2 0 0 1-2-2v-4m0 0h18"
+                          stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="sidebar-label">Simulated Role</span>
+            </div>
+            <form method="post" action="/_webshell/switch-role" class="role-switcher-form">
+                <select name="role" class="role-switcher-select" onchange="this.form.submit()">
+                    @foreach (var role in opts.SimulatedRoles)
+                    {
+                        @if (role == currentRole)
+                        {
+                            <option value="@role" selected>@role</option>
+                        }
+                        else
+                        {
+                            <option value="@role">@role</option>
+                        }
+                    }
+                </select>
+            </form>
+        </div>
+    }
+
+    <!-- User section -->
+    <div class="sidebar-bottom">
+        <div class="dropdown">
+            <button class="sidebar-user-btn d-flex align-items-center gap-2 w-100 text-start dropdown-toggle"
+                    data-bs-toggle="dropdown" aria-expanded="false" data-label="Account" title="">
+                <div class="user-avatar flex-shrink-0">@initials</div>
+                <div class="overflow-hidden sidebar-user-info flex-grow-1">
+                    <div class="sidebar-user-name">@userName</div>
+                    <div class="sidebar-user-role">@orgName</div>
+                </div>
+                <svg class="user-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2">
+                    <path d="m6 9 6 6 6-6"/>
+                </svg>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end claude-dropdown shadow">
+                <li class="px-3 pt-2 pb-1">
+                    <small class="text-muted">@userEmail</small>
+                </li>
+                <li><hr class="dropdown-divider" /></li>
+                <li>
+                    <div class="px-3 py-1">
+                        <div class="d-flex align-items-center justify-content-between py-1 rounded claude-plan-item active-plan">
+                            <div class="d-flex align-items-center gap-2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                    <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/>
+                                    <path d="M8 12h8M12 8v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                </svg>
+                                <div>
+                                    <div style="font-size:0.85rem; font-weight:500;">@orgName</div>
+                                    <div style="font-size:0.75rem; color: var(--text-muted);">Enterprise plan</div>
+                                </div>
+                            </div>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                <path d="M5 13l4 4L19 7" stroke="#E8784D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <div class="d-flex align-items-center py-1 gap-2 mt-1">
+                            <div class="user-avatar user-avatar-sm">@initials</div>
+                            <div>
+                                <div style="font-size:0.85rem; font-weight:500;">Personal</div>
+                                <div style="font-size:0.75rem; color: var(--text-muted);">Free plan</div>
+                            </div>
+                        </div>
+                    </div>
+                </li>
+                <li><hr class="dropdown-divider" /></li>
+                <li>
+                    <button class="dropdown-item d-flex align-items-center gap-2">
+                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24">
+                            <path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" stroke="currentColor" stroke-width="1.5"/>
+                            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                        Settings
+                        <span class="ms-auto text-muted" style="font-size:0.75rem;">Shift+Ctrl+,</span>
+                    </button>
+                </li>
+                <li>
+                    <button class="dropdown-item d-flex align-items-center gap-2">
+                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M12 8v1M12 11v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                        Language
+                        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" class="ms-auto">
+                            <path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </li>
+                <li class="themes-menu-item">
+                    <button class="dropdown-item d-flex align-items-center gap-2" id="themesMenuBtn">
+                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24">
+                            <circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M11 3a8 8 0 0 1 8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            <circle cx="11" cy="11" r="3" fill="currentColor" opacity=".35"/>
+                        </svg>
+                        Themes
+                        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" class="ms-auto">
+                            <path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                    <div class="themes-flyout" id="themesPanel">
+                        <button class="theme-option" data-theme="default">
+                            <div class="theme-swatch" style="background:#1a56db;"></div>
+                            <span>Default</span>
+                            <svg class="theme-check ms-auto" width="14" height="14" fill="none" viewBox="0 0 24 24">
+                                <path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                        <button class="theme-option" data-theme="sage">
+                            <div class="theme-swatch" style="background:#059669;"></div>
+                            <span>Sage</span>
+                            <svg class="theme-check ms-auto" width="14" height="14" fill="none" viewBox="0 0 24 24">
+                                <path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                        <button class="theme-option" data-theme="rose">
+                            <div class="theme-swatch" style="background:#db2777;"></div>
+                            <span>Rose</span>
+                            <svg class="theme-check ms-auto" width="14" height="14" fill="none" viewBox="0 0 24 24">
+                                <path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                    </div>
+                </li>
+                <li>
+                    <button class="dropdown-item d-flex align-items-center gap-2">
+                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            <circle cx="12" cy="17" r="0.5" fill="currentColor"/>
+                        </svg>
+                        Get help
+                    </button>
+                </li>
+                <li>
+                    <button class="dropdown-item d-flex align-items-center gap-2">
+                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24">
+                            <path d="M4 6h16M4 10h16M4 14h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                        View all plans
+                    </button>
+                </li>
+                <li><hr class="dropdown-divider" /></li>
+                <li>
+                    <button class="dropdown-item d-flex align-items-center gap-2">
+                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24">
+                            <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                        Log out
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- Mobile overlay (tap to close sidebar) -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>

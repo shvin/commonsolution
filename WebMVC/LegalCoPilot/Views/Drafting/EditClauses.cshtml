@@ -1,0 +1,1845 @@
+﻿@using LegalCoPilot.Controllers;
+@using System.Text.Json
+@using DiffPlex.DiffBuilder.Model
+@using LegalCoPilot.Models
+@* @model List<ClauseJson>; *@
+@model List<DocumentTreeNodeVm>;
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Drafting";
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+    var draftPublicId = ViewBag.DraftPublicId;
+	var fileName = ViewBag.FileName;
+    ViewBag.ChatEnabled = true;
+    ViewData["CaseId"] = "draftingassistant";
+	ViewData["PageContext"] = "NotCaseDetails";
+}
+
+@section TopHeader {
+	<span class="page-title">Drafting Workspace</span>
+	<div class="header-spacer"></div>
+    <div class="header-actions">
+		<button id="btn-dl-topbar" onclick="downloadDocument()" ...>
+			<i class="bi bi-download"></i> Download <span class="dl-count-badge" ...>
+		</button>
+    </div>
+}
+
+<div id="download-banner" role="status" aria-live="polite">
+	<i class="bi bi-file-earmark-check-fill dl-banner-icon"></i>
+	<span class="dl-banner-text">
+		<strong id="dl-banner-count">1 clause</strong> revised &mdash; your document is ready to download.
+	</span>
+	<a class="d-none dl-banner-link" onclick="downloadDocument()">
+		<i class="bi bi-download"></i> Download updated document
+	</a>
+	<button class="dl-banner-dismiss" onclick="dismissDownloadBanner()" aria-label="Dismiss">&times;</button>
+</div>
+<div class="body-grid">
+
+	<!-- LEFT: clause list -->
+	<div class="left-panel">
+
+		<div class="panel-hd d-none">
+			<span class="panel-label">@fileName</span>
+			<span style="font-size:11px;color:var(--text-faint)">5 clauses</span>
+		</div>
+
+		<div class="right-hd">
+			<div class="panel-label">@fileName</div>
+		</div>
+
+		<div id="documentViewContainer" class="doc-scroll">
+			<!-- JavaScript will inject the document here -->
+		</div>
+
+		<div class="action-bar"></div>
+	</div>
+
+	<div class="divider-v"></div>
+
+	<!-- RIGHT: clause workspace -->
+	<div class="right-panel">
+
+		<!-- VIEW 2.1: Initial Empty State -->
+		<div id="view-initial">
+			<span class="card-sub">
+				<i class="fas fa-info-circle mb-2 fa-2x text-muted d-block"></i>
+				Please select a document section to begin reviewing or re-writing.
+			</span>
+		</div>
+
+		<!-- right header -->
+		<div class="right-hd d-none" id="right-header">
+			<div class="panel-label d-none">Selected Section</div>
+			<span class="clause-badge" id="clause-badge"></span>
+			<div style="margin-left:auto">
+				<!-- everything after this is right-aligned via the wrapper -->
+				<div class="edit-dropdown-wrap">
+					<span class="status-pill original" id="status-pill">
+						<i class="bi bi-circle-fill" style="font-size:7px"></i> Original
+					</span>
+
+					<!-- trigger -->
+					<button class="btn-edit-trigger" id="edit-trigger" onclick="toggleEditMenu(this)">
+						<i class="bi bi-stars"></i> Edit clause
+						<i class="bi bi-chevron-down chevron"></i>
+					</button>
+
+					<!-- dropdown — anchored to .edit-dropdown-wrap -->
+					<div class="edit-menu" id="edit-menu">
+
+						<div class="menu-section-label">Rewrite</div>
+						<div class="menu-item" id="mi-Rewrite" onclick="triggerAI('Rewrite',this)">
+							<div class="menu-icon"><i class="bi bi-arrow-repeat"></i></div>
+							<div class="menu-item-text">Rewrite <div class="menu-item-desc">Plain modern language</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+						<div class="menu-item" id="mi-Redraft" onclick="triggerAI('Redraft',this)">
+							<div class="menu-icon"><i class="bi bi-pencil"></i></div>
+							<div class="menu-item-text">Redraft <div class="menu-item-desc">Preserve intent &amp; structure</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+						<div class="menu-item" id="mi-Simplify" onclick="triggerAI('Simplify',this)">
+							<div class="menu-icon"><i class="bi bi-body-text"></i></div>
+							<div class="menu-item-text">Simplify <div class="menu-item-desc">Remove legalese</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+						<div class="menu-item" id="mi-Format" onclick="triggerAI('Format',this)">
+							<div class="menu-icon"><i class="bi bi-text-paragraph"></i></div>
+							<div class="menu-item-text">Format <div class="menu-item-desc">Standardise structure</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+
+						<div class="menu-sep"></div>
+						<div class="menu-section-label">Balance &amp; stance</div>
+						<div class="menu-item" id="mi-Strengthen" onclick="triggerAI('Strengthen',this)">
+							<div class="menu-icon"><i class="bi bi-shield-check"></i></div>
+							<div class="menu-item-text">Strengthen <div class="menu-item-desc">Stronger obligations</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+						<div class="menu-item danger" id="mi-Weaken" onclick="triggerAI('Weaken',this)">
+							<div class="menu-icon"><i class="bi bi-shield-minus"></i></div>
+							<div class="menu-item-text">Weaken <div class="menu-item-desc">Soften language</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+						<div class="menu-item" id="mi-MakeMutual" onclick="triggerAI('MakeMutual',this)">
+							<div class="menu-icon"><i class="bi bi-arrow-left-right"></i></div>
+							<div class="menu-item-text">Make Mutual <div class="menu-item-desc">Balance both parties</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+
+						<div class="menu-sep"></div>
+						<div class="menu-section-label">Advanced</div>
+						<div class="menu-item" id="mi-Modify" onclick="triggerAI('Modify',this)">
+							<div class="menu-icon"><i class="bi bi-sliders"></i></div>
+							<div class="menu-item-text">Modify <div class="menu-item-desc">Targeted edit</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+						<div class="menu-item" id="mi-AddProtection" onclick="triggerAI('AddProtection',this)">
+							<div class="menu-icon"><i class="bi bi-plus-circle"></i></div>
+							<div class="menu-item-text">Add Protection <div class="menu-item-desc">Fallback language</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+						<div class="menu-item" id="mi-Transform" onclick="triggerAI('Transform',this)">
+							<div class="menu-icon"><i class="bi bi-lightning-charge"></i></div>
+							<div class="menu-item-text">Transform <div class="menu-item-desc">Change clause type</div></div>
+							<i class="bi bi-check2 menu-check"></i>
+						</div>
+
+					</div><!-- /edit-menu -->
+				</div><!-- /edit-dropdown-wrap -->
+			</div>
+		</div>
+
+		<!-- reading area -->
+		@* <div class="clause-reading d-none" id="clause-reading"> *@
+		<div class="clause-reading d-none" id="view-asis">
+
+			<!-- original clause text -->
+			<div class="clause-original" id="clause-original">
+				<div style="font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint);margin-bottom:10px;">Current text</div>
+				<div id="clause-body">
+					<!-- Injected via JS -->
+				</div>
+
+				<!-- Wrapper with overflow: hidden to contain the grey footer -->
+				<div id="edit-wrapper" class="d-none" style="border: 1.5px solid #dee2e6; border-radius: 6px; background: #fff; overflow: hidden; display: flex; flex-direction: column;">
+					<div id="clause-editor-wrapper" style="position: relative;">
+						<textarea id="clause-edit-area" style="width: 100%; min-height: 180px; padding: 12px; border: none; font-size: 14px; line-height: 1.6; background: #fff; color: #212529; box-sizing: border-box; outline: none;display: block;"></textarea>
+					</div>
+					<!-- Light grey background for the button area -->
+					<div class="sug-actions" id="edit-actions" style="padding: 10px 12px; background-color: #f8f9fa; border-top: 1px solid #dee2e6; display: flex; gap: 8px; align-items: center; ">
+						<button class="btn-accept" onclick="saveClause()"><i class="bi bi-floppy"></i> Save</button>
+						<button class="btn-discard" onclick="discardEdit()">Cancel</button>
+					</div>
+				</div>
+			</div>
+
+			<!-- AI suggestion -->
+			<div class="suggestion-card d-none" id="suggestion-card">
+				<div class="sug-header">
+					<span class="sug-label"><i class="bi bi-stars"></i> AI suggestion &mdash; Revised</span>
+					<span class="d-none" style="font-size:11px;color:var(--text-faint)">Clause shortened &amp; modernised</span>
+				</div>
+				<div class="sug-body" id="sug-body">
+					<!-- Injected via JS -->
+				</div>
+				<div class="sug-actions d-none1" id="sug-actions">
+					<button class="btn-accept" onclick="acceptSuggestion()"><i class="bi bi-check-lg"></i> Edit revision</button>
+					<button class="btn-discard" onclick="discardSuggestion()">Reject revision</button>
+					<button class="btn-copy" onclick="copySuggestion(this)" title="Copy text"><i class="bi bi-clipboard"></i></button>
+				</div>
+			</div>
+
+		</div>
+
+		<!-- bottom action bar -->
+		<div class="action-bar d-none" id="action-bar">
+			<span class="action-context">
+				<i class="bi bi-pencil-square"></i>
+				<span id="action-label"></span>
+			</span>
+			<button class="btn-revise" onclick="triggerAI('revise')"><i class="bi bi-pencil"></i> Revise</button>
+			<button class="btn-rewrite" onclick="triggerAI('rewrite')"><i class="bi bi-arrow-repeat"></i> Rewrite</button>
+		</div>
+
+	</div>
+</div>
+
+<script>
+	
+	let currentClauseId = null;
+	let currentAction = null;
+	let documentClauses = null;
+	let originalClauseBody = null;
+	let revisedClauseBody = null;
+	const acceptedSet = new Set();
+
+	const clauseBody = document.getElementById('clause-body');
+
+	const sugCard = document.getElementById('suggestion-card');
+	const sugBody = document.getElementById('sug-body');
+	const sugActions = document.getElementById('sug-actions');
+
+	// View containers
+	const viewInitial = document.getElementById('view-initial');
+	const viewAsis = document.getElementById('view-asis');
+	const suggestionCard = document.getElementById('suggestion-card');
+	const suggestionActions = document.getElementById('sug-actions');
+	const rightHeader= document.getElementById('right-header');
+	const editWrapper = document.getElementById('edit-wrapper');
+	//const viewSplit = document.getElementById('view-split');
+	//const viewEdit = document.getElementById('view-edit');
+
+	const actionBar = document.getElementById('action-bar');
+
+	var draftPublicId = '@ViewBag.DraftPublicId';
+	//var fileName = '@ViewBag.FileName';
+	// Use Html.Raw to prevent & becoming &amp;
+	var fileName = "@Html.Raw(ViewBag.FileName)";
+
+	// Helper function to hide all views
+	function hideAllViews() {
+		viewInitial.classList.add('d-none');
+		viewAsis.classList.add('d-none');
+		//actionBar.classList.add('d-none');
+		//viewSplit.classList.add('d-none');
+		//viewEdit.classList.add('d-none');
+	}
+
+	class DocumentRenderer {
+		constructor(container) {
+			this.container = container;
+			this.radioGroupName = "documentClauseSelector";
+		}
+
+		render(nodes, depth = 0) {
+			nodes.forEach(node => {
+				const clauseRow = this.createClauseRow(node, depth);
+				this.container.appendChild(clauseRow);
+
+				// Recursive render
+				if (node.Children && node.Children.length > 0) {
+					this.render(node.Children, depth + 1);
+				}
+			});
+		}
+
+		rerender(nodes) {
+			this.container.innerHTML = ''; // clear existing rows
+			this.render(nodes);
+		}
+
+		createClauseRow(node, depth) {
+			const row = document.createElement("div");
+			row.className = "clause-row";
+			row.id = `block_${node.NodeId}`;
+
+			// Indentation
+			if (depth > 0) {
+				row.style.marginLeft = `${depth * 2}rem`;
+			}
+
+			// Click handler (entire row clickable)
+			row.onclick = () => this.selectClause(node.NodeId);
+
+			// Top section: radio + display text
+			const clauseNum = this.createClauseNum(node);
+
+			// Bottom section: full text
+			const previewText = this.createPreviewText(node);
+
+			row.appendChild(clauseNum);
+			row.appendChild(previewText);
+
+			return row;
+		}
+
+		createClauseNum(node) {
+			const div = document.createElement("div");
+			div.className = "clause-num d-flex align-items-center";
+
+			// Radio
+			const radio = document.createElement("input");
+			radio.type = "radio";
+			radio.name = this.radioGroupName;
+			radio.id = `radio_${node.NodeId}`;
+			radio.value = node.NodeId;
+			radio.className = "mr-2";
+
+			radio.onchange = () => this.selectClause(node.NodeId);
+
+			// Display text (Prefix + short text OR heading)
+			const span = document.createElement("span");
+
+			const prefix = node.Prefix ? `§ ${node.Prefix} — ` : "";
+			span.innerHTML = `${prefix}${this.getDisplayText(node)}`;
+
+			//div.appendChild(radio);
+			div.appendChild(span);
+
+			return div;
+		}
+
+		createPreviewText(node) {
+			const div = document.createElement("div");
+			div.className = "clause-preview-text";
+
+			div.innerHTML = this.getFullText(node);
+
+			return div;
+		}
+
+		getDisplayText(node) {
+			// Short version (you can customize)
+			if (node.Type === "Heading") {
+				return `<strong>${node.FullText}</strong>`;
+			}
+
+			return node.FullText.length > 60
+				? node.FullText.substring(0, 60) + "..."
+				: node.FullText;
+		}
+
+		getFullText(node) {
+			const prefix = node.Prefix ? `<strong>${node.Prefix}</strong> ` : "";
+			return `${prefix}${node.FullText}`;
+		}
+
+		selectClause(nodeId) {
+			// Highlight logic (optional)
+			document.querySelectorAll(".clause-row").forEach(el => {
+				el.classList.remove("active");
+			});
+
+			const selected = document.getElementById(`block_${nodeId}`);
+			if (selected) selected.classList.add("active");
+
+			// Select radio
+			const radio = document.getElementById(`radio_${nodeId}`);
+			if (radio) radio.checked = true;
+
+			// Hook for your existing logic
+			if (typeof selectClauseNode === "function") {
+				selectClauseNode(nodeId);
+			}
+		}
+	}
+
+	// Start rendering the document at depth 0
+	//renderDocumentView(treeData, docContainer, 0);
+
+	function renderDocumentView(nodes, containerElement, depth) {
+		nodes.forEach(node => {
+
+			// 1. Create the Block Wrapper
+			const blockDiv = document.createElement("div");
+			blockDiv.className = "clause-row";
+			blockDiv.id = "block_" + node.NodeId;
+
+			// Indent based on depth (using inline style for precision, or Bootstrap ml- classes)
+			if (depth > 0) {
+				blockDiv.style.marginLeft = (depth * 2) + "rem";
+			}
+
+			// 2. Create the Radio Button
+			const radioDiv = document.createElement("div");
+			radioDiv.className = "mr-3 mt-1"; // Margin right, slight margin top to align with text
+
+			const radio = document.createElement("input");
+			radio.type = "radio";
+			radio.name = "documentClauseSelector"; // Group them so only one can be selected
+			radio.id = "radio_" + node.NodeId;
+			radio.value = node.NodeId;
+
+			// When radio is clicked, highlight the block and trigger your edit logic
+			radio.onchange = () => selectClauseNode(node.NodeId);
+
+			radioDiv.appendChild(radio);
+
+			// 3. Create the Text Content
+			const textDiv = document.createElement("div");
+			textDiv.className = "flex-grow-1";
+
+			// Combine Prefix (e.g. "1.1.") and FullText
+			const prefixHtml = node.Prefix ? `<strong>${node.Prefix}</strong> ` : "";
+
+			// Make the whole text a <label> so clicking the text selects the radio button!
+			if (node.Type === "Heading") {
+				textDiv.innerHTML = `<h5 class="mb-0 font-weight-bold text-dark"><label for="radio_${node.NodeId}" class="mb-0 cursor-pointer w-100">${prefixHtml}${node.FullText}</label></h5>`;
+			} else {
+				textDiv.innerHTML = `<p class="mb-0 text-justify"><label for="radio_${node.NodeId}" class="mb-0 cursor-pointer font-weight-normal w-100">${prefixHtml}${node.FullText}</label></p>`;
+			}
+
+			// Append Radio and Text to the block
+			blockDiv.appendChild(radioDiv);
+			blockDiv.appendChild(textDiv);
+
+			// Append block to the main document container
+			containerElement.appendChild(blockDiv);
+
+			// 4. THE RECURSIVE MAGIC: Render children directly underneath, but with deeper indentation
+			if (node.Children && node.Children.length > 0) {
+				renderDocumentView(node.Children, containerElement, depth + 1);
+			}
+		});
+	}
+
+	// [1] User clicks a block in the document viewer
+	function selectClauseNode(nodeId) {
+		// 1. Remove highlight from all blocks
+		document.querySelectorAll('.clause-block').forEach(el => {
+			el.classList.remove('selected');
+		});
+
+		// 2. Add highlight to the chosen block
+		const selectedBlock = document.getElementById("block_" + nodeId);
+		if (selectedBlock) {
+			selectedBlock.classList.add('selected');
+		}
+
+		// 3. Trigger your existing logic to open the editor/detail view!
+		// (You can still use the findNodeById helper we discussed earlier to get the text)
+		//console.log("User selected Node ID:", nodeId);
+
+		// Example: showClauseDetail(nodeId);
+		showClauseDetail(nodeId);
+	}
+
+	// [1] User clicks a block in the document viewer
+	async function showClauseDetail(nodeId) {
+
+		const clause = findNodeById(documentClauses, nodeId);
+
+		currentNodeId = nodeId;
+		currentNodeHeading = clause.DisplayText;
+		currentNodeText = clause.FullText;
+
+		currentClauseId = nodeId;
+
+		// Hide the initial empty state
+		document.getElementById('view-initial').classList.add('d-none');
+
+		// Show right header, reading area, and bottom action bar
+		document.getElementById('right-header').classList.remove('d-none');
+		document.getElementById('view-asis').classList.remove('d-none');
+		
+		// Commenting because we now have a drop-down
+		//document.getElementById('action-bar').classList.remove('d-none');
+
+		// Populate header and context label
+		document.getElementById('clause-badge').innerText = currentNodeHeading;
+		document.getElementById('action-label').innerText = currentNodeHeading;
+
+		// Set original text and make sure it is visible
+		clauseBody.innerText = currentNodeText;
+		clauseBody.classList.remove('d-none');
+
+		// Ensure edit mode and suggestions are hidden (resetting state)
+		document.getElementById('edit-wrapper').classList.add('d-none');
+		document.getElementById('suggestion-card').classList.add('d-none');
+	}
+
+	function findNodeById(nodes, targetNodeId) {
+
+		for (let i = 0; i < nodes.length; i++) {
+			const node = nodes[i];
+
+			// Did we find it at this level?
+			if (node.NodeId === targetNodeId) {
+				return node;
+			}
+
+			// If not, does it have children we can search?
+			if (node.Children && node.Children.length > 0) {
+				const foundInChildren = findNodeById(node.Children, targetNodeId);
+				if (foundInChildren) {
+					return foundInChildren; // Found it deep in the tree!
+				}
+			}
+		}
+		return null; // Not found in this branch
+	}
+
+	// [2] When user clicks "Revise" (or Rewrite)
+	async function triggerAI(actionType, item) {
+		
+		currentAction = actionType;
+		const actionLabel = 'Revised';
+
+		document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active-op'));
+		item.classList.add('active-op');
+		document.getElementById('edit-menu').classList.remove('visible');
+		document.getElementById('edit-trigger').classList.remove('open');
+
+		// Show the suggestion card
+		sugBody.innerHTML = "";
+		sugCard.classList.remove('d-none');
+
+		// Hide actions initially (fixing the 'd-none1' typo from HTML)
+		sugActions.classList.add('d-none');
+
+		showSpinner();
+		
+		//suggestionCard.classList.remove('d-none');
+		//document.getElementById('split-spinner').classList.remove('d-none');
+		//document.getElementById('split-proposed-content').classList.add('d-none');
+
+		// Simulate 1.5s network delay
+		setTimeout(() => {
+			showSideBySide(actionType, actionLabel);
+		}, 1500);
+
+	}
+
+	async function redraftClause(actionType) {
+		currentAction = actionType;
+		const actionLabel = 'Revised';
+
+		showSpinner();
+
+		//document.getElementById('split-original-text').innerText = currentNodeText;
+		//document.getElementById('split-right-title').innerText = 'AI is processing...'; //`Generating ${actionLabel} Clause...`;
+
+		// Show Split view, Enable Spinner, Hide content
+		//hideAllViews();
+		suggestionCard.classList.remove('d-none');
+		//document.getElementById('split-spinner').classList.remove('d-none');
+		//document.getElementById('split-proposed-content').classList.add('d-none');
+
+		// Simulate 1.5s network delay
+		setTimeout(() => {
+			showSideBySide(actionType, actionLabel);
+		}, 1500);
+
+	}
+
+	async function showSideBySide(actionType, actionLabel) {
+
+		const response = await fetch(`/Drafting/@draftPublicId/ReviewClauses/${currentNodeId}/${actionType}/EditClause`);
+
+		const clause = await response.json();
+		console.log(clause);
+		const diffModel = clause.diffModel;
+
+		// Hide spinner, show content
+		hideSpinner();
+
+		renderDiff1(diffModel, "clause-body", "sug-body");
+
+		const OPS = {
+			Rewrite: { label: 'AI rewritten' },
+			Redraft: { label: 'AI redrafted' },
+			Simplify: { label: 'AI simplified' },
+			Format: { label: 'AI formatted' },
+			Strengthen: { label: 'AI strengthened' },
+			Weaken: { label: 'AI softened' },
+			MakeMutual: { label: 'Made mutual' },
+			Modify: { label: 'AI modified' },
+			AddProtection: { label: 'Protection added' },
+			Transform: { label: 'AI transformed' }
+		};
+
+		const op = OPS[actionType];
+
+		const pill = document.getElementById('status-pill');
+		pill.className = 'status-pill revised';
+		pill.innerHTML = `<i class="bi bi-circle-fill" style="font-size:7px"></i> ${op.label}`;
+		pill.style.cssText = '';
+
+		sugActions.classList.remove('d-none');
+	}
+
+	function renderDiff1(diffModel, oldId, newId) {
+
+		document.getElementById('clause-body').innerText = `Updated`;
+
+		const oldContainer = document.getElementById(oldId);
+		const newContainer = document.getElementById(newId);
+
+		oldContainer.innerHTML = "";
+		newContainer.innerHTML = "";
+
+		// OLD TEXT
+		diffModel.OldText.Lines.forEach(line => {
+
+			line.SubPieces.forEach(piece => {
+
+				if (piece.Type === 1) { // Deleted
+					oldContainer.innerHTML += `<span class="redline-delete">${piece.Text}</span>`;
+				}
+				else {
+					oldContainer.innerHTML += piece.Text || "";
+				}
+
+			});
+
+			oldContainer.innerHTML += "<br/>";
+		});
+
+		// NEW TEXT
+		diffModel.NewText.Lines.forEach(line => {
+
+			line.SubPieces.forEach(piece => {
+
+				if (piece.Type === 2) { // Inserted
+					newContainer.innerHTML += `<span class="redline-insert">${piece.Text}</span>`;
+				}
+				else {
+					newContainer.innerHTML += piece.Text || "";
+				}
+
+			});
+
+			newContainer.innerHTML += "<br/>";
+		});
+	}
+
+	/* AI Suggestion - Start */
+	function acceptSuggestion() {
+		// Cache original
+		originalClauseBody = document.getElementById('clause-body').innerHTML;
+
+		// Get suggestion text
+		const sugBody = document.getElementById('sug-body');
+		const tmp = document.createElement('div');
+		tmp.innerHTML = sugBody.innerHTML;
+		const plainText = tmp.textContent || tmp.innerText || '';
+
+		// Swap clause-body → textarea
+		document.getElementById('clause-body').classList.add('d-none');
+		const textarea = document.getElementById('clause-edit-area');
+		textarea.value = plainText;
+		textarea.classList.remove('d-none');
+
+		// Swap action bars
+		document.getElementById('suggestion-card').classList.add('d-none');
+		document.getElementById('sug-actions').classList.add('d-none');
+		document.getElementById('edit-actions').classList.remove('d-none');
+		document.getElementById('edit-wrapper').classList.remove('d-none');
+	}
+
+	function discardSuggestion() {
+		// Dismiss the AI suggestion card
+		document.getElementById('suggestion-card').classList.add('d-none');
+		sugBody.innerHTML = "";
+		clauseBody.innerText = currentNodeText;
+
+		const pill = document.getElementById('status-pill');
+		pill.className = 'status-pill original';
+		pill.innerHTML = `<i class="bi bi-circle-fill" style="font-size:7px"></i> Original`;
+		pill.style.cssText = '';
+	}
+
+	function copySuggestion(btn) {
+		// Copy text to clipboard
+		const text = document.getElementById('sug-body').innerText;
+		navigator.clipboard.writeText(text).then(() => {
+			const originalHtml = btn.innerHTML;
+			btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+			setTimeout(() => {
+				btn.innerHTML = originalHtml;
+			}, 2000);
+		});
+	}
+	/* AI Suggestion - End */
+
+	async function saveClause() {
+		const editedText = document.getElementById('clause-edit-area').value;
+		
+		const container = document.getElementById("clause-editor-wrapper");
+
+		// Prevent duplicate
+		if (document.getElementById("save-spinner")) return;
+
+		const spinnerHtml = `
+				<div id="save-spinner" class="spinner-overlay text-center p-4">
+					<div class="spinner-border text-success" role="status" style="width: 3rem; height: 3rem;">
+						<span class="sr-only">Saving...</span>
+					</div>
+					<h5 class="mt-3 text-success">Saving modifications...</h5>
+				</div>
+			`;
+
+		container.insertAdjacentHTML("beforeend", spinnerHtml);
+
+		// TODO: 
+		// Save in backend (currentNodeId/ currentClauseId, editedText)
+		try {
+			// 1. Send changes to the ASP.NET Core Controller
+			const response = await fetch(`/Drafting/@draftPublicId/ReviewClauses/${currentNodeId}/UpdateClause`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					// If you use [ValidateAntiForgeryToken] in your controller, uncomment below and ensure the token is on your page
+					// 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+				},
+				body: JSON.stringify({
+					NodeId: currentClauseId,
+					EditedText: editedText
+				})
+			});
+
+			const result = await response.json();
+
+			if (response.ok && result.success) {
+
+				// 2. Find and update the node in local documentClauses ONLY if backend save succeeds
+				const targetNode = findNodeById(documentClauses, currentClauseId);
+				if (targetNode) {
+					targetNode.FullText = editedText;
+					// targetNode.DisplayText = editedText.substring(0, 50) + "..."; // Optional: update display text snippet too
+				}
+
+				const spinner = document.getElementById("save-spinner");
+				if (spinner) {
+					spinner.remove();
+				}
+
+				// 3. Clear and re-render the tree
+				renderer.rerender(documentClauses);
+
+				// 4. Re-select the same clause to restore highlight + right panel
+				renderer.selectClause(currentClauseId);
+
+				// Optional: Show success toast notification to the user
+				console.log("Clause saved successfully.");
+
+				acceptedSet.add(currentClauseId);
+				updateDownloadUI();
+
+			} else {
+				console.error("Server Error:", result.message);
+				alert("Could not save the clause: " + result.message);
+			}
+
+		} catch (error) {
+			console.error("Network or parsing error:", error);
+			alert("A network error occurred while trying to save the clause.");
+		} finally {
+			const pill = document.getElementById('status-pill');
+			pill.className = 'status-pill original';
+			pill.innerHTML = `<i class="bi bi-circle-fill" style="font-size:7px"></i> Original`;
+			pill.style.cssText = '';
+		}
+	}
+
+	function discardEdit() {
+		// Discard edits: hide edit wrapper, show original text again
+		sugBody.innerHTML = "";
+		clauseBody.innerText = currentNodeText;
+
+		document.getElementById('edit-wrapper').classList.add('d-none');
+		document.getElementById('clause-body').classList.remove('d-none');
+
+		const pill = document.getElementById('status-pill');
+		pill.className = 'status-pill original';
+		pill.innerHTML = `<i class="bi bi-circle-fill" style="font-size:7px"></i> Original`;
+		pill.style.cssText = '';
+	}
+	
+	function showSpinner() {
+		const container = document.getElementById("sug-body");
+
+		// Prevent duplicate
+		if (document.getElementById("split-spinner")) return;
+
+		const spinnerHtml = `
+			<div id="split-spinner" class="spinner-overlay text-center p-4">
+				<div class="spinner-border text-success" role="status" style="width: 3rem; height: 3rem;">
+					<span class="sr-only">Loading...</span>
+				</div>
+				<h5 class="mt-3 text-success">AI is processing...</h5>
+			</div>
+		`;
+
+		container.insertAdjacentHTML("beforeend", spinnerHtml);
+	}
+
+	function hideSpinner() {
+		const spinner = document.getElementById("split-spinner");
+		if (spinner) {
+			spinner.remove();
+		}
+	}
+	
+	function updateDownloadUI() {
+		const n = (typeof acceptedSet !== 'undefined') ? acceptedSet.size : 0;
+		const banner = document.getElementById('download-banner');
+		const topBtn = document.getElementById('btn-dl-topbar');
+		const badge = document.getElementById('dl-count-badge');
+		const countTx = document.getElementById('dl-banner-count');
+
+		if (!banner || !topBtn) return;   // guard: elements not yet in DOM
+
+		if (n > 0) {
+			const label = n === 1 ? '1 clause' : `${n} clauses`;
+			if (countTx) countTx.textContent = label;
+			if (badge) badge.textContent = n;
+			banner.classList.add('show');
+			topBtn.classList.add('show');
+		} else {
+			banner.classList.remove('show');
+			topBtn.classList.remove('show');
+		}
+	}
+
+	function dismissDownloadBanner() {
+		const banner = document.getElementById('download-banner');
+		if (banner) banner.classList.remove('show');
+	}
+
+	function downloadDocument() {
+		// Use encodeURIComponent to handle special characters (&, spaces, etc.) safely in a URL
+		const safeFileName = encodeURIComponent(fileName);
+		const url = `/Drafting/@draftPublicId/${safeFileName}/ExportTrackedDocx`;
+		window.location.href = url; // triggers download
+	}
+</script>
+
+<script>
+	document.addEventListener("DOMContentLoaded", function () {
+
+		const divider = document.querySelector('.divider-v');
+		const grid = document.querySelector('.body-grid');
+
+		if (!divider || !grid) {
+			console.error("Divider or grid not found");
+			return;
+		}
+
+		let isDragging = false;
+
+		divider.addEventListener('mousedown', function (e) {
+			isDragging = true;
+			document.body.style.cursor = 'col-resize';
+		});
+
+		document.addEventListener('mousemove', function (e) {
+			if (!isDragging) return;
+
+			const gridRect = grid.getBoundingClientRect();
+			const newWidth = e.clientX - gridRect.left;
+
+			const min = 250;
+			const max = gridRect.width - 300;
+
+			if (newWidth > min && newWidth < max) {
+				grid.style.setProperty('--left-width', newWidth + 'px');
+			}
+		});
+
+		document.addEventListener('mouseup', function () {
+			isDragging = false;
+			document.body.style.cursor = 'default';
+		});
+
+	});
+</script>
+
+<!-- Page Layout -->
+<style>
+	/* Ensure the wrapper is the reference point for the absolute overlay */
+	#clause-editor-wrapper {
+		position: relative;
+		display: block;
+	}
+	.card-sub {
+		font-size: 0.75rem;
+		color: var(--muted);
+		letter-spacing: 0.05em;
+		line-height: 1.7;
+		margin-bottom: 36px;
+	}
+	#view-initial {
+		display: flex;
+		flex: 1;
+		justify-content: center;
+		align-items: center;
+		text-align: center;
+		color: #6c757d;
+		background: #f1f3f4;
+	}
+	.main-column {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		min-width: 0;
+		position: relative;
+	}
+
+	.main-column-header {
+		height: 60px;
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding-left: 1rem;
+		padding-right: 1rem;
+		background-color: #fff;
+		border-bottom: 1px solid #dadce0;
+		box-sizing: border-box;
+		flex-shrink: 0;
+	}
+
+	.main-column-wrapper {
+		flex: 1;
+		overflow-y: auto;
+		padding: 20px 20px 0px 20px;
+		display: flex;
+		flex-direction: column;
+		scroll-behavior: smooth;
+	}
+
+	.right-column {
+		width: 40%;
+		min-width: 300px;
+		height: 100%;
+		border-left: 1px solid #dadce0;
+		background-color: #fff;
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+		overflow: hidden;
+	}
+
+</style>
+
+<style>
+	/* ─── tokens ─────────────────────────────────────────── */
+	:root {
+		--accent: #2F54EB;
+		--accent-light: #EEF2FF;
+		--accent-border: #A5B4FC;
+		--accent-hover: #2346CC;
+		--green: #0B7A5C;
+		--green-hover: #09644B;
+		--surface: #F8F7F5;
+		--border: #E4E2DD;
+		--border-md: #C9C7C0;
+		--text-primary: #1A1916;
+		--text-muted: #6B6963;
+		--text-faint: #A09D97;
+		--badge-bg: #EEF2FF;
+		--badge-text: #2F54EB;
+		--sug-bg: #F8F7F9;
+		--font-body: 'DM Sans', sans-serif;
+		--font-display: 'DM Serif Display', serif;
+		--font-mono: 'JetBrains Mono', monospace;
+		--r: 10px;
+		--r-sm: 6px;
+		--divider-width: 2px;
+	}
+
+	*, *::before, *::after {
+		box-sizing: border-box;
+	}
+
+	/* ─── shell ──────────────────────────────────────────── */
+	.workspace {
+		width: 100%;
+		max-width: 1080px;
+		background: #fff;
+		border: 1px solid var(--border);
+		border-radius: 16px;
+		overflow: hidden;
+		box-shadow: 0 2px 8px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.04);
+		display: grid;
+		grid-template-rows: auto 1fr;
+	}
+
+	/* ─── top nav bar ────────────────────────────────────── */
+	.topbar {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 13px 20px;
+		border-bottom: 1px solid var(--border);
+		background: var(--surface);
+	}
+
+	.topbar-icon {
+		width: 28px;
+		height: 28px;
+		background: var(--accent);
+		border-radius: 7px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #fff;
+		font-size: 13px;
+		flex-shrink: 0;
+	}
+
+	.topbar-title {
+		font-family: var(--font-display);
+		font-size: 17px;
+		color: var(--text-primary);
+		letter-spacing: -.01em;
+	}
+
+	.topbar-sep {
+		width: 1px;
+		height: 18px;
+		background: var(--border-md);
+	}
+
+	.topbar-meta {
+		font-size: 12px;
+		color: var(--text-muted);
+	}
+
+	.topbar-actions {
+		margin-left: auto;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.btn-icon {
+		border: 1px solid var(--border);
+		background: #fff;
+		border-radius: var(--r-sm);
+		width: 30px;
+		height: 30px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--text-muted);
+		font-size: 14px;
+		cursor: pointer;
+		transition: background .12s;
+	}
+
+	.btn-icon:hover {
+		background: var(--surface);
+		color: var(--text-primary);
+	}
+
+	/* ─── two-column body ────────────────────────────────── */
+	.body-grid {
+		flex: 1;
+		display: grid;
+		grid-template-columns: var(--left-width, 400px) var(--divider-width) 1fr;
+		min-height: 0; /* 👈 CRITICAL for grid scrolling */
+		overflow: hidden;
+	}
+
+	.divider-v {
+		background: var(--border);
+		cursor: col-resize;
+		width: var(--divider-width);
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		transition: background .15s;
+	}
+
+	.divider-v::after {
+		content: '';
+		position: absolute;
+		width: calc(var(--divider-width) + 3px);
+		height: 32px;
+		background: var(--border-md);
+		border-radius: 2px;
+		transition: background .15s, height .15s;
+	}
+
+	.divider-v:hover {
+			background: #e0deda;
+	}
+
+	.divider-v:hover::after {
+		background: var(--accent);
+		height: 40px;
+	}
+
+	/* ─── left panel ─────────────────────────────────────── */
+	.left-panel {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.panel-hd {
+		padding: 11px 16px;
+		border-bottom: 1px solid var(--border);
+		background: var(--surface);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-shrink: 0;
+	}
+
+	.panel-label {
+		font-size: 10.5px;
+		font-weight: 600;
+		letter-spacing: .07em;
+		text-transform: uppercase;
+		color: var(--text-faint);
+	}
+
+	.doc-scroll {
+		flex: 1;
+		overflow-y: auto;
+		padding: 12px 10px 20px;
+	}
+
+	/* document title row */
+	.doc-heading {
+		font-family: var(--font-display);
+		font-size: 15px;
+		color: var(--text-primary);
+		padding: 6px 10px 10px;
+	}
+
+	/* clause row */
+	.clause-row {
+		border-radius: var(--r);
+		border: 1px solid transparent;
+		cursor: pointer;
+		padding: 9px 10px;
+		margin-bottom: 3px;
+		transition: background .12s, border-color .12s;
+		position: relative;
+	}
+
+	.clause-row:hover {
+		background: var(--surface);
+	}
+
+	.clause-row.active {
+		background: var(--accent-light);
+		border-color: var(--accent-border);
+	}
+
+	.clause-row.active::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 3px;
+		height: 60%;
+		background: var(--accent);
+		border-radius: 0 3px 3px 0;
+	}
+
+	.clause-num {
+		font-size: 10.5px;
+		font-weight: 600;
+		letter-spacing: .04em;
+		color: var(--text-faint);
+		margin-bottom: 4px;
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.clause-row.active .clause-num {
+		color: var(--accent);
+	}
+
+	.clause-preview-text {
+		font-size: 12.5px;
+		line-height: 1.6;
+		color: var(--text-muted);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+
+	.clause-row.active .clause-preview-text {
+		color: var(--text-primary);
+	}
+
+	.nav-hint {
+		text-align: center;
+		font-size: 11px;
+		color: var(--text-faint);
+		margin-top: 14px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
+	}
+
+	/* ─── right panel ────────────────────────────────────── */
+	.right-panel {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.right-hd {
+		padding: 11px 18px;
+		border-bottom: 1px solid var(--border);
+		background: var(--surface);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-shrink: 0;
+		gap: 8px;
+		min-height: 48px;
+		/* overflow: hidden; /* 👈 prevents bleed-out */ */
+		overflow: visible !important; /* Allow dropdown to "pop out" */
+		position: relative; /* Establish a stacking base */
+		z-index: 10; /* Ensure it sits above the reading area */
+	}
+
+	.clause-badge {
+		font-family: var(--font-mono);
+		font-size: 11px;
+		font-weight: 500;
+		padding: 3px 9px;
+		border-radius: 20px;
+		background: var(--badge-bg);
+		color: var(--badge-text);
+		border: 1px solid var(--accent-border);
+
+		flex-shrink: 1; /* 👈 allow it to shrink */
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.status-pill {
+		font-size: 10.5px;
+		font-weight: 600;
+		letter-spacing: .04em;
+		padding: 2px 8px;
+		border-radius: 20px;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+		.status-pill.original {
+			background: #F0FDF4;
+			color: #166534;
+			border: 1px solid #86EFAC;
+		}
+
+		.status-pill.revised {
+			background: #FFF7ED;
+			color: #9A3412;
+			border: 1px solid #FDBA74;
+		}
+
+	/* main reading area */
+	.clause-reading {
+		flex: 1;
+		overflow-y: auto;
+		padding: 22px 22px 8px;
+	}
+
+	/* original clause box */
+	.clause-original {
+		font-size: 12.5px;
+		line-height: 1.8;
+		color: var(--text-primary);
+		font-family: var(--font-body);
+		padding-bottom: 18px;
+		border-bottom: 1px solid var(--border);
+		margin-bottom: 18px;
+	}
+
+	/* AI suggestion card */
+	.suggestion-card {
+		background: var(--sug-bg);
+		border: 1px solid var(--border);
+		border-radius: var(--r);
+		padding: 14px 16px 12px;
+		animation: fadeSlide .2s ease;
+	}
+
+	@@keyframes fadeSlide {
+		from {
+			opacity: 0;
+			transform: translateY(6px);
+		}
+
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	.sug-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 9px;
+	}
+
+	.sug-label {
+		font-size: 10.5px;
+		font-weight: 600;
+		letter-spacing: .06em;
+		text-transform: uppercase;
+		color: var(--text-muted);
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+		.sug-label i {
+			color: var(--accent);
+		}
+
+	.sug-body {
+		font-size: 12.5px;
+		line-height: 1.75;
+		color: var(--text-primary);
+		margin-bottom: 12px;
+	}
+
+	/* diff highlight */
+	.diff-add {
+		background: #D1FAE5;
+		border-radius: 2px;
+		color: #065F46;
+	}
+
+	.diff-rm {
+		background: #FEE2E2;
+		border-radius: 2px;
+		color: #991B1B;
+		text-decoration: line-through;
+	}
+
+	/* suggestion actions */
+	.sug-actions {
+		display: flex;
+		gap: 7px;
+	}
+
+	.btn-accept {
+		font-size: 12.5px;
+		font-weight: 500;
+		padding: 7px 16px;
+		background: var(--accent);
+		color: #fff;
+		border: none;
+		border-radius: var(--r-sm);
+		cursor: pointer;
+		transition: background .12s;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+		.btn-accept:hover {
+			background: var(--accent-hover);
+		}
+
+	.btn-discard {
+		font-size: 12.5px;
+		font-weight: 500;
+		padding: 6px 12px;
+		background: #fff;
+		color: var(--text-muted);
+		border: 1px solid var(--border);
+		border-radius: var(--r-sm);
+		cursor: pointer;
+		transition: background .12s;
+	}
+
+		.btn-discard:hover {
+			background: var(--surface);
+			color: var(--text-primary);
+		}
+
+	.btn-copy {
+		font-size: 12.5px;
+		font-weight: 500;
+		padding: 6px 10px;
+		background: #fff;
+		color: var(--text-muted);
+		border: 1px solid var(--border);
+		border-radius: var(--r-sm);
+		cursor: pointer;
+		transition: background .12s;
+		margin-left: auto;
+	}
+
+		.btn-copy:hover {
+			background: var(--surface);
+		}
+
+	.no-suggestion {
+		color: var(--text-faint);
+		font-size: 13px;
+		text-align: center;
+		padding: 28px 0 8px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+	}
+
+	/* ─── bottom action bar ──────────────────────────────── */
+	.action-bar {
+		padding: 12px 18px;
+		border-top: 1px solid var(--border);
+		background: var(--surface);
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
+		position: sticky;
+		bottom: 0;
+		z-index: 5;
+	}
+
+	.action-context {
+		font-size: 12px;
+		color: var(--text-faint);
+		flex: 1;
+		min-width: 0; /* 👈 critical — allows flex child to shrink below content size */
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+		.action-context i {
+			color: var(--text-faint);
+		}
+
+	.btn-revise {
+		font-size: 12.5px;
+		font-weight: 500;
+		padding: 7px 16px;
+		background: #fff;
+		color: var(--text-primary);
+		border: 1px solid var(--border-md);
+		border-radius: var(--r-sm);
+		cursor: pointer;
+		transition: background .12s;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+		.btn-revise:hover {
+			background: var(--accent-light);
+			border-color: var(--accent-border);
+			color: var(--accent);
+		}
+
+	.btn-rewrite {
+		font-size: 12.5px;
+		font-weight: 500;
+		padding: 7px 16px;
+		background: var(--green);
+		color: #fff;
+		border: none;
+		border-radius: var(--r-sm);
+		cursor: pointer;
+		transition: background .12s;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+		.btn-rewrite:hover {
+			background: var(--green-hover);
+		}
+
+	/* ─── scrollbar ──────────────────────────────────────── */
+	::-webkit-scrollbar {
+		width: 5px;
+	}
+
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	::-webkit-scrollbar-thumb {
+		background: var(--border-md);
+		border-radius: 4px;
+	}
+
+	/* ─── accepted state ─────────────────────────────────── */
+	.clause-original.accepted {
+		position: relative;
+	}
+
+	.accepted-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 10.5px;
+		font-weight: 600;
+		letter-spacing: .04em;
+		color: #166534;
+		background: #D1FAE5;
+		border: 1px solid #86EFAC;
+		border-radius: 20px;
+		padding: 2px 8px;
+		margin-bottom: 8px;
+	}
+
+	/* ─── responsive ─────────────────────────────────────── */
+	@@media (max-width: 700px) {
+		.body-grid {
+			grid-template-columns: 1fr;
+			grid-template-rows: auto 1px auto;
+		}
+
+		.divider-v {
+			height: 1px;
+			width: 100%;
+		}
+
+		.divider-v::after {
+			display: none; /* 👈 NO "grip" line */
+		}
+
+		.left-panel {
+			max-height: 260px;
+		}
+
+		.right-panel {
+			min-height: 360px;
+		}
+	}
+</style>
+
+<style>
+	/* ── dropdown wrapper — right-aligned in header ── */
+	.edit-dropdown-wrap {
+		margin-left: auto;
+		position: relative; /* This is the anchor for the absolute menu */
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		overflow: visible; /* Ensure this isn't clipping either */
+	}
+
+	/* trigger button */
+	.btn-edit-trigger {
+		font-size: 12px;
+		font-weight: 500;
+		padding: 6px 12px;
+		background: #fff;
+		color: var(--text-primary);
+		border: 1px solid var(--border-md);
+		border-radius: var(--r-sm);
+		cursor: pointer;
+		transition: background .12s, border-color .12s, color .12s;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		white-space: nowrap;
+	}
+
+		.btn-edit-trigger:hover,
+		.btn-edit-trigger.open {
+			background: var(--accent-light);
+			border-color: var(--accent-border);
+			color: var(--accent);
+		}
+
+		.btn-edit-trigger .chevron {
+			font-size: 10px;
+			transition: transform .15s;
+		}
+
+		.btn-edit-trigger.open .chevron {
+			transform: rotate(180deg);
+		}
+
+	/* floating dropdown — drops DOWN from header */
+	.edit-menu {
+		position: absolute;
+		top: calc(100% + 6px);
+		right: 0;
+		width: 248px;
+		max-height: 300px;
+		overflow-y: auto;
+		background: #fff;
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		box-shadow: 0 8px 32px rgba(0,0,0,.13), 0 2px 8px rgba(0,0,0,.06);
+		padding: 6px;
+		z-index: 200;
+		display: none;
+	}
+
+		.edit-menu.visible {
+			display: block;
+			animation: menuPop .15s cubic-bezier(.22,.68,0,1.2);
+		}
+
+		@@keyframes menuPop {
+      from { opacity: 0; transform: translateY(-6px) scale(.97); }
+      to   { opacity: 1; transform: translateY(0)   scale(1);   }
+    }
+    /* thin scrollbar inside menu */
+    .edit-menu::-webkit-scrollbar { width: 4px; }
+    .edit-menu::-webkit-scrollbar-track { background: transparent; }
+    .edit-menu::-webkit-scrollbar-thumb { background: var(--border-md); border-radius: 4px; }
+
+    .menu-section-label {
+      font-size: 10px; font-weight: 600; letter-spacing: .07em;
+      text-transform: uppercase; color: var(--text-faint);
+      padding: 5px 10px 3px;
+    }
+    .menu-sep { height: 1px; background: var(--border); margin: 4px 0; }
+    .menu-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px; font-weight: 450; color: var(--text-primary);
+      transition: background .1s;
+      user-select: none;
+    }
+    .menu-item:hover { background: var(--surface); }
+    .menu-item.active-op { color: var(--accent); }
+    .menu-item.active-op .menu-check { opacity: 1; }
+    .menu-icon {
+      width: 28px; height: 28px; flex-shrink: 0;
+      background: var(--surface); border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; color: var(--text-muted);
+    }
+    .menu-item:hover .menu-icon,
+    .menu-item.active-op .menu-icon { background: var(--accent-light); color: var(--accent); }
+    .menu-item-text { flex: 1; line-height: 1.3; }
+    .menu-item-desc { font-size: 10.5px; color: var(--text-faint); margin-top: 1px; font-weight: 400; }
+    .menu-check { font-size: 12px; color: var(--accent); opacity: 0; transition: opacity .1s; flex-shrink: 0; }
+    .menu-item.danger:hover { background: #FFF1F1; color: #991B1B; }
+    .menu-item.danger:hover .menu-icon { background: #FEE2E2; color: #991B1B; }
+</style>
+
+<!-- Diffplex -->
+<style>
+
+	.redline-delete {
+		background: #ffe6e6;
+		color: red;
+		text-decoration: line-through;
+	}
+
+	.redline-insert {
+		background: #e6ffe6;
+		color: green;
+		text-decoration: underline;
+	}
+</style>
+
+<style>
+	.topbar-sep {
+		width: 1px;
+		height: 18px;
+		background: var(--border-md);
+	}
+</style>
+
+<style>
+/* ── download banner ─────────────────────────────────────── */
+#download-banner {
+  display: none;                          /* shown by JS      */
+  align-items: center;
+  gap: 10px;
+  padding: 9px 20px;
+  background: #ECFDF5;
+  border-bottom: 1px solid #6EE7B7;
+  font-family: inherit;
+  animation: cw-slide-in .22s ease;
+}
+#download-banner.show { display: flex; }
+
+@@keyframes cw-slide-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.dl-banner-icon {
+  color: #059669;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.dl-banner-text {
+  flex: 1;
+  font-size: 12.5px;
+  color: #065F46;
+  font-weight: 500;
+}
+
+.dl-banner-text strong {
+  font-weight: 700;
+}
+
+.dl-banner-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 14px;
+  background: #059669;
+  color: #fff !important;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .12s;
+  flex-shrink: 0;
+}
+.dl-banner-link:hover { background: #047857; color: #fff !important; }
+
+.dl-banner-dismiss {
+  background: none;
+  border: none;
+  color: #065F46;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  opacity: .55;
+  flex-shrink: 0;
+}
+.dl-banner-dismiss:hover { opacity: 1; }
+
+/* ── topbar download button ──────────────────────────────── */
+#btn-dl-topbar {
+  display: none;                          /* shown by JS      */
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  background: #059669;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s;
+  animation: cw-slide-in .2s ease;
+}
+#btn-dl-topbar.show { display: inline-flex; }
+#btn-dl-topbar:hover { background: #047857; }
+
+/* revised-count badge inside the topbar button */
+.dl-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  background: rgba(255,255,255,.28);
+  border-radius: 20px;
+}
+</style>
+
+
+<script>
+
+	// MVC injects the nested JSON here
+	const treeData = @Html.Raw(JsonSerializer.Serialize(Model));
+	
+	//const treeData = JSON.parse(document.getElementById('tree-data').textContent);
+
+	documentClauses = treeData;
+
+	const docContainer = document.getElementById("documentViewContainer");
+	docContainer.innerHTML = ""; // Clear loader
+
+	const renderer = new DocumentRenderer(docContainer);
+	renderer.render(treeData);
+</script>
+
+<script>
+	function toggleEditMenu(btn) {
+		const menu = document.getElementById('edit-menu');
+		const isOpen = menu.classList.contains('visible');
+		menu.classList.toggle('visible', !isOpen);
+		btn.classList.toggle('open', !isOpen);
+	}
+	function menuOp(opName, item) {
+		document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active-op'));
+		item.classList.add('active-op');
+		document.getElementById('edit-menu').classList.remove('visible');
+		document.getElementById('edit-trigger').classList.remove('open');
+		triggerOp(opName);
+	}
+	function triggerOp(opName) {
+		alert(opName + " -> TBD");
+		return;
+		const op = OPS[opName];
+		const card = document.getElementById('suggestion-card');
+		card.style.display = 'block';
+		const sug = document.getElementById('sug-body');
+		sug.style.opacity = '.3';
+		sug.style.transition = 'opacity .2s';
+		setTimeout(() => {
+			sug.innerHTML = op.outputs[active];
+			sug.style.opacity = '1';
+			card.style.animation = 'none';
+			requestAnimationFrame(() => { card.style.animation = 'fadeSlide .2s ease'; });
+			card.querySelector('.sug-header span:last-child').innerHTML = op.note;
+			card.querySelector('.sug-label').innerHTML = `<i class="bi bi-stars"></i> AI suggestion &mdash; ${op.label}`;
+			const pill = document.getElementById('status-pill');
+			pill.className = 'status-pill revised';
+			pill.innerHTML = `<i class="bi bi-circle-fill" style="font-size:7px"></i> ${op.label}`;
+			pill.style.cssText = '';
+		}, 360);
+	}
+</script>

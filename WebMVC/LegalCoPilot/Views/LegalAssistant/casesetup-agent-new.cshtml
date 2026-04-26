@@ -1,0 +1,432 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutApplicationClaude.cshtml";
+    ViewData["Title"] = "AI Agent";
+    ViewData["PageContext"] = "NotCaseDetails";
+
+    var casePublicId = ViewBag.casePublicId as string;
+    var workflowId = ViewBag.workflowId as string;
+}
+
+<!-- Bootstrap 5 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<!-- FontAwesome for Icons -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<!-- Bootstrap JS -->
+
+
+<!-- Page Layout -->
+<style>
+    
+</style>
+
+<style>
+    .workflow-card {
+        border: none;
+        /* box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08); */
+        /* border-radius: 12px; */
+        overflow: hidden;
+        margin-bottom: 25px;
+    }
+
+    .workflow-header {
+        /* background: linear-gradient(to right, #ffffff, #f8f9fa); */
+        /* border-bottom: 1px solid #e9ecef; */
+        padding: 20px 25px;
+    }
+
+    .meta-box {
+        background-color: white;
+        border-radius: 8px;
+        padding: 10px;
+        border: 1px solid #e9ecef;
+        height: 100%;
+    }
+
+    .meta-label {
+        font-size: 0.75rem;
+        color: #6c757d;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+    }
+
+    .meta-value {
+        font-size: 0.9rem;
+        font-weight: 500;
+        color: #212529;
+        word-break: break-all;
+    }
+    /* Table Styles */
+    .step-table th {
+        font-weight: 600;
+        color: #495057;
+        background-color: #f8f9fa;
+        border-bottom: 2px solid #e9ecef;
+    }
+
+    .step-row {
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+
+        .step-row:hover {
+            background-color: #f1f3f5;
+        }
+
+    .step-icon-cell {
+        width: 50px;
+        text-align: center;
+        font-size: 1.1rem;
+    }
+    /* Collapsible Section */
+    .step-details-row {
+        background-color: #fafbfc;
+    }
+
+    .step-details-container {
+        padding: 20px;
+        border-left: 4px solid #dee2e6;
+        margin: 10px 20px;
+    }
+
+    .detail-item {
+        margin-bottom: 8px;
+        font-size: 0.9rem;
+    }
+
+    .chevron-icon {
+        transition: transform 0.3s ease;
+    }
+
+    .collapsed .chevron-icon {
+        transform: rotate(0deg);
+    }
+
+    [aria-expanded="true"] .chevron-icon {
+        transform: rotate(180deg);
+    }
+
+    .badge-order {
+        background-color: #e9ecef;
+        color: #495057;
+        border: 1px solid #ced4da;
+        margin-right: 8px;
+    }
+    a{
+        text-decoration: none
+    }
+
+    .single-column-view {
+        flex: 1; /* Stretches to fill content-wrapper perfectly */
+        min-height: 0;
+        overflow-y: auto; /* Turns on the scrollbar ONLY for this 1-column page */
+        padding: 24px; /* Optional: gives your content some breathing room */
+    }
+</style>
+
+@section TopHeader {
+    <span class="page-title">Case Document Processing</span>
+}
+
+<div class="single-column-view">
+    <div class="chat-area-wrapper">
+
+        <div id="workflow-container"></div>
+
+    </div>
+</div>
+
+<script>
+  
+    const casePublicId = "@casePublicId";
+    const workflowId = "@workflowId";
+    const pollFrequencyMs = 3000;
+
+    // --- UTILS ---
+
+    function formatTime(isoString) {
+        if (!isoString) return '<span class="text-muted">-</span>';
+        const d = new Date(isoString);
+        return d.toLocaleTimeString([], { hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function formatDateTime(isoString) {
+        if (!isoString) return '<span class="text-muted">-</span>';
+        const d = new Date(isoString);
+        return d.toLocaleString();
+    }
+
+    function formatDuration(val) {
+        if (typeof val === 'number') return `⏱ ${val.toFixed(2)}s`;
+        if (typeof val === 'string') {
+            const parts = val.split('.');
+            return `⏱ ${parts[0]}`;
+        }
+        return '-';
+    }
+
+    // --- RENDER LOGIC ---
+
+    // 1. Modified render function to accept data as an argument
+    function render(data) {
+        const container = document.getElementById('workflow-container');
+
+        // Handle if API returns null, a single object, or an array
+        if (!data) {
+            container.innerHTML = '<div class="alert alert-warning">Waiting for data...</div>';
+            return;
+        }
+
+        const workflowList = Array.isArray(data) ? data : [data];
+
+        // Clear previous content
+        container.innerHTML = '';
+
+        workflowList.forEach((wf, index) => {
+            // Status Logic
+            const isSuccess = wf.IsSuccessful;
+            // Map "Failed" status to danger color, otherwise use warning/success logic
+            const statusColor = isSuccess ? 'success' : (wf.StepsStatus === 'Failed' || wf.StepsStatus === 'Error' ? 'danger' : 'warning');
+            const statusIcon = isSuccess ? 'fa-check-circle' : 'fa-exclamation-triangle';
+
+            // Progress
+            const progressPct = wf.TotalSteps > 0 ? (wf.CompletedSteps / wf.TotalSteps) * 100 : 0;
+
+            // Generate Steps Rows
+            let stepsHtml = '';
+
+            // Safe sort
+            const sortedSteps = (wf.Steps || []).sort((a, b) => a.StepOrder - b.StepOrder);
+
+            sortedSteps.forEach((step) => {
+                const stepId = `step-${index}-${step.StepOrder}`;
+
+                // Determine Icon and Row Style based on step.status
+                let stepIcon;
+                let statusBadgeColor = 'secondary';
+                let rowHighlight = '';
+
+                switch (step.Status) {
+                    case 'Completed':
+                        stepIcon = '<i class="fas fa-check-circle text-success fa-lg"></i>';
+                        statusBadgeColor = 'success';
+                        break;
+                    case 'InProgress':
+                        stepIcon = '<i class="fas fa-spinner fa-spin text-primary fa-lg"></i>';
+                        statusBadgeColor = 'primary';
+                        rowHighlight = 'table-active';
+                        break;
+                    case 'Queued':
+                        stepIcon = '<i class="far fa-clock text-secondary fa-lg"></i>';
+                        statusBadgeColor = 'secondary';
+                        break;
+                    case 'Failed':
+                    case 'Error':
+                        stepIcon = '<i class="fas fa-times-circle text-danger fa-lg"></i>';
+                        statusBadgeColor = 'danger';
+                        break;
+                    default:
+                        stepIcon = '<i class="far fa-circle text-muted fa-lg"></i>';
+                }
+
+                // Main Row
+                stepsHtml += `
+                        <tr class="step-row collapsed ${rowHighlight}" data-bs-toggle="collapse" data-bs-target="#collapse-${stepId}" aria-expanded="false">
+                            <td class="step-icon-cell align-middle">${stepIcon}</td>
+                            <td class="align-middle">
+                                <span class="badge badge-order rounded-pill">#${step.StepOrder}</span>
+                                <span class="fw-bold text-dark">${step.StepName}</span>
+                            </td>
+                            <td class="align-middle text-center">
+                                 ${step.attempt > 0 ? `<span class="badge bg-warning text-dark">${step.Attempt} Retries</span>` : '<span class="badge bg-light text-secondary border">1st Try</span>'}
+                            </td>
+                            <td class="align-middle text-nowrap">${formatDuration(step.Duration)}</td>
+                            <td class="align-middle text-muted small">${formatTime(step.CompletedAt)}</td>
+                            <td class="align-middle text-end pe-3">
+                                <i class="fas fa-chevron-down text-muted chevron-icon"></i>
+                            </td>
+                        </tr>
+                    `;
+
+                // Collapsible Details Row
+                stepsHtml += `
+                        <tr class="step-details-row">
+                            <td colspan="6" class="p-0 border-0">
+                                <div class="collapse" id="collapse-${stepId}">
+                                    <div class="step-details-container shadow-sm">
+                                        <h6 class="text-primary fw-bold mb-3"><i class="fas fa-info-circle me-1"></i> Step Details</h6>
+
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <div class="detail-item"><strong>🚀 Start Time:</strong> ${formatDateTime(step.StartTime)}</div>
+                                                <div class="detail-item"><strong>🏁 End Time:</strong> ${formatDateTime(step.EndTime)}</div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="detail-item"><strong>🔢 Duration:</strong> <span class="font-monospace">${step.Duration}</span></div>
+                                                <div class="detail-item"><strong>📊 Status:</strong> <span class="badge bg-${statusBadgeColor}">${step.Status}</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+            });
+
+            // Footer Status Logic
+            let footerContent = '';
+            let claimLink = '';
+            console.log(wf.StepsStatus)
+            switch (wf.StepsStatus) {
+                case 'Completed':
+                    footerContent = '<i class="fas fa-check-double text-success"></i> Workflow processed successfully';
+                    claimLink = `<a id="viewClaimBtn" href="/cases/${casePublicId}/Insights">${casePublicId}</a>`;
+                    break;
+                case 'InProgress':
+                    footerContent = '<i class="fas fa-spinner fa-spin text-primary"></i> Workflow is currently in progress...';
+                    claimLink = `${casePublicId}`;
+                    break;
+                case 'Error':
+                case 'Failed':
+                    footerContent = '<i class="fas fa-exclamation-triangle text-danger"></i> Workflow encountered an error';
+                    claimLink = `${casePublicId}`;
+                    break;
+                default:
+                    footerContent = `<i class="fas fa-info-circle text-secondary"></i> Status: ${wf.StepsStatus}`;
+                    claimLink = `${casePublicId}`;
+                    break;
+            }
+
+            // Card HTML
+            const cardHtml = `
+                    <div class="workflow-card">
+                        <!-- Header -->
+                        <div class="workflow-header">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <h4 class="mb-0 fw-bold text-dark">Processing Summary</h4>
+                                    </div>
+                                    <div class="text-muted small">
+                                        AI Agent is processing the submitted document to automatically setup the case.
+                                    </div>
+                                </div>
+                                <div class="text-end">
+                                    <h3 class="fw-light mb-0 text-${statusColor}">${wf.TotalDuration ? wf.TotalDuration.toFixed(2) : '0.00'}s</h3>
+                                    <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Total Time</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card-body p-2">
+                            <!-- Metadata Grid -->
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-4">
+                                    <div class="meta-box">
+                                        <div class="meta-label"><i class="fas fa-bullseye me-1"></i> Case Identifier</div>
+                                        <div class="small text-muted text-truncate" title="View Claim">${claimLink}</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="meta-box">
+                                        <div class="meta-label"><i class="fas fa-link me-1"></i> Status</div>
+                                        <span class="badge bg-${statusColor} rounded-pill">
+                                            <i class="fas ${statusIcon} me-1"></i> ${wf.StepsStatus}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="meta-box">
+                                        <div class="meta-label"><i class="fas fa-tasks me-1"></i> Progress</div>
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="fw-bold text-dark">${wf.CompletedSteps} / ${wf.TotalSteps}</span>
+                                            <span class="text-muted small">${Math.round(progressPct)}%</span>
+                                        </div>
+                                        <div class="progress" style="height: 6px;">
+                                            <div class="progress-bar bg-${statusColor}" role="progressbar" style="width: ${progressPct}%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Steps Table -->
+                            <div class="table-responsive rounded border">
+                                <table class="table mb-0 step-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Status</th>
+                                            <th>Step Name</th>
+                                            <th class="text-center">Attempt</th>
+                                            <th>Duration</th>
+                                            <th>Completed At</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${stepsHtml}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+            container.innerHTML += cardHtml;
+        });
+    }
+
+    // --- POLLING LOGIC ---
+
+    async function pollBackend() {
+        try {
+            console.log(`Checking status for ${casePublicId}...`);
+
+            // Replace with your actual URL
+            const url = `/cases/${casePublicId}/casesetupagent/${workflowId}/status`;
+
+            const response = await fetch(url);
+
+            if (!response.ok) {
+                throw new Error(`Server returned status: ${response.status}`);
+            }
+
+            const rawData = await response.json();
+            
+            // 2. Call render with the new data
+            render(rawData);
+
+            // 3. Logic to stop polling
+            // We check if data is an array or object to determine completion
+            let shouldStop = false;
+
+            if (Array.isArray(rawData)) {
+                // If list, stop if ALL are processed
+                shouldStop = rawData.every(w => w.isProcessed === true);
+            } else {
+                // If single object
+                shouldStop = rawData.isProcessed === true;
+            }
+
+            if (shouldStop) {
+                console.log("Workflow Processing Complete. Stopping Poll.");
+                return; // Exit function, do not set next timeout
+            }
+
+            // If not complete, schedule next poll
+            setTimeout(pollBackend, pollFrequencyMs);
+
+        } catch (error) {
+            console.error("Error checking status:", error);
+            // Optionally update UI to show error connection
+            // Retry anyway?
+            setTimeout(pollBackend, pollFrequencyMs);
+        }
+    }
+
+    // Start Polling immediately on load
+    document.addEventListener('DOMContentLoaded', () => {
+        pollBackend();
+    });
+
+</script>

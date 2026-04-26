@@ -1,0 +1,32 @@
+﻿@{
+    Layout = "_PublicLayout";
+}
+
+@section Branding {
+    <style>
+        .brand-icon-box {
+            width: 36px;
+            height: 36px;
+            background-color: #1967d2;
+            border-radius: 8px;
+            box-shadow: 0 6px 16px rgba(25,103,210,0.25);
+        }
+
+        .brand-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: #0f172a;
+        }
+    </style>
+
+    <div class="d-flex align-items-center justify-content-center mr-2 brand-icon-box">
+        <i data-lucide="zap" style="color:white; width:20px; height:20px;"></i>
+    </div>
+
+    <span class="brand-title">
+        EXQO<span style="color:#1967d2;">BUY</span>
+    </span>
+
+}
+@RenderBody()
